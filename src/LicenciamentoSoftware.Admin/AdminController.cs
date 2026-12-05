@@ -565,7 +565,7 @@ public static class AdminController
         sb.AppendLine("<link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css'>");
         sb.AppendLine("</head><body class='bg-light p-4'><div class='container-fluid'>");
         sb.AppendLine("<h4 class='mb-3'>Solicitacoes de Reset 2FA <a href='/' class='btn btn-sm btn-outline-secondary ms-3'>Voltar</a></h4>");
-        if (!pendentes.Any())
+        if (pendentes.Count == 0)
         {
             sb.AppendLine("<div class='alert alert-success'>Nenhuma solicitacao pendente.</div>");
         }
