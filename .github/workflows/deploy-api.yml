@@ -153,8 +153,19 @@ jobs:
           ssh -i ~/.ssh/deploy_key \
               -p ${{ secrets.SSH_PORT }} \
               -o StrictHostKeyChecking=no \
-              ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-              "curl -f -H 'Host: licensemanager-api.enzojb.com.br' http://localhost:80/health || (sudo systemctl status licenciamento-api && exit 1)"
+              ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} << 'EOF'
+          for i in $(seq 1 24); do
+            if curl -f -s -H 'Host: licensemanager-api.enzojb.com.br' http://localhost:80/health; then
+              echo "Health check OK na tentativa $i"
+              exit 0
+            fi
+            echo "Tentativa $i/24: API ainda não respondeu, aguardando 5s..."
+            sleep 5
+          done
+          echo "Health check falhou após 2 minutos"
+          sudo systemctl status licenciamento-api
+          exit 1
+          EOF
 
       - name: Purgar cache do Cloudflare
         run: |
