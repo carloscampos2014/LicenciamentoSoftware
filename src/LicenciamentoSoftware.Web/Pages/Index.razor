@@ -1,14 +1,269 @@
 @page "/"
-@inject NavigationManager Nav
+@layout Layout.PublicLayout
 @inject AuthenticationStateProvider AuthProvider
+@inject NavigationManager Nav
+
+<PageTitle>LicenseManager — Licenciamento de software gratuito</PageTitle>
+
+<!-- Barra superior -->
+<header style="background:#fff;border-bottom:1px solid #e9ecef;position:sticky;top:0;z-index:100">
+    <div style="max-width:1080px;margin:0 auto;padding:.75rem 1.25rem;display:flex;align-items:center;gap:1rem">
+        <a href="/" style="display:flex;align-items:center;gap:.6rem;text-decoration:none">
+            <div class="sidebar-brand-icon">LS</div>
+            <div>
+                <div style="font-weight:700;font-size:.95rem;color:#212529;line-height:1.2">LicenseManager</div>
+                <div style="font-size:.7rem;color:#6c757d;line-height:1.2">Sistema de Licenças</div>
+            </div>
+        </a>
+        <nav class="d-none d-md-flex" style="gap:1.25rem;margin-left:1rem">
+            <a href="#como-funciona" style="color:#495057;font-size:.875rem;text-decoration:none">Como funciona</a>
+            <a href="#recursos" style="color:#495057;font-size:.875rem;text-decoration:none">Recursos</a>
+            <a href="#sdks" style="color:#495057;font-size:.875rem;text-decoration:none">SDKs</a>
+        </nav>
+        <div style="margin-left:auto;display:flex;gap:.5rem">
+            <a href="/login" class="btn btn-outline-secondary">Entrar</a>
+            <a href="/cadastro" class="btn btn-primary">Criar conta grátis</a>
+        </div>
+    </div>
+</header>
+
+<!-- Hero -->
+<section style="background:#6c63ff;color:#fff">
+    <div style="max-width:1080px;margin:0 auto;padding:4rem 1.25rem 3.5rem;text-align:center">
+        <h1 style="font-size:2.25rem;font-weight:700;line-height:1.2;margin-bottom:1rem">
+            Licenciamento de software simples, seguro e gratuito
+        </h1>
+        <p style="font-size:1.05rem;color:rgba(255,255,255,.85);max-width:640px;margin:0 auto 2rem">
+            Controle quem usa o seu software: emita licenças, valide acessos com tokens HMAC
+            e acompanhe sessões em tempo real — tudo em português, direto do navegador.
+        </p>
+        <div style="display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap">
+            <a href="/cadastro" class="btn btn-light btn-lg" style="font-weight:600;color:#6c63ff">Criar conta grátis</a>
+            <a href="/login" class="btn btn-lg" style="border:1px solid rgba(255,255,255,.6);color:#fff">Já tenho conta — Entrar</a>
+        </div>
+        <p style="font-size:.8rem;color:rgba(255,255,255,.7);margin-top:1.25rem;margin-bottom:0">
+            Grátis · Em português · Sem cartão de crédito
+        </p>
+    </div>
+</section>
+
+<!-- Como funciona -->
+<section id="como-funciona" style="background:#f8f9fa">
+    <div style="max-width:1080px;margin:0 auto;padding:3rem 1.25rem">
+        <h2 style="font-size:1.5rem;font-weight:700;text-align:center;margin-bottom:2rem">Como funciona</h2>
+        <div class="cards-grid">
+            <div class="item-card">
+                <div class="item-card-icon mb-2" style="background:#f0eeff;color:#6c63ff;font-weight:700">1</div>
+                <h3 class="item-card-title">Crie sua conta</h3>
+                <p class="item-card-body">Cadastre-se gratuitamente e crie sua empresa. Sem instalação e sem cartão de crédito.</p>
+            </div>
+            <div class="item-card">
+                <div class="item-card-icon mb-2" style="background:#f0eeff;color:#6c63ff;font-weight:700">2</div>
+                <h3 class="item-card-title">Cadastre sua aplicação</h3>
+                <p class="item-card-body">Crie aplicações, clientes e licenças — permanente, por período, por usuários ou por instalação.</p>
+            </div>
+            <div class="item-card">
+                <div class="item-card-icon mb-2" style="background:#f0eeff;color:#6c63ff;font-weight:700">3</div>
+                <h3 class="item-card-title">Integre o SDK e valide</h3>
+                <p class="item-card-body">Instale o SDK da sua linguagem, gere o token da licença e valide logins, sessões e instalações via API.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Recursos -->
+<section id="recursos" style="background:#fff">
+    <div style="max-width:1080px;margin:0 auto;padding:3rem 1.25rem">
+        <h2 style="font-size:1.5rem;font-weight:700;text-align:center;margin-bottom:2rem">Recursos</h2>
+        <div class="cards-grid">
+            <div class="item-card">
+                <h3 class="item-card-title">Tipos de licença flexíveis</h3>
+                <p class="item-card-body">Permanente, por período, por usuários e por instalação — escolha o modelo que combina com o seu software.</p>
+            </div>
+            <div class="item-card">
+                <h3 class="item-card-title">Tokens HMAC-SHA256</h3>
+                <p class="item-card-body">Cada licença tem um token próprio, gerado no painel e validado pela API a cada requisição.</p>
+            </div>
+            <div class="item-card">
+                <h3 class="item-card-title">Sessões e heartbeat</h3>
+                <p class="item-card-body">Login, keep-alive e logout de sessões, com encerramento por inatividade e limite por tipo de licença.</p>
+            </div>
+            <div class="item-card">
+                <h3 class="item-card-title">Autenticação em dois fatores</h3>
+                <p class="item-card-body">Proteja sua conta com TOTP no aplicativo autenticador, além de senha com política de força.</p>
+            </div>
+            <div class="item-card">
+                <h3 class="item-card-title">Painel e métricas</h3>
+                <p class="item-card-body">Dashboard com licenças ativas, sessões, clientes e alertas — tudo em tempo real.</p>
+            </div>
+            <div class="item-card">
+                <h3 class="item-card-title">Equipes e papéis</h3>
+                <p class="item-card-body">Convide usuários da sua empresa com papéis de administrador, operador ou leitor.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SDKs -->
+<section id="sdks" style="background:#f8f9fa">
+    <div style="max-width:1080px;margin:0 auto;padding:3rem 1.25rem">
+        <h2 style="font-size:1.5rem;font-weight:700;text-align:center;margin-bottom:.5rem">SDKs disponíveis</h2>
+        <p class="text-center text-muted mb-4" style="font-size:.9rem">
+            Bibliotecas oficiais para integrar a API de validação de licenças à sua aplicação.
+        </p>
+        <div class="cards-grid">
+            <div class="item-card">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold" style="font-size:.95rem">.NET / C#</span>
+                    <span class="badge-pill" style="background:#e8f4fd;color:#0063b1">NuGet</span>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">net6.0 · net8.0 · net10.0</p>
+                <pre style="background:#f8f9fa;border-radius:6px;padding:.6rem .75rem;font-size:.75rem;overflow-x:auto"><code>dotnet add package LicenseManagerSdk</code></pre>
+                <a href="https://www.nuget.org/packages/LicenseManagerSdk/" target="_blank" style="font-size:.8rem;color:#6c63ff">NuGet ↗</a>
+            </div>
+            <div class="item-card">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold" style="font-size:.95rem">Python</span>
+                    <span class="badge-pill" style="background:#fef9e7;color:#7d6608">PyPI</span>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">Python 3.11+</p>
+                <pre style="background:#f8f9fa;border-radius:6px;padding:.6rem .75rem;font-size:.75rem;overflow-x:auto"><code>pip install licensemanager-sdk</code></pre>
+                <a href="https://pypi.org/project/licensemanager-sdk/" target="_blank" style="font-size:.8rem;color:#6c63ff">PyPI ↗</a>
+            </div>
+            <div class="item-card">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold" style="font-size:.95rem">JavaScript / TypeScript</span>
+                    <span class="badge-pill" style="background:#fdf2f8;color:#6f2da8">npm</span>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">Node.js 18+</p>
+                <pre style="background:#f8f9fa;border-radius:6px;padding:.6rem .75rem;font-size:.75rem;overflow-x:auto"><code>npm install licensemanager-sdk</code></pre>
+                <a href="https://www.npmjs.com/package/licensemanager-sdk" target="_blank" style="font-size:.8rem;color:#6c63ff">npm ↗</a>
+            </div>
+            <div class="item-card">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold" style="font-size:.95rem">Java / Kotlin</span>
+                    <span class="badge-pill" style="background:#fff3e0;color:#e65100">Maven Central</span>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">Java 11+</p>
+                <pre style="background:#f8f9fa;border-radius:6px;padding:.6rem .75rem;font-size:.75rem;overflow-x:auto"><code>io.github.carloscampos2014:licensemanager-sdk:1.0.4</code></pre>
+                <a href="https://central.sonatype.com/artifact/io.github.carloscampos2014/licensemanager-sdk" target="_blank" style="font-size:.8rem;color:#6c63ff">Maven Central ↗</a>
+            </div>
+            <div class="item-card">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold" style="font-size:.95rem">Ruby</span>
+                    <span class="badge-pill" style="background:#fdecea;color:#b71c1c">RubyGems</span>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">Ruby 3.0+</p>
+                <pre style="background:#f8f9fa;border-radius:6px;padding:.6rem .75rem;font-size:.75rem;overflow-x:auto"><code>gem install licensemanager-sdk</code></pre>
+                <a href="https://rubygems.org/gems/licensemanager-sdk" target="_blank" style="font-size:.8rem;color:#6c63ff">RubyGems ↗</a>
+            </div>
+            <div class="item-card">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold" style="font-size:.95rem">Rust</span>
+                    <span class="badge-pill" style="background:#fff8e1;color:#f57f17">crates.io</span>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">Rust 2021 · async (tokio)</p>
+                <pre style="background:#f8f9fa;border-radius:6px;padding:.6rem .75rem;font-size:.75rem;overflow-x:auto"><code>licensemanager-sdk = "1.0"</code></pre>
+                <a href="https://crates.io/crates/licensemanager-sdk" target="_blank" style="font-size:.8rem;color:#6c63ff">crates.io ↗</a>
+            </div>
+            <div class="item-card">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold" style="font-size:.95rem">PHP</span>
+                    <span class="badge-pill" style="background:#eef0fb;color:#4f5b93">Composer</span>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">PHP 8.1+</p>
+                <pre style="background:#f8f9fa;border-radius:6px;padding:.6rem .75rem;font-size:.75rem;overflow-x:auto"><code>composer require carloscampos2014/licensemanager-sdk</code></pre>
+                <a href="https://packagist.org/packages/carloscampos2014/licensemanager-sdk" target="_blank" style="font-size:.8rem;color:#6c63ff">Packagist ↗</a>
+            </div>
+            <div class="item-card">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold" style="font-size:.95rem">Delphi</span>
+                    <span class="badge-pill" style="background:#e8f5e9;color:#1b5e20">Arquivo único</span>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">Delphi 10.4 Sydney+ · Sem dependências externas</p>
+                <pre style="background:#f8f9fa;border-radius:6px;padding:.6rem .75rem;font-size:.75rem;overflow-x:auto"><code>uses LicenseManagerSdk;</code></pre>
+                <a href="https://github.com/carloscampos2014/LicenciamentoSoftware/releases/tag/sdk-delphi-v1.0.3" target="_blank" style="font-size:.8rem;color:#6c63ff">Download no GitHub ↗</a>
+            </div>
+            <div class="item-card">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold" style="font-size:.95rem">VB6 / COM</span>
+                    <span class="badge-pill" style="background:#f3e5f5;color:#4a148c">DLL COM</span>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">VB6 · VBA · Delphi · qualquer linguagem COM</p>
+                <pre style="background:#f8f9fa;border-radius:6px;padding:.6rem .75rem;font-size:.75rem;overflow-x:auto"><code>regasm /codebase /tlb LicenseManagerSdk.dll</code></pre>
+                <a href="https://github.com/carloscampos2014/LicenciamentoSoftware/releases/tag/sdk-vb6-v1.0.3" target="_blank" style="font-size:.8rem;color:#6c63ff">Download no GitHub ↗</a>
+            </div>
+        </div>
+        <p class="text-center mt-4 mb-0" style="font-size:.875rem">
+            Exemplos completos de uso de cada SDK estão na
+            <a href="/sdks" style="color:#6c63ff">documentação de SDKs</a>
+            (é preciso estar logado) ou no
+            <a href="https://github.com/carloscampos2014/LicenciamentoSoftware/tree/master/sdks" target="_blank" style="color:#6c63ff">GitHub ↗</a>.
+        </p>
+    </div>
+</section>
+
+<!-- API de validação -->
+<section style="background:#fff">
+    <div style="max-width:1080px;margin:0 auto;padding:3rem 1.25rem">
+        <h2 style="font-size:1.5rem;font-weight:700;text-align:center;margin-bottom:.5rem">API de validação</h2>
+        <p class="text-center text-muted mb-4" style="font-size:.9rem">
+            Base URL: <code>https://licensemanager-api.enzojb.com.br</code> · Autenticação HMAC-SHA256 via headers
+            <code>X-Token</code>, <code>X-Timestamp</code>, <code>X-Signature</code> e <code>X-Nonce</code>.
+        </p>
+        <div class="cards-grid">
+            <div class="item-card">
+                <span class="badge-pill" style="background:#dcfce7;color:#166534">POST</span>
+                <code style="font-size:.85rem"> /api/validacao/login</code>
+                <p class="item-card-body mt-2 mb-0">Valida o acesso de um usuário à licença.</p>
+            </div>
+            <div class="item-card">
+                <span class="badge-pill" style="background:#dcfce7;color:#166534">POST</span>
+                <code style="font-size:.85rem"> /api/validacao/heartbeat</code>
+                <p class="item-card-body mt-2 mb-0">Keep-alive de sessão ativa.</p>
+            </div>
+            <div class="item-card">
+                <span class="badge-pill" style="background:#dcfce7;color:#166534">POST</span>
+                <code style="font-size:.85rem"> /api/validacao/logout</code>
+                <p class="item-card-body mt-2 mb-0">Encerra explicitamente uma sessão.</p>
+            </div>
+            <div class="item-card">
+                <span class="badge-pill" style="background:#dcfce7;color:#166534">POST</span>
+                <code style="font-size:.85rem"> /api/validacao/instalacao</code>
+                <p class="item-card-body mt-2 mb-0">Registra a instalação em uma máquina.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA final -->
+<section style="background:#6c63ff;color:#fff">
+    <div style="max-width:1080px;margin:0 auto;padding:3rem 1.25rem;text-align:center">
+        <h2 style="font-size:1.5rem;font-weight:700;margin-bottom:1rem">Comece a licenciar seu software hoje</h2>
+        <p style="color:rgba(255,255,255,.85);margin-bottom:1.5rem">Cadastro gratuito, em minutos, sem cartão de crédito.</p>
+        <a href="/cadastro" class="btn btn-light btn-lg" style="font-weight:600;color:#6c63ff">Criar conta grátis</a>
+    </div>
+</section>
+
+<!-- Rodapé -->
+<footer style="background:#fff;border-top:1px solid #e9ecef">
+    <div style="max-width:1080px;margin:0 auto;padding:1.5rem 1.25rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+        <div style="font-size:.8rem;color:#6c757d">© 2026 LicenseManager</div>
+        <div style="display:flex;gap:1.25rem;font-size:.8rem">
+            <a href="/login" style="color:#6c63ff;text-decoration:none">Entrar</a>
+            <a href="/cadastro" style="color:#6c63ff;text-decoration:none">Criar conta</a>
+            <a href="/termos" style="color:#adb5bd;text-decoration:none">Termos de Uso</a>
+            <a href="/privacidade" style="color:#adb5bd;text-decoration:none">Política de Privacidade</a>
+        </div>
+    </div>
+</footer>
 
 @code {
     protected override async Task OnInitializedAsync()
     {
+        // Usuário já autenticado não precisa da landing: vai direto ao painel.
         var state = await AuthProvider.GetAuthenticationStateAsync();
         if (state.User.Identity?.IsAuthenticated == true)
             Nav.NavigateTo("/dashboard", replace: true);
-        else
-            Nav.NavigateTo("/login", replace: true);
     }
 }

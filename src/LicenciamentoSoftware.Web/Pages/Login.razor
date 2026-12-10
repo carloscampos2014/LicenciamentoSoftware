@@ -157,7 +157,7 @@
     {
         var state = await AuthProvider.GetAuthenticationStateAsync();
         if (state.User.Identity?.IsAuthenticated == true)
-            Nav.NavigateTo(ReturnUrl ?? "/");
+            Nav.NavigateTo(ReturnUrl ?? "/dashboard");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -209,7 +209,7 @@
             }
 
             AuthProvider.MarcarAutenticado(body.AccessToken!, body.Nome ?? string.Empty, body.Papel ?? string.Empty);
-            Nav.NavigateTo(ReturnUrl ?? "/");
+            Nav.NavigateTo(ReturnUrl ?? "/dashboard");
         }
         catch
         {
@@ -250,7 +250,7 @@
             if (body?.AccessToken is null) { _erro = "Erro ao autenticar. Tente fazer login novamente."; return; }
 
             AuthProvider.MarcarAutenticado(body.AccessToken, body.Nome ?? string.Empty, body.Papel ?? string.Empty);
-            Nav.NavigateTo(ReturnUrl ?? "/");
+            Nav.NavigateTo(ReturnUrl ?? "/dashboard");
         }
         catch
         {
