@@ -13,7 +13,11 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("licencas")]
-[Authorize(Policy = "OperadorCliente")]
+// Policy da classe é a menos restritiva (Leitor) — ver UsuariosController:
+// [Authorize] da classe e da ação se somam (AND). EmitirToken/RenovarToken
+// carregam explicitamente "OperadorCliente" abaixo; as demais ações de
+// escrita já carregam "AdministradorCliente".
+[Authorize(Policy = "Leitor")]
 public sealed class LicencaController : ControllerBase
 {
     // Fase 4 — tokens HMAC
@@ -154,7 +158,7 @@ public sealed class LicencaController : ControllerBase
             EmitirLicencaResult.AplicacaoNaoEncontrada    => NotFound(new { Erro = "Aplicação não encontrada ou inativa." }),
             EmitirLicencaResult.TipoLicencaIncompativel t => UnprocessableEntity(new { Erro = t.Motivo }),
             EmitirLicencaResult.LicencaDuplicada          => Conflict(new { Erro = "Já existe uma licença ativa para esta combinação cliente final + aplicação." }),
-            _                                             => StatusCode(500),
+            _                                             => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -170,7 +174,7 @@ public sealed class LicencaController : ControllerBase
             DesativarLicencaResult.Sucesso       => NoContent(),
             DesativarLicencaResult.NaoEncontrado => NotFound(),
             DesativarLicencaResult.JaInativo     => Conflict(new { Erro = "Licença já está inativa." }),
-            _                                    => StatusCode(500),
+            _                                    => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -196,7 +200,7 @@ public sealed class LicencaController : ControllerBase
             RenovarPeriodoResult.LicencaInativa    => Conflict(new { Erro = "Licença está inativa." }),
             RenovarPeriodoResult.LicencaSemPeriodo => UnprocessableEntity(new { Erro = "Esta licença não é do tipo Por Período." }),
             RenovarPeriodoResult.DataInvalida d    => UnprocessableEntity(new { Erro = d.Motivo }),
-            _                                      => StatusCode(500),
+            _                                      => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -213,7 +217,7 @@ public sealed class LicencaController : ControllerBase
             EncerrarSessaoResult.Sucesso     => NoContent(),
             EncerrarSessaoResult.NaoEncontrado => NotFound(),
             EncerrarSessaoResult.JaEncerrada => Conflict(new { Erro = "Sessão já está encerrada." }),
-            _                                => StatusCode(500),
+            _                                => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -230,7 +234,7 @@ public sealed class LicencaController : ControllerBase
             LiberarInstalacaoResult.Sucesso      => NoContent(),
             LiberarInstalacaoResult.NaoEncontrado => NotFound(),
             LiberarInstalacaoResult.JaLiberada   => Conflict(new { Erro = "Instalação já está liberada." }),
-            _                                    => StatusCode(500),
+            _                                    => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -243,6 +247,7 @@ public sealed class LicencaController : ControllerBase
     /// O segredo é retornado UMA ÚNICA VEZ.
     /// </summary>
     [HttpPost("{id:guid}/token")]
+    [Authorize(Policy = "OperadorCliente")]
     public async Task<IActionResult> EmitirToken(
         Guid id,
         [FromBody] EmitirTokenRequest request,
@@ -260,13 +265,14 @@ public sealed class LicencaController : ControllerBase
             EmitirTokenResult.LicencaNaoEncontrada => NotFound(new { Erro = "Licença não encontrada." }),
             EmitirTokenResult.LicencaInativa       => UnprocessableEntity(new { Erro = "Licença está inativa." }),
             EmitirTokenResult.TokenJaExiste        => Conflict(new { Erro = "Já existe um token ativo. Use o endpoint de renovação." }),
-            _                                      => StatusCode(500),
+            _                                      => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     /// <summary>Renova o token HMAC revogando o anterior. O novo segredo é retornado UMA ÚNICA VEZ.</summary>
     [HttpPost("{id:guid}/token/renovar")]
     [HttpPost("~/auth/licenca/renovar-token")]
+    [Authorize(Policy = "OperadorCliente")]
     public async Task<IActionResult> RenovarToken(
         Guid id,
         [FromBody] RenovarTokenRequest request,
@@ -284,7 +290,7 @@ public sealed class LicencaController : ControllerBase
             }),
             EmitirTokenResult.LicencaNaoEncontrada => NotFound(new { Erro = "Licença não encontrada." }),
             EmitirTokenResult.LicencaInativa       => UnprocessableEntity(new { Erro = "Licença está inativa." }),
-            _                                      => StatusCode(500),
+            _                                      => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -341,7 +347,7 @@ public sealed class LicencaController : ControllerBase
         EditarDetalhesResult.LicencaInativa      => Conflict(new { Erro = "Licença está inativa." }),
         EditarDetalhesResult.TipoIncompativel t  => UnprocessableEntity(new { Erro = t.Motivo }),
         EditarDetalhesResult.Invalido i          => UnprocessableEntity(new { Erros = i.Erros }),
-        _                                        => StatusCode(500),
+        _                                        => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
     };
 }
 

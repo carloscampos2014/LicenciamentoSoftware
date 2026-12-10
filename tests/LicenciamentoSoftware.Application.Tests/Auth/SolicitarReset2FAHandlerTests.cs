@@ -2,6 +2,7 @@ using FluentAssertions;
 using LicenciamentoSoftware.Application.Abstractions;
 using LicenciamentoSoftware.Application.Auth.Handlers;
 using NSubstitute;
+using System.Security.Claims;
 using DomainUsuario = LicenciamentoSoftware.Domain.Entities.Usuario;
 using Xunit;
 
@@ -28,13 +29,20 @@ public class SolicitarReset2FAHandlerTests
             _clock, "https://licensemanager.enzojb.com.br");
     }
 
+    /// <summary>Principal de um token temporário de desafio 2FA válido.</summary>
+    private static ClaimsPrincipal PrincipalDesafio(Guid idUsuario, string papel = "Desafio2FA") =>
+        new(new ClaimsIdentity(new[]
+        {
+            new Claim("sub", idUsuario.ToString()),
+            new Claim(ClaimTypes.Role, papel),
+        }));
+
     [Fact]
     public async Task HandleAsync_TokenValidoSenhaCorreta_Envia()
     {
         var idUsuario = Guid.NewGuid();
         var usuario = DomainUsuario.Criar(Guid.NewGuid(), "Carlos", "$2a$12$hash", "carlos@email.com");
-        _jwt.ValidarAccessToken("token-temp", out Arg.Any<Guid>())
-            .Returns(x => { x[1] = idUsuario; return true; });
+        _jwt.ValidarToken("token-temp").Returns(PrincipalDesafio(idUsuario));
         _usuarioRepo.BuscarPorIdAsync(idUsuario, default).Returns(usuario);
         _hasher.Verificar("senha123", usuario.SenhaHash).Returns(true);
 
@@ -51,7 +59,7 @@ public class SolicitarReset2FAHandlerTests
     [Fact]
     public async Task HandleAsync_TokenLoginInvalido_RetornaTokenInvalido()
     {
-        _jwt.ValidarAccessToken("invalido", out Arg.Any<Guid>()).Returns(false);
+        _jwt.ValidarToken("invalido").Returns((ClaimsPrincipal?)null);
 
         var cmd = new SolicitarReset2FACommand("invalido", "senha123", null);
         var result = await _handler.HandleAsync(cmd);
@@ -66,8 +74,7 @@ public class SolicitarReset2FAHandlerTests
     {
         var idUsuario = Guid.NewGuid();
         var usuario = DomainUsuario.Criar(Guid.NewGuid(), "Carlos", "$2a$12$hash", "carlos@email.com");
-        _jwt.ValidarAccessToken("token-temp", out Arg.Any<Guid>())
-            .Returns(x => { x[1] = idUsuario; return true; });
+        _jwt.ValidarToken("token-temp").Returns(PrincipalDesafio(idUsuario));
         _usuarioRepo.BuscarPorIdAsync(idUsuario, default).Returns(usuario);
         _hasher.Verificar("errada", usuario.SenhaHash).Returns(false);
 
@@ -75,5 +82,20 @@ public class SolicitarReset2FAHandlerTests
         var result = await _handler.HandleAsync(cmd);
 
         result.Should().BeOfType<SolicitarReset2FAResult.SenhaIncorreta>();
+    }
+
+    [Fact]
+    public async Task HandleAsync_TokenDeSessaoCompleta_RetornaTokenInvalido()
+    {
+        // Achado 3: um JWT de sessão completa não pode iniciar o reset de 2FA.
+        var idUsuario = Guid.NewGuid();
+        _jwt.ValidarToken("token-sessao").Returns(PrincipalDesafio(idUsuario, "OperadorCliente"));
+
+        var cmd = new SolicitarReset2FACommand("token-sessao", "senha123", null);
+        var result = await _handler.HandleAsync(cmd);
+
+        result.Should().BeOfType<SolicitarReset2FAResult.TokenLoginInvalido>();
+        await _email.DidNotReceive().EnviarAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), default);
     }
 }

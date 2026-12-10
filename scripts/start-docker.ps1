@@ -131,8 +131,31 @@ Write-Ok "PostgreSQL pronto."
 # JWT Secret
 # --------------------------------------------------------------------------
 if (-not $env:JwtSettings__Secret) {
-    $env:JwtSettings__Secret = "desenvolvimento-local-chave-secreta-minimo-32-chars!"
-    Write-Info "JWT secret de desenvolvimento definido para esta sessao."
+    $jwtBytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($jwtBytes)
+    $env:JwtSettings__Secret = [Convert]::ToBase64String($jwtBytes)
+    Write-Info "JWT secret aleatorio gerado para esta sessao (nao informado via ambiente)."
+}
+
+# --------------------------------------------------------------------------
+# Connection string e senha do Hangfire (a partir do .env)
+# --------------------------------------------------------------------------
+# O appsettings.Development.json nao contem mais placeholders: a connection
+# string vem da variavel de ambiente, montada com o DB_PASSWORD do .env.
+$dbPasswordMatch = Select-String -Path $envFile -Pattern '^DB_PASSWORD=(.*)$' | Select-Object -First 1
+$dbPassword = if ($dbPasswordMatch) { $dbPasswordMatch.Matches.Groups[1].Value.Trim().Trim('"').Trim("'") } else { "" }
+if ([string]::IsNullOrWhiteSpace($dbPassword)) {
+    Write-Fail "DB_PASSWORD nao definido no arquivo .env ($envFile). Defina a senha e execute o script novamente."
+}
+$env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=licenciamento_dev;Username=licenciamento;Password=" + $dbPassword
+
+# O dashboard Hangfire exige senha na startup (fail-fast): gera uma senha
+# aleatoria por sessao quando nao informada via ambiente.
+if (-not $env:HangfireSettings__Senha) {
+    $hangfireBytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($hangfireBytes)
+    $env:HangfireSettings__Senha = [Convert]::ToBase64String($hangfireBytes)
+    Write-Info "Senha do dashboard Hangfire aleatoria gerada para esta sessao (nao informada via ambiente)."
 }
 
 # --------------------------------------------------------------------------

@@ -1,8 +1,11 @@
+using LicenciamentoSoftware.Api.Configuration;
 using LicenciamentoSoftware.Application.Abstractions;
 using LicenciamentoSoftware.Application.Auth.Commands;
 using LicenciamentoSoftware.Application.Auth.Handlers;
 using LicenciamentoSoftware.Application.Auth.Results;using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Globalization;
 
 namespace LicenciamentoSoftware.Api.Controllers;
 
@@ -18,7 +21,6 @@ public sealed class AuthController : ControllerBase
     private readonly VerificarTotpHandler _totpHandler;
     private readonly RefreshTokenHandler _refreshHandler;
     private readonly LogoutHandler _logoutHandler;
-    private readonly RegistrarUsuarioHandler _registrarHandler;
     private readonly ConfigurarTotpHandler _configurarTotpHandler;
     private readonly ConfirmarTotpHandler _confirmarTotpHandler;
     private readonly DesativarTotpHandler _desativarTotpHandler;
@@ -31,7 +33,6 @@ public sealed class AuthController : ControllerBase
         VerificarTotpHandler totpHandler,
         RefreshTokenHandler refreshHandler,
         LogoutHandler logoutHandler,
-        RegistrarUsuarioHandler registrarHandler,
         ConfigurarTotpHandler configurarTotpHandler,
         ConfirmarTotpHandler confirmarTotpHandler,
         DesativarTotpHandler desativarTotpHandler,
@@ -43,7 +44,6 @@ public sealed class AuthController : ControllerBase
         _totpHandler = totpHandler;
         _refreshHandler = refreshHandler;
         _logoutHandler = logoutHandler;
-        _registrarHandler = registrarHandler;
         _configurarTotpHandler = configurarTotpHandler;
         _confirmarTotpHandler = confirmarTotpHandler;
         _desativarTotpHandler = desativarTotpHandler;
@@ -52,32 +52,10 @@ public sealed class AuthController : ControllerBase
         _currentUser = currentUser;
     }
 
-    /// <summary>Registra um novo usuário vinculado a um cliente.</summary>
-    [HttpPost("register")]
-    [AllowAnonymous]
-    public async Task<IActionResult> Registrar(
-        [FromBody] RegistrarUsuarioRequest request,
-        CancellationToken cancellationToken)
-    {
-        var resultado = await _registrarHandler.HandleAsync(
-            new RegistrarUsuarioCommand(
-                request.IdCliente, request.Nome, request.Email, request.Senha),
-            cancellationToken);
-
-        return resultado switch
-        {
-            RegistrarResult.Sucesso s => CreatedAtAction(
-                nameof(Registrar), new { id = s.IdUsuario },
-                new { s.IdUsuario, s.Nome, s.Papel }),
-            RegistrarResult.EmailJaEmUso => Conflict(new { Erro = "E-mail já está em uso." }),
-            RegistrarResult.ClienteNaoEncontrado => NotFound(new { Erro = "Cliente não encontrado." }),
-            _ => StatusCode(500),
-        };
-    }
-
     /// <summary>Autentica com e-mail e senha. Retorna JWT ou desafio 2FA.</summary>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("login")]
     public async Task<IActionResult> Login(
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
@@ -101,14 +79,16 @@ public sealed class AuthController : ControllerBase
             {
                 SemSenha = true, TokenTemporario = sp.TokenTemporario,
             }),
+            AuthResult.BloqueadoTemporariamente b => Bloqueado(b),
             AuthResult.Negado n => Unauthorized(new { Erro = n.Motivo }),
-            _ => StatusCode(500),
+            _ => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     /// <summary>Segunda etapa do login com código TOTP.</summary>
     [HttpPost("verify-2fa")]
     [AllowAnonymous]
+    [EnableRateLimiting("totp")]
     public async Task<IActionResult> VerificarTotp(
         [FromBody] VerificarTotpRequest request,
         CancellationToken cancellationToken)
@@ -124,14 +104,16 @@ public sealed class AuthController : ControllerBase
                 s.AccessToken, s.RefreshToken,
                 Expiracao = s.Expiracao, s.Nome, s.Papel,
             }),
+            AuthResult.BloqueadoTemporariamente b => Bloqueado(b),
             AuthResult.TotpInvalido t => Unauthorized(new { Erro = t.Motivo }),
-            _ => StatusCode(500),
+            _ => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     /// <summary>Renova o par de tokens usando o refresh token.</summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [EnableRateLimiting("refresh")]
     public async Task<IActionResult> Refresh(
         [FromBody] RefreshTokenRequest request,
         CancellationToken cancellationToken)
@@ -148,7 +130,7 @@ public sealed class AuthController : ControllerBase
                 Expiracao = s.Expiracao, s.Nome, s.Papel,
             }),
             AuthResult.TokenInvalido t => Unauthorized(new { Erro = t.Motivo }),
-            _ => StatusCode(500),
+            _ => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -201,7 +183,7 @@ public sealed class AuthController : ControllerBase
             ConfirmarTotpResult.Sucesso        => Ok(new { Mensagem = "2FA confirmado e ativo." }),
             ConfirmarTotpResult.CodigoInvalido => Unauthorized(new { Erro = "Código TOTP inválido ou expirado." }),
             ConfirmarTotpResult.NaoEncontrado  => NotFound(new { Erro = "Usuário não encontrado ou 2FA não configurado." }),
-            _                                  => StatusCode(500),
+            _                                  => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -223,7 +205,7 @@ public sealed class AuthController : ControllerBase
             DesativarTotpResult.Sucesso        => NoContent(),
             DesativarTotpResult.CodigoInvalido => Unauthorized(new { Erro = "Código TOTP inválido." }),
             DesativarTotpResult.NaoEncontrado  => NotFound(new { Erro = "2FA não está ativo para este usuário." }),
-            _                                  => StatusCode(500),
+            _                                  => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -254,6 +236,7 @@ public sealed class AuthController : ControllerBase
     /// </summary>
     [HttpPost("definir-senha")]
     [AllowAnonymous]
+    [EnableRateLimiting("recuperacao-senha")]
     public async Task<IActionResult> DefinirSenhaInicial(
         [FromBody] DefinirSenhaInicialRequest request,
         CancellationToken cancellationToken)
@@ -271,20 +254,30 @@ public sealed class AuthController : ControllerBase
             }),
             AuthResult.TokenInvalido t => Unauthorized(new { Erro = t.Motivo }),
             AuthResult.Negado n        => UnprocessableEntity(new { Erro = n.Motivo }),
-            _                          => StatusCode(500),
+            _                          => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     /// <summary>
     /// Auto-cadastro público: cria Cliente + primeiro Usuário (AdministradorCliente) em uma transação.
-    /// Não requer autenticação.
-    /// </summary>    [HttpPost("cadastrar")]
+    /// Não requer autenticação — é o fluxo legítimo de onboarding do primeiro cliente
+    /// (portal /Cadastro → BFF /bff/cadastrar). Protegido por rate limiting ("cadastro":
+    /// 5 req/min por IP) e senha forte; a criação de usuários em tenants existentes
+    /// é feita por admin via POST /usuarios (achado 8).
+    /// </summary>
+    [HttpPost("cadastrar")]
     [AllowAnonymous]
+    [EnableRateLimiting("cadastro")]
     public async Task<IActionResult> AutoCadastrar(
         [FromBody] AutoCadastrarRequest request,
         CancellationToken cancellationToken)
     {
-        var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+        // Resolve o IP com a mesma precedência do rate limiting e da validação
+        // (CF-Connecting-IP → X-Forwarded-For → RemoteIpAddress → "unknown"):
+        // em TestServer não há RemoteIpAddress (null) e o `?? string.Empty`
+        // derrubava o cadastro com 422 — RegistrarConsentimento exige IP não
+        // vazio (LGPD). Em produção o IP real é resolvido da mesma forma.
+        var ip = ClientIpResolver.ObterIp(HttpContext);
 
         var resultado = await _autoCadastrarHandler.HandleAsync(
             new AutoCadastrarClienteCommand(
@@ -310,7 +303,7 @@ public sealed class AuthController : ControllerBase
             AutoCadastrarClienteResult.Invalido i         => UnprocessableEntity(new { Erros = i.Erros }),
             AutoCadastrarClienteResult.InscricaoJaExiste  => Conflict(new { Erro = "CPF/CNPJ já cadastrado." }),
             AutoCadastrarClienteResult.EmailJaEmUso       => Conflict(new { Erro = "E-mail do responsável já está em uso." }),
-            _                                             => StatusCode(500),
+            _                                             => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -331,13 +324,14 @@ public sealed class AuthController : ControllerBase
             AlterarSenhaResult.SenhaAtualIncorreta  => Unauthorized(new { Erro = "Senha atual incorreta." }),
             AlterarSenhaResult.UsuarioNaoEncontrado => NotFound(),
             AlterarSenhaResult.Invalido i           => UnprocessableEntity(new { Erros = i.Erros }),
-            _                                       => StatusCode(500),
+            _                                       => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     /// <summary>Inicia o fluxo de recuperação de senha — envia e-mail com link.</summary>
     [HttpPost("esqueci-senha")]
     [AllowAnonymous]
+    [EnableRateLimiting("recuperacao-senha")]
     public async Task<IActionResult> EsqueciSenha(
         [FromBody] EsqueciSenhaRequest request,
         [FromServices] EsqueciSenhaHandler handler,
@@ -351,6 +345,7 @@ public sealed class AuthController : ControllerBase
     /// <summary>Redefine a senha usando o token recebido por e-mail.</summary>
     [HttpPost("redefinir-senha")]
     [AllowAnonymous]
+    [EnableRateLimiting("recuperacao-senha")]
     public async Task<IActionResult> RedefinirSenha(
         [FromBody] RedefinirSenhaRequest request,
         [FromServices] RedefinirSenhaHandler handler,
@@ -364,13 +359,14 @@ public sealed class AuthController : ControllerBase
             RedefinirSenhaResult.Sucesso                 => NoContent(),
             RedefinirSenhaResult.TokenInvalidoOuExpirado => UnprocessableEntity(new { Erro = "Link inválido ou expirado. Solicite um novo link." }),
             RedefinirSenhaResult.Invalido i              => UnprocessableEntity(new { Erros = i.Erros }),
-            _                                            => StatusCode(500),
+            _                                            => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     /// <summary>Passo 1 do reset de 2FA: valida senha e envia token por e-mail.</summary>
     [HttpPost("reset-2fa/solicitar")]
     [AllowAnonymous]
+    [EnableRateLimiting("recuperacao-senha")]
     public async Task<IActionResult> SolicitarReset2FA(
         [FromBody] SolicitarReset2FARequest request,
         [FromServices] SolicitarReset2FAHandler handler,
@@ -385,13 +381,14 @@ public sealed class AuthController : ControllerBase
             SolicitarReset2FAResult.Enviado            => Ok(new { Mensagem = "Verifique seu e-mail para continuar." }),
             SolicitarReset2FAResult.TokenLoginInvalido => Unauthorized(new { Erro = "Sessão expirada. Faça login novamente." }),
             SolicitarReset2FAResult.SenhaIncorreta     => Unauthorized(new { Erro = "Senha incorreta." }),
-            _                                          => StatusCode(500),
+            _                                          => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     /// <summary>Passo 2 do reset de 2FA: valida token do e-mail, cria solicitação Pendente.</summary>
     [HttpPost("reset-2fa/confirmar")]
     [AllowAnonymous]
+    [EnableRateLimiting("recuperacao-senha")]
     public async Task<IActionResult> ConfirmarReset2FA(
         [FromBody] ConfirmarReset2FARequest request,
         [FromServices] ConfirmarReset2FAHandler handler,
@@ -403,8 +400,25 @@ public sealed class AuthController : ControllerBase
         {
             ConfirmarReset2FAResult.Sucesso s          => Ok(new { Mensagem = "Solicitação enviada. Aguarde a aprovação do administrador.", s.IdSolicitacao }),
             ConfirmarReset2FAResult.TokenInvalidoOuExpirado => UnprocessableEntity(new { Erro = "Link inválido ou expirado. Solicite novamente." }),
-            _                                          => StatusCode(500),
+            _                                          => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
+    }
+
+    /// <summary>
+    /// Resposta 429 para lockout progressivo (LoginHandler/VerificarTotpHandler).
+    /// O header Retry-After informa em segundos quando tentar novamente.
+    /// </summary>
+    private ObjectResult Bloqueado(AuthResult.BloqueadoTemporariamente bloqueado)
+    {
+        var segundos = Math.Max(1, (int)Math.Ceiling(bloqueado.RetryAfter.TotalSeconds));
+        Response.Headers.RetryAfter = segundos.ToString(CultureInfo.InvariantCulture);
+        return StatusCode(
+            StatusCodes.Status429TooManyRequests,
+            new
+            {
+                Erro = "Muitas tentativas falhas. Tente novamente mais tarde.",
+                RetryAfterSegundos = segundos,
+            });
     }
 }
 
@@ -414,7 +428,6 @@ public sealed record LoginRequest(string Email, string Senha);
 public sealed record VerificarTotpRequest(string TokenTemporario, string Codigo);
 public sealed record RefreshTokenRequest(string RefreshToken);
 public sealed record LogoutRequest(string RefreshToken);
-public sealed record RegistrarUsuarioRequest(Guid IdCliente, string Nome, string Email, string Senha);
 public sealed record ConfigurarTotpRequest(Guid IdUsuario, string Email);
 public sealed record ConfirmarTotpRequest(string Codigo);
 public sealed record DesativarTotpRequest(string CodigoAtual);

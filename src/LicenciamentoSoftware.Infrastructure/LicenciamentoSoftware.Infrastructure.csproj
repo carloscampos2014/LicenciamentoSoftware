@@ -14,6 +14,11 @@
     <!-- Override da dependência transitiva vulnerável trazida pelo Hangfire.PostgreSql -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="MailKit" Version="4.17.0" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection" Version="10.0.16" />
+    <!-- Override da dependência transitiva resolvida em 10.0.2, vulnerável a CVE-2026-128145 (GHSA-jhxf-6qff-p2jg, DoS); corrigido em 10.0.16 -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!-- Override da dependência transitiva resolvida em 10.0.0 (via MailKit -> MimeKit), vulnerável a CVE-2026-70162 e CVE-2026-84008 (DoS); corrigido em 10.0.13 -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.3.15" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />

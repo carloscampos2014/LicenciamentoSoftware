@@ -35,7 +35,7 @@ except LicenseManagerException as e:
 
 ## Requisitos
 
-- Python 3.9+
+- Python 3.11+
 - requests >= 2.31.0
 
 ## Testes

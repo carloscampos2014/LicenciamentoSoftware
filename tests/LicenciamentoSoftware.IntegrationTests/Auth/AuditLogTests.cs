@@ -1,6 +1,7 @@
 using Dapper;
 using FluentAssertions;
 using Npgsql;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -31,31 +32,25 @@ public sealed class AuditLogTests : IDisposable
         _factory.Dispose();
     }
 
-    private async Task<Guid> CriarClienteAsync()
-    {
-        var id = Guid.NewGuid();
-        using var conn = new NpgsqlConnection(_db.ConnectionString);
-        conn.Open();
-        await conn.ExecuteAsync("""
-            INSERT INTO cliente (id, razao_social, tipo_inscricao, numero_inscricao, email, ativo)
-            VALUES (@Id, 'Empresa Audit', 2, '11222333000181', 'audit@empresa.com', true)
-            """, new { Id = id });
-        return id;
-    }
-
     [Fact]
-    public async Task Register_GeraLogDeInsercaoNoUsuario()
+    public async Task Cadastrar_GeraLogDeInsercaoNoUsuario()
     {
-        var idCliente = await CriarClienteAsync();
-
-        var response = await _client.PostAsJsonAsync("/auth/register", new
+        // POST /auth/register foi removido (achado 8); o fluxo que ainda cria
+        // usuário com log de auditoria é o auto-cadastro público /auth/cadastrar.
+        var response = await _client.PostAsJsonAsync("/auth/cadastrar", new
         {
-            idCliente,
-            nome = "Audit Teste",
-            email = "auditlog@teste.com",
-            senha = "Senha@123456"
+            razaoSocial = "Empresa Audit",
+            tipoInscricao = 2,
+            numeroInscricao = "11222333000181",
+            emailCliente = "audit@empresa.com",
+            telefone = (string?)null,
+            nomeResponsavel = "Audit Teste",
+            emailResponsavel = "auditlog@teste.com",
+            senha = "Senha@123456",
+            aceiteLgpd = true
         });
 
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         var idUsuario = body.GetProperty("idUsuario").GetString()!;
 

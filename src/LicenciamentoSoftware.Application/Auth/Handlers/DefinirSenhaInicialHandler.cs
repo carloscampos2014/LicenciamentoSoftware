@@ -1,6 +1,7 @@
 using LicenciamentoSoftware.Application.Abstractions;
 using LicenciamentoSoftware.Application.Auth.Commands;
 using LicenciamentoSoftware.Application.Auth.Results;
+using LicenciamentoSoftware.Application.Common;
 
 namespace LicenciamentoSoftware.Application.Auth.Handlers;
 
@@ -66,9 +67,10 @@ public sealed class DefinirSenhaInicialHandler
         if (!string.IsNullOrEmpty(usuario.SenhaHash))
             return new AuthResult.TokenInvalido("Este usuário já possui senha. Use o login normal.");
 
-        // 3. Validar a nova senha
-        if (string.IsNullOrWhiteSpace(command.NovaSenha) || command.NovaSenha.Length < 8)
-            return new AuthResult.Negado("A senha deve ter no mínimo 8 caracteres.");
+        // 3. Validar a nova senha — mesma regra de senha forte dos demais fluxos
+        // (PasswordRules: mínimo 8 caracteres, maiúscula, número e especial).
+        if (!PasswordRules.IsSenhaForte(command.NovaSenha))
+            return new AuthResult.Negado(PasswordRules.MensagemErro);
 
         // 4. Definir a nova senha e emitir JWT completo
         var senhaHash = _hasher.Hash(command.NovaSenha);
@@ -83,7 +85,7 @@ public sealed class DefinirSenhaInicialHandler
 
             await _refreshTokenRepo.SalvarAsync(
                 usuario.Id,
-                tokenPar.RefreshToken,
+                TokenHashHelper.Sha256Hex(tokenPar.RefreshToken),
                 _clock.UtcNow.AddDays(30),
                 ct);
 

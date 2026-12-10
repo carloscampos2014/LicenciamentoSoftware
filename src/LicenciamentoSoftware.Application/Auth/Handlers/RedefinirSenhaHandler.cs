@@ -1,4 +1,5 @@
 using LicenciamentoSoftware.Application.Abstractions;
+using LicenciamentoSoftware.Application.Common;
 
 namespace LicenciamentoSoftware.Application.Auth.Handlers;
 
@@ -45,10 +46,11 @@ public sealed class RedefinirSenhaHandler
         RedefinirSenhaCommand command,
         CancellationToken ct = default)
     {
-        // 1. Validações básicas
+        // 1. Validações básicas — mesma regra de senha forte dos demais fluxos
+        // (PasswordRules: mínimo 8 caracteres, maiúscula, número e especial).
         var erros = new List<string>();
-        if (string.IsNullOrWhiteSpace(command.NovaSenha) || command.NovaSenha.Length < 8)
-            erros.Add("A nova senha deve ter pelo menos 8 caracteres.");
+        if (!PasswordRules.IsSenhaForte(command.NovaSenha))
+            erros.Add(PasswordRules.MensagemErro);
         if (command.NovaSenha != command.ConfirmacaoNovaSenha)
             erros.Add("A confirmação da nova senha não confere.");
         if (erros.Count > 0)

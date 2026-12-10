@@ -70,6 +70,14 @@ public interface IUsuarioRepository
     Task<string?> BuscarTotpPendenteAsync(Guid idUsuario, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Registra o código TOTP como usado. Retorna false se o mesmo código já foi
+    /// usado por este usuário nos últimos 3 minutos (replay). A retenção cobre
+    /// a validade máxima do código (90 s com a janela de ±1 passo) com margem;
+    /// registros expirados são limpos na mesma operação.
+    /// </summary>
+    Task<bool> RegistrarCodigoTotpUsadoAsync(Guid idUsuario, string codigo, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Verifica se existe outro AdministradorCliente ativo no mesmo tenant,
     /// excluindo o usuário indicado. Usado para impedir que o último admin se exclua.
     /// </summary>

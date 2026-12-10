@@ -10,7 +10,13 @@ namespace LicenciamentoSoftware.Api.Controllers;
 
 [ApiController]
 [Route("usuarios")]
-[Authorize(Policy = "AdministradorCliente")]
+// A policy da classe é a MENOS restritiva usada por alguma ação (Leitor):
+// no ASP.NET Core os [Authorize] da classe e da ação se SOMAM (AND) —
+// com "AdministradorCliente" aqui, as ações de leitura com policy "Leitor"
+// nunca passavam para Leitor/Operador (403), mesmo a policy "Leitor"
+// aceitando o papel. As ações de escrita carregam explicitamente a policy
+// "AdministradorCliente" abaixo.
+[Authorize(Policy = "Leitor")]
 public sealed class UsuariosController : ControllerBase
 {
     private readonly CriarUsuarioHandler _criarHandler;
@@ -69,6 +75,7 @@ public sealed class UsuariosController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Criar([FromBody] CriarUsuarioRequest request, CancellationToken ct)
     {
         // IdCliente sempre do JWT — nunca do body
@@ -85,11 +92,12 @@ public sealed class UsuariosController : ControllerBase
             CriarUsuarioResult.Sucesso s     => CreatedAtAction(nameof(BuscarPorId), new { id = s.Usuario.Id }, s.Usuario),
             CriarUsuarioResult.Invalido i    => UnprocessableEntity(new { Erros = i.Erros }),
             CriarUsuarioResult.EmailJaExiste => Conflict(new { Erro = "E-mail já está em uso." }),
-            _                                => StatusCode(500),
+            _                                => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Atualizar(Guid id, [FromBody] AtualizarUsuarioRequest request, CancellationToken ct)
     {
         var resultado = await _atualizarHandler.HandleAsync(
@@ -101,11 +109,12 @@ public sealed class UsuariosController : ControllerBase
             AtualizarUsuarioResult.Invalido i    => UnprocessableEntity(new { Erros = i.Erros }),
             AtualizarUsuarioResult.NaoEncontrado => NotFound(),
             AtualizarUsuarioResult.EmailJaExiste => Conflict(new { Erro = "E-mail já está em uso." }),
-            _                                    => StatusCode(500),
+            _                                    => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Desativar(Guid id, CancellationToken ct)
     {
         var resultado = await _desativarHandler.HandleAsync(id, ct);
@@ -115,7 +124,7 @@ public sealed class UsuariosController : ControllerBase
             DesativarUsuarioResult.Sucesso       => NoContent(),
             DesativarUsuarioResult.NaoEncontrado => NotFound(),
             DesativarUsuarioResult.JaInativo     => Conflict(new { Erro = "Usuário já está inativo." }),
-            _                                    => StatusCode(500),
+            _                                    => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -140,7 +149,7 @@ public sealed class UsuariosController : ControllerBase
             ExcluirContaResult.Sucesso       => NoContent(),
             ExcluirContaResult.SenhaInvalida => Unauthorized(new { Erro = "Senha incorreta." }),
             ExcluirContaResult.NaoEncontrado => NotFound(),
-            _                               => StatusCode(500),
+            _                               => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 }

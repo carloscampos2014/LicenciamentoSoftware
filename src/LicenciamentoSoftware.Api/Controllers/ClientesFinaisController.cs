@@ -9,7 +9,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 
 [ApiController]
 [Route("clientes-finais")]
-[Authorize(Policy = "AdministradorCliente")]
+// Policy da classe é a menos restritiva (Leitor) — ver UsuariosController:
+// [Authorize] da classe e da ação se somam (AND). Ações de escrita carregam
+// explicitamente "AdministradorCliente" abaixo.
+[Authorize(Policy = "Leitor")]
 public sealed class ClientesFinaisController : ControllerBase
 {
     private readonly CriarClienteFinalHandler _criarHandler;
@@ -66,6 +69,7 @@ public sealed class ClientesFinaisController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Criar([FromBody] CriarClienteFinalRequest request, CancellationToken ct)
     {
         // IdCliente sempre do JWT — nunca do body
@@ -83,11 +87,12 @@ public sealed class ClientesFinaisController : ControllerBase
             CriarClienteFinalResult.Sucesso s         => CreatedAtAction(nameof(BuscarPorId), new { id = s.ClienteFinal.Id }, s.ClienteFinal),
             CriarClienteFinalResult.Invalido i        => UnprocessableEntity(new { Erros = i.Erros }),
             CriarClienteFinalResult.InscricaoJaExiste => Conflict(new { Erro = "Inscrição (CPF/CNPJ) já cadastrada para este cliente." }),
-            _                                         => StatusCode(500),
+            _                                         => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Atualizar(Guid id, [FromBody] AtualizarClienteFinalRequest request, CancellationToken ct)
     {
         var resultado = await _atualizarHandler.HandleAsync(
@@ -98,11 +103,12 @@ public sealed class ClientesFinaisController : ControllerBase
             AtualizarClienteFinalResult.Sucesso s     => Ok(s.ClienteFinal),
             AtualizarClienteFinalResult.Invalido i    => UnprocessableEntity(new { Erros = i.Erros }),
             AtualizarClienteFinalResult.NaoEncontrado => NotFound(),
-            _                                         => StatusCode(500),
+            _                                         => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Desativar(Guid id, CancellationToken ct)
     {
         var resultado = await _desativarHandler.HandleAsync(id, ct);
@@ -112,7 +118,7 @@ public sealed class ClientesFinaisController : ControllerBase
             DesativarClienteFinalResult.Sucesso       => NoContent(),
             DesativarClienteFinalResult.NaoEncontrado => NotFound(),
             DesativarClienteFinalResult.JaInativo     => Conflict(new { Erro = "Cliente final já está inativo." }),
-            _                                         => StatusCode(500),
+            _                                         => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 }

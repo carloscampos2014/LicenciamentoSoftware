@@ -117,7 +117,7 @@ public sealed class ValidacaoController : ControllerBase
             ValidarLoginResult.TipoLicencaIncompativel t =>
                 UnprocessableEntity(new { Erro = t.Motivo }),
 
-            _ => StatusCode(500),
+            _ => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -153,7 +153,7 @@ public sealed class ValidacaoController : ControllerBase
             HeartbeatResult.SessaoNaoEncontrada => NotFound(new { Erro = "Sessão não encontrada." }),
             HeartbeatResult.SessaoEncerrada  => UnprocessableEntity(new { Erro = "Sessão encerrada." }),
             HeartbeatResult.AcessoNegado     => Forbid(),
-            _                                => StatusCode(500),
+            _                                => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -187,7 +187,7 @@ public sealed class ValidacaoController : ControllerBase
             LogoutValidacaoResult.Sucesso            => NoContent(),
             LogoutValidacaoResult.SessaoNaoEncontrada => NotFound(new { Erro = "Sessão não encontrada." }),
             LogoutValidacaoResult.AcessoNegado       => Forbid(),
-            _                                        => StatusCode(500),
+            _                                        => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -241,7 +241,7 @@ public sealed class ValidacaoController : ControllerBase
             ValidarInstalacaoResult.TipoLicencaIncompativel t =>
                 UnprocessableEntity(new { Erro = t.Motivo }),
 
-            _ => StatusCode(500),
+            _ => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 

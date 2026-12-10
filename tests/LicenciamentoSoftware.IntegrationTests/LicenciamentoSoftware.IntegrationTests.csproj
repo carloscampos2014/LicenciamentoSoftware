@@ -31,6 +31,11 @@
     <ProjectReference Include="..\..\src\LicenciamentoSoftware.Application\LicenciamentoSoftware.Application.csproj" />
     <ProjectReference Include="..\..\src\LicenciamentoSoftware.Infrastructure\LicenciamentoSoftware.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\LicenciamentoSoftware.Api\LicenciamentoSoftware.Api.csproj" />
+    <!-- Referência ao Admin para testar AdminMetricasRepository (SQL dinâmico).
+         Alias "AdminAssembly": o Admin e a Api definem, ambos, a classe global
+         Program (top-level statements); sem o alias, WebApplicationFactory<Program>
+         fica ambíguo (CS0433) no projeto de testes. -->
+    <ProjectReference Include="..\..\src\LicenciamentoSoftware.Admin\LicenciamentoSoftware.Admin.csproj" Aliases="AdminAssembly" />
   </ItemGroup>
 
 </Project>

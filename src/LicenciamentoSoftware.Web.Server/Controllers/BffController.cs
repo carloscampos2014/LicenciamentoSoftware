@@ -226,11 +226,11 @@ public sealed class BffController(AuthApiService authService, ClienteApiService 
                 return Unauthorized(new { Erro = "Token inválido ou expirado. Faça login novamente." });
             if (resultado.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
                 return UnprocessableEntity(new { Erro = "Senha inválida. Use no mínimo 8 caracteres." });
-            return StatusCode(500);
+            return Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor");
         }
 
         var body = resultado.Body;
-        if (body?.AccessToken is null) return StatusCode(500);
+        if (body?.AccessToken is null) return Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor");
 
         SetRefreshTokenCookie(body.RefreshToken!, body.Expiracao);
 

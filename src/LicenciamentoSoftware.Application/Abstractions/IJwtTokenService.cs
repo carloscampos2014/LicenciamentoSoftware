@@ -8,6 +8,13 @@ public record TokenPar(string AccessToken, string RefreshToken, DateTime AccessT
 public interface IJwtTokenService
 {
     TokenPar GerarTokenPar(Guid idUsuario, Guid idCliente, string nome, string papel, string? email = null);
+
+    /// <summary>
+    /// Gera um token temporário (ex.: "Desafio2FA", "DefinirSenha") com expiração
+    /// própria — curto (5 min), sem valor de sessão. Os papéis temporários são
+    /// rejeitados pelas policies de autorização (ver ServiceCollectionExtensions).
+    /// </summary>
+    TokenPar GerarTokenTemporario(Guid idUsuario, Guid idCliente, string nome, string papel, TimeSpan expiracao, string? email = null);
     string GerarRefreshToken();
     bool ValidarAccessToken(string token, out Guid idUsuario);
 

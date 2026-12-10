@@ -9,7 +9,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 
 [ApiController]
 [Route("aplicacoes")]
-[Authorize(Policy = "AdministradorCliente")]
+// Policy da classe é a menos restritiva (Leitor) — ver UsuariosController:
+// [Authorize] da classe e da ação se somam (AND). Ações de escrita carregam
+// explicitamente "AdministradorCliente" abaixo.
+[Authorize(Policy = "Leitor")]
 public sealed class AplicacoesController : ControllerBase
 {
     private readonly CriarAplicacaoHandler _criarHandler;
@@ -65,6 +68,7 @@ public sealed class AplicacoesController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Criar([FromBody] CriarAplicacaoRequest request, CancellationToken ct)
     {
         // IdCliente sempre do JWT — nunca do body
@@ -80,11 +84,12 @@ public sealed class AplicacoesController : ControllerBase
             CriarAplicacaoResult.Sucesso s                => CreatedAtAction(nameof(BuscarPorId), new { id = s.Aplicacao.Id }, s.Aplicacao),
             CriarAplicacaoResult.Invalido i               => UnprocessableEntity(new { Erros = i.Erros }),
             CriarAplicacaoResult.TipoLicencaNaoEncontrado => UnprocessableEntity(new { Erro = "Tipo de licença não encontrado." }),
-            _                                             => StatusCode(500),
+            _                                             => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Atualizar(Guid id, [FromBody] AtualizarAplicacaoRequest request, CancellationToken ct)
     {
         var resultado = await _atualizarHandler.HandleAsync(
@@ -95,11 +100,12 @@ public sealed class AplicacoesController : ControllerBase
             AtualizarAplicacaoResult.Sucesso s     => Ok(s.Aplicacao),
             AtualizarAplicacaoResult.Invalido i    => UnprocessableEntity(new { Erros = i.Erros }),
             AtualizarAplicacaoResult.NaoEncontrado => NotFound(),
-            _                                      => StatusCode(500),
+            _                                      => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Desativar(Guid id, CancellationToken ct)
     {
         var resultado = await _desativarHandler.HandleAsync(id, ct);
@@ -109,7 +115,7 @@ public sealed class AplicacoesController : ControllerBase
             DesativarAplicacaoResult.Sucesso       => NoContent(),
             DesativarAplicacaoResult.NaoEncontrado => NotFound(),
             DesativarAplicacaoResult.JaInativo     => Conflict(new { Erro = "Aplicação já está inativa." }),
-            _                                      => StatusCode(500),
+            _                                      => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 }

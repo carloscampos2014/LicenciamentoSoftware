@@ -1,6 +1,7 @@
 using LicenciamentoSoftware.Application.Abstractions;
 using LicenciamentoSoftware.Application.Auth.Commands;
 using LicenciamentoSoftware.Application.Auth.Results;
+using LicenciamentoSoftware.Application.Auth.Security;
 using LicenciamentoSoftware.Application.Cliente.Abstractions;
 
 namespace LicenciamentoSoftware.Application.Auth.Handlers;
@@ -13,6 +14,7 @@ public sealed class LoginHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IClienteRepository _clienteRepository;
     private readonly IClock _clock;
+    private readonly ILoginAttemptTracker _attemptTracker;
 
     // Token temporário de desafio 2FA expira em 5 minutos
     private static readonly TimeSpan _desafioExpiracao = TimeSpan.FromMinutes(5);
@@ -23,7 +25,8 @@ public sealed class LoginHandler
         IJwtTokenService jwtService,
         IRefreshTokenRepository refreshTokenRepository,
         IClienteRepository clienteRepository,
-        IClock clock)
+        IClock clock,
+        ILoginAttemptTracker? attemptTracker = null)
     {
         _usuarioRepository = usuarioRepository;
         _passwordHasher = passwordHasher;
@@ -31,12 +34,23 @@ public sealed class LoginHandler
         _refreshTokenRepository = refreshTokenRepository;
         _clienteRepository = clienteRepository;
         _clock = clock;
+        // Parâmetro opcional para não quebrar testes existentes; em produção o
+        // tracker vem do DI (singleton em memória).
+        _attemptTracker = attemptTracker ?? new InMemoryLoginAttemptTracker(clock);
     }
 
     public async Task<AuthResult> HandleAsync(
         LoginCommand command,
         CancellationToken cancellationToken = default)
     {
+        // Lockout progressivo por conta (achado 6): verificado antes do BCrypt
+        // para não gastar custo de hash em conta bloqueada. Só registra falha
+        // quando o usuário existe — e-mail inexistente não alimenta o contador
+        // de nenhuma conta real.
+        var bloqueioRestante = _attemptTracker.BloqueioRestante(command.Email);
+        if (bloqueioRestante is not null)
+            return new AuthResult.BloqueadoTemporariamente(bloqueioRestante.Value);
+
         var usuario = await _usuarioRepository
             .BuscarPorEmailAsync(command.Email, cancellationToken);
 
@@ -46,13 +60,22 @@ public sealed class LoginHandler
         // Conta anonimizada (LGPD): senha_hash vazia — oferece criação de nova senha
         if (string.IsNullOrEmpty(usuario.SenhaHash))
         {
-            var tokenTemp = _jwtService.GerarTokenPar(
-                usuario.Id, usuario.IdCliente, usuario.Nome, "DefinirSenha", usuario.Email);
+            // Token temporário de 5 min (papel "DefinirSenha"), não JWT de sessão.
+            var tokenTemp = _jwtService.GerarTokenTemporario(
+                usuario.Id, usuario.IdCliente, usuario.Nome, "DefinirSenha",
+                _desafioExpiracao, usuario.Email);
             return new AuthResult.SemSenha(tokenTemp.AccessToken);
         }
 
         if (!_passwordHasher.Verificar(command.Senha, usuario.SenhaHash))
+        {
+            _attemptTracker.RegistrarFalha(command.Email);
             return new AuthResult.Negado("Credenciais inválidas.");
+        }
+
+        // Senha correta — limpa o histórico de falhas (o 2FA, se houver,
+        // tem seu próprio contador em VerificarTotpHandler).
+        _attemptTracker.RegistrarSucesso(command.Email);
 
         // Verifica se a empresa (tenant) do usuário está ativa.
         // Conta encerrada: usuários ficam desativados mas verificamos o cliente
@@ -62,12 +85,13 @@ public sealed class LoginHandler
         if (cliente is null || !cliente.Ativo)
             return new AuthResult.Negado("Credenciais inválidas.");
 
-        // Se 2FA habilitado, emite token temporário de desafio
+        // Se 2FA habilitado, emite token temporário de desafio (5 min)
         if (usuario.TotpSecretHash is not null)
         {
             // Token temporário contém apenas o ID do usuário — não é JWT completo
-            var tokenPar = _jwtService.GerarTokenPar(
-                usuario.Id, usuario.IdCliente, usuario.Nome, "Desafio2FA", usuario.Email);
+            var tokenPar = _jwtService.GerarTokenTemporario(
+                usuario.Id, usuario.IdCliente, usuario.Nome, "Desafio2FA",
+                _desafioExpiracao, usuario.Email);
 
             return new AuthResult.Requer2FA(tokenPar.AccessToken);
         }
@@ -86,11 +110,13 @@ public sealed class LoginHandler
         var tokenPar = _jwtService.GerarTokenPar(
             usuario.Id, usuario.IdCliente, usuario.Nome, papel, usuario.Email);
 
-        var refreshHash = tokenPar.RefreshToken;
         var expiracao = _clock.UtcNow.AddDays(30);
 
+        // Persiste apenas o SHA-256 do refresh token (achado 1);
+        // o valor bruto só é devolvido ao cliente nesta resposta.
         await _refreshTokenRepository.SalvarAsync(
-            usuario.Id, refreshHash, expiracao, cancellationToken);
+            usuario.Id, TokenHashHelper.Sha256Hex(tokenPar.RefreshToken),
+            expiracao, cancellationToken);
 
         return new AuthResult.Sucesso(
             tokenPar.AccessToken,

@@ -13,7 +13,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("clientes")]
-[Authorize(Policy = "AdministradorCliente")]
+// Policy da classe é a menos restritiva (Leitor) — ver UsuariosController:
+// [Authorize] da classe e da ação se somam (AND). Ações de escrita carregam
+// explicitamente "AdministradorCliente" abaixo.
+[Authorize(Policy = "Leitor")]
 public sealed class ClientesController : ControllerBase
 {
     private readonly CriarClienteHandler _criarHandler;
@@ -69,6 +72,7 @@ public sealed class ClientesController : ControllerBase
 
     /// <summary>Cria um novo cliente.</summary>
     [HttpPost]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Criar(
         [FromBody] CriarClienteRequest request,
         CancellationToken ct)
@@ -84,12 +88,13 @@ public sealed class ClientesController : ControllerBase
             CriarClienteResult.Sucesso s          => CreatedAtAction(nameof(BuscarPorId), new { id = s.Cliente.Id }, s.Cliente),
             CriarClienteResult.Invalido i          => UnprocessableEntity(new { Erros = i.Erros }),
             CriarClienteResult.InscricaoJaExiste   => Conflict(new { Erro = "Inscrição (CPF/CNPJ) já cadastrada." }),
-            _                                      => StatusCode(500),
+            _                                      => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     /// <summary>Atualiza dados de um cliente existente.</summary>
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Atualizar(
         Guid id,
         [FromBody] AtualizarClienteRequest request,
@@ -104,12 +109,13 @@ public sealed class ClientesController : ControllerBase
             AtualizarClienteResult.Sucesso s  => Ok(s.Cliente),
             AtualizarClienteResult.Invalido i  => UnprocessableEntity(new { Erros = i.Erros }),
             AtualizarClienteResult.NaoEncontrado => NotFound(),
-            _                                  => StatusCode(500),
+            _                                  => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
     /// <summary>Desativa um cliente (exclusão lógica).</summary>
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Desativar(Guid id, CancellationToken ct)
     {
         var resultado = await _desativarHandler.HandleAsync(id, ct);
@@ -119,7 +125,7 @@ public sealed class ClientesController : ControllerBase
             DesativarClienteResult.Sucesso       => NoContent(),
             DesativarClienteResult.NaoEncontrado => NotFound(),
             DesativarClienteResult.JaInativo     => Conflict(new { Erro = "Cliente já está inativo." }),
-            _                                    => StatusCode(500),
+            _                                    => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -129,6 +135,7 @@ public sealed class ClientesController : ControllerBase
     /// são excluídos fisicamente em 90 dias (ou imediatamente se ExclusaoImediata = true).
     /// </summary>
     [HttpPost("{id:guid}/encerrar")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> EncerrarConta(
         Guid id,
         [FromBody] EncerrarContaEmpresaRequest request,
@@ -152,7 +159,7 @@ public sealed class ClientesController : ControllerBase
             EncerrarContaEmpresaResult.NaoEncontrado => NotFound(),
             EncerrarContaEmpresaResult.SenhaInvalida => Unauthorized(new { Erro = "Senha incorreta." }),
             EncerrarContaEmpresaResult.JaEncerrada   => Conflict(new { Erro = "Conta já foi encerrada." }),
-            _                                        => StatusCode(500),
+            _                                        => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 }

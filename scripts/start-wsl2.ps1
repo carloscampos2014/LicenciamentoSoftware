@@ -145,10 +145,21 @@ $env:ConnectionStrings__DefaultConnection = $connectionString
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 
 if ([string]::IsNullOrWhiteSpace($JwtSecret)) {
-    $env:JwtSettings__Secret = "desenvolvimento-local-chave-secreta-minimo-32-chars!"
-    Write-Info "JWT secret de desenvolvimento definido para esta sessao."
+    $jwtBytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($jwtBytes)
+    $env:JwtSettings__Secret = [Convert]::ToBase64String($jwtBytes)
+    Write-Info "JWT secret aleatorio gerado para esta sessao (parametro -JwtSecret nao informado)."
 } else {
     $env:JwtSettings__Secret = $JwtSecret
+}
+
+# O dashboard Hangfire exige senha na startup (fail-fast): gera uma senha
+# aleatoria por sessao quando nao informada via ambiente.
+if ([string]::IsNullOrWhiteSpace($env:HangfireSettings__Senha)) {
+    $hangfireBytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($hangfireBytes)
+    $env:HangfireSettings__Senha = [Convert]::ToBase64String($hangfireBytes)
+    Write-Info "Senha do dashboard Hangfire aleatoria gerada para esta sessao (nao informada via ambiente)."
 }
 
 Write-Ok "Variaveis configuradas."

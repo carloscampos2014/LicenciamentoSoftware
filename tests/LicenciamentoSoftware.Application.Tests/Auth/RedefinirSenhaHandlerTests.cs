@@ -37,9 +37,9 @@ public class RedefinirSenhaHandlerTests
         var idUsuario = Guid.NewGuid();
         var token = TokenValido(idUsuario);
         _recuperacaoRepo.BuscarPorHashAsync(HashToken("token-bruto"), default).Returns(token);
-        _hasher.Hash("novaSenha1").Returns("$2a$12$novo");
+        _hasher.Hash("NovaSenha1!").Returns("$2a$12$novo");
 
-        var cmd = new RedefinirSenhaCommand("token-bruto", "novaSenha1", "novaSenha1");
+        var cmd = new RedefinirSenhaCommand("token-bruto", "NovaSenha1!", "NovaSenha1!");
         var result = await _handler.HandleAsync(cmd);
 
         result.Should().BeOfType<RedefinirSenhaResult.Sucesso>();
@@ -54,7 +54,7 @@ public class RedefinirSenhaHandlerTests
         _recuperacaoRepo.BuscarPorHashAsync(Arg.Any<string>(), default)
             .Returns((TokenRecuperacao?)null);
 
-        var cmd = new RedefinirSenhaCommand("token-invalido", "novaSenha1", "novaSenha1");
+        var cmd = new RedefinirSenhaCommand("token-invalido", "NovaSenha1!", "NovaSenha1!");
         var result = await _handler.HandleAsync(cmd);
 
         result.Should().BeOfType<RedefinirSenhaResult.TokenInvalidoOuExpirado>();
@@ -68,7 +68,7 @@ public class RedefinirSenhaHandlerTests
         var tokenExpirado = new TokenRecuperacao(Guid.NewGuid(), Guid.NewGuid(), Agora.AddMinutes(-1));
         _recuperacaoRepo.BuscarPorHashAsync(Arg.Any<string>(), default).Returns(tokenExpirado);
 
-        var cmd = new RedefinirSenhaCommand("token-expirado", "novaSenha1", "novaSenha1");
+        var cmd = new RedefinirSenhaCommand("token-expirado", "NovaSenha1!", "NovaSenha1!");
         var result = await _handler.HandleAsync(cmd);
 
         result.Should().BeOfType<RedefinirSenhaResult.TokenInvalidoOuExpirado>();
@@ -77,7 +77,7 @@ public class RedefinirSenhaHandlerTests
     [Fact]
     public async Task HandleAsync_ConfirmacaoNaoConfere_RetornaInvalido()
     {
-        var cmd = new RedefinirSenhaCommand("token", "novaSenha1", "diferente");
+        var cmd = new RedefinirSenhaCommand("token", "NovaSenha1!", "diferente");
         var result = await _handler.HandleAsync(cmd);
 
         result.Should().BeOfType<RedefinirSenhaResult.Invalido>()
@@ -92,5 +92,17 @@ public class RedefinirSenhaHandlerTests
 
         result.Should().BeOfType<RedefinirSenhaResult.Invalido>()
             .Which.Erros.Should().ContainSingle(e => e.Contains("8 caracteres"));
+    }
+
+    [Fact]
+    public async Task HandleAsync_SenhaLongaMasFraca_RetornaInvalido()
+    {
+        // 12 caracteres mas sem maiúscula nem especial — a regra de senha forte
+        // (achado 9) exige maiúscula, número e caractere especial.
+        var cmd = new RedefinirSenhaCommand("token", "novasenha123", "novasenha123");
+        var result = await _handler.HandleAsync(cmd);
+
+        result.Should().BeOfType<RedefinirSenhaResult.Invalido>()
+            .Which.Erros.Should().ContainSingle(e => e.Contains("maiúscula"));
     }
 }
