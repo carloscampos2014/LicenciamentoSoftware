@@ -60,6 +60,7 @@ nav:
   - Plano de Desenvolvimento: development-plan.md
   - Planejamento Financeiro de Licenças: planejamento-financeiro-licencas.md
   - Cronograma de Implementação — Módulo Financeiro: cronograma-implementacao-modulo-financeiro.md
+  - Spec da Fase 0 — Decisões e Fundação Técnica: spec-fase-0-decisoes-fundacao.md
   - SDKs:
     - Visão Geral: sdks/index.md
     - C# / .NET: sdks/csharp.md
