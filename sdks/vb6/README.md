@@ -2,6 +2,8 @@
 
 DLL COM para integração com a API de validação do LicenseManager a partir de **VB6** e outras linguagens que suportam COM (Delphi, VBA, Access, Excel).
 
+> **Para usar:** crie sua conta grátis em https://licensemanager.enzojb.com.br, crie uma aplicação e uma licença, e use o token e o ID da licença nos exemplos abaixo.
+
 A DLL é escrita em C# e exposta via COM Interop. Não requer .NET Framework 4.x instalado no cliente — usa .NET 4.8 que já vem no Windows 10/11.
 
 ## Download
