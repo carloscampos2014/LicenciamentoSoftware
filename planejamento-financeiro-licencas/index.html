@@ -1,0 +1,2267 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentação completa da plataforma LicenseManager">
+      
+      
+        <meta name="author" content="Carlos Alberto de Lima Campos">
+      
+      
+        <link rel="canonical" href="https://carloscampos2014.github.io/LicenciamentoSoftware/planejamento-financeiro-licencas/">
+      
+      
+        <link rel="prev" href="../development-plan/">
+      
+      
+        <link rel="next" href="../sdks/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Planejamento Financeiro de Licenças - LicenseManager Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#planejamento-financeiro-de-licencas-periodicidades-e-inadimplencia" class="md-skip">
+          Ir para o conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href=".." title="LicenseManager Docs" class="md-header__button md-logo" aria-label="LicenseManager Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LicenseManager Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Planejamento Financeiro de Licenças
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando a pesquisa
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/carloscampos2014/LicenciamentoSoftware" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    carloscampos2014/LicenciamentoSoftware
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guia de Início Rápido
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../architecture.md" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Arquitetura
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../development-plan/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Plano de Desenvolvimento
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Planejamento Financeiro de Licenças
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../sdks/" class="md-tabs__link">
+          
+  
+  
+  SDKs
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-validacao/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API de Validação
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contribuindo
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="LicenseManager Docs" class="md-nav__button md-logo" aria-label="LicenseManager Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LicenseManager Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/carloscampos2014/LicenciamentoSoftware" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    carloscampos2014/LicenciamentoSoftware
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia de Início Rápido
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plano de Desenvolvimento
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planejamento Financeiro de Licenças
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planejamento Financeiro de Licenças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#o-que-este-documento-define" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que este documento define
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-o-financeiro-mora-dentro-do-licensemanager-nao-numa-planilha-paralela" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. O financeiro mora dentro do LicenseManager, não numa planilha paralela
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. O financeiro mora dentro do LicenseManager, não numa planilha paralela">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#principios-que-valem-para-todas-as-periodicidades" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Princípios que valem para todas as periodicidades
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-seis-periodicidades-seis-ritmos-de-caixa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Seis periodicidades, seis ritmos de caixa
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-quantidade-e-o-outro-eixo-por-usuario-e-por-instalacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Quantidade é o outro eixo: por usuário e por instalação
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Quantidade é o outro eixo: por usuário e por instalação">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#por-usuario-cobra-por-assento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por usuário — cobra por assento
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#por-instalacao-cobra-por-maquina" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por instalação — cobra por máquina
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#na-inadimplencia-cada-tipo-aperta-onde-a-plataforma-alcanca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Na inadimplência, cada tipo aperta onde a plataforma alcança
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-cada-periodo-pago-libera-exatamente-um-periodo-de-licenca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Cada período pago libera exatamente um período de licença
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Cada período pago libera exatamente um período de licença">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#como-o-ciclo-gira" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como o ciclo gira
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#desconto-por-antecipacao-de-periodo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Desconto por antecipação de período
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-inadimplencia-aperta-a-licenca-em-estagios-nunca-de-uma-vez" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Inadimplência aperta a licença em estágios, nunca de uma vez
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Inadimplência aperta a licença em estágios, nunca de uma vez">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#encargos-do-atraso" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Encargos do atraso
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#renegociacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Renegociação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-regua-por-tipo-de-licenca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A régua por tipo de licença
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#em-resumo-o-que-sai-da-plataforma-e-o-que-nao-sai" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Em resumo: o que sai da plataforma — e o que não sai
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-a-carencia-acompanha-o-tamanho-do-periodo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. A carência acompanha o tamanho do período
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-compra-unica-e-o-caso-especial-sem-recorrencia-sem-suspensao-por-atraso-futuro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Compra única é o caso especial: sem recorrência, sem suspensão por atraso futuro
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-o-que-o-sistema-precisa-registrar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. O que o sistema precisa registrar
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. O que o sistema precisa registrar">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#no-contrato-de-licenca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No contrato de licença
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#no-titulo-e-na-licenca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No título e na licença
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#indicadores-que-o-vendedor-acompanha" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Indicadores que o vendedor acompanha
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-faturas-pix-e-conciliacao-o-titulo-vira-cobranca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Faturas, Pix e conciliação: o título vira cobrança
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9. Faturas, Pix e conciliação: o título vira cobrança">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-fatura-e-o-titulo-apresentado-ao-cliente-final" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A fatura é o título, apresentado ao cliente final
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#status-da-fatura-acompanham-o-titulo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status da fatura acompanham o título
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pix-na-conta-do-vendedor-e-conciliacao-automatica" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pix na conta do vendedor e conciliação automática
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-implantacao-em-fases-e-decisoes-em-aberto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Implantação em fases e decisões em aberto
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. Implantação em fases e decisões em aberto">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fase-1-o-essencial-com-regua-manual-assistida" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fase 1 — O essencial, com régua manual assistida
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fase-2-automacao-da-cobranca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fase 2 — Automação da cobrança
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fase-2b-pix-e-conciliacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fase 2B — Pix e conciliação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fase-3-carteira-e-previsao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fase 3 — Carteira e previsão
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#decisoes-que-fecham-o-plano" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisões que fecham o plano
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SDKs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    SDKs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão Geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/csharp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C# / .NET
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/java/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Java / Kotlin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JavaScript / TypeScript
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/ruby/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ruby
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/delphi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delphi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/php/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PHP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/vb6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VB6 / COM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-validacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API de Validação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#o-que-este-documento-define" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que este documento define
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-o-financeiro-mora-dentro-do-licensemanager-nao-numa-planilha-paralela" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. O financeiro mora dentro do LicenseManager, não numa planilha paralela
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. O financeiro mora dentro do LicenseManager, não numa planilha paralela">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#principios-que-valem-para-todas-as-periodicidades" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Princípios que valem para todas as periodicidades
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-seis-periodicidades-seis-ritmos-de-caixa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Seis periodicidades, seis ritmos de caixa
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-quantidade-e-o-outro-eixo-por-usuario-e-por-instalacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Quantidade é o outro eixo: por usuário e por instalação
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Quantidade é o outro eixo: por usuário e por instalação">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#por-usuario-cobra-por-assento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por usuário — cobra por assento
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#por-instalacao-cobra-por-maquina" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por instalação — cobra por máquina
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#na-inadimplencia-cada-tipo-aperta-onde-a-plataforma-alcanca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Na inadimplência, cada tipo aperta onde a plataforma alcança
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-cada-periodo-pago-libera-exatamente-um-periodo-de-licenca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Cada período pago libera exatamente um período de licença
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Cada período pago libera exatamente um período de licença">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#como-o-ciclo-gira" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como o ciclo gira
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#desconto-por-antecipacao-de-periodo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Desconto por antecipação de período
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-inadimplencia-aperta-a-licenca-em-estagios-nunca-de-uma-vez" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Inadimplência aperta a licença em estágios, nunca de uma vez
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Inadimplência aperta a licença em estágios, nunca de uma vez">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#encargos-do-atraso" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Encargos do atraso
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#renegociacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Renegociação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-regua-por-tipo-de-licenca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A régua por tipo de licença
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#em-resumo-o-que-sai-da-plataforma-e-o-que-nao-sai" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Em resumo: o que sai da plataforma — e o que não sai
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-a-carencia-acompanha-o-tamanho-do-periodo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. A carência acompanha o tamanho do período
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-compra-unica-e-o-caso-especial-sem-recorrencia-sem-suspensao-por-atraso-futuro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Compra única é o caso especial: sem recorrência, sem suspensão por atraso futuro
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-o-que-o-sistema-precisa-registrar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. O que o sistema precisa registrar
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. O que o sistema precisa registrar">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#no-contrato-de-licenca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No contrato de licença
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#no-titulo-e-na-licenca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No título e na licença
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#indicadores-que-o-vendedor-acompanha" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Indicadores que o vendedor acompanha
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-faturas-pix-e-conciliacao-o-titulo-vira-cobranca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Faturas, Pix e conciliação: o título vira cobrança
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9. Faturas, Pix e conciliação: o título vira cobrança">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-fatura-e-o-titulo-apresentado-ao-cliente-final" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A fatura é o título, apresentado ao cliente final
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#status-da-fatura-acompanham-o-titulo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status da fatura acompanham o título
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pix-na-conta-do-vendedor-e-conciliacao-automatica" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pix na conta do vendedor e conciliação automática
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-implantacao-em-fases-e-decisoes-em-aberto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Implantação em fases e decisões em aberto
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. Implantação em fases e decisões em aberto">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fase-1-o-essencial-com-regua-manual-assistida" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fase 1 — O essencial, com régua manual assistida
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fase-2-automacao-da-cobranca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fase 2 — Automação da cobrança
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fase-2b-pix-e-conciliacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fase 2B — Pix e conciliação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fase-3-carteira-e-previsao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fase 3 — Carteira e previsão
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#decisoes-que-fecham-o-plano" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisões que fecham o plano
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="planejamento-financeiro-de-licencas-periodicidades-e-inadimplencia">Planejamento Financeiro de Licenças — Periodicidades e Inadimplência<a class="headerlink" href="#planejamento-financeiro-de-licencas-periodicidades-e-inadimplencia" title="Permanent link">&para;</a></h1>
+<p>Como o cliente que vende licenças controla, dentro da própria plataforma, o que cada cliente final deve, em que ritmo paga — mensal, trimestral, quadrimestral, semestral, anual ou compra única — e o que acontece com a licença quando o pagamento atrasa.</p>
+<blockquote>
+<p><strong>Para quem é este plano.</strong> Para o cliente do LicenseManager: a software house ou o revendedor que vende a licença ao cliente final e precisa controlar o financeiro dessa venda sem sair da plataforma. A plataforma em si continua gratuita para quem a usa; o financeiro descrito aqui é o do negócio do vendedor, não uma cobrança da plataforma.</p>
+</blockquote>
+<h2 id="o-que-este-documento-define">O que este documento define<a class="headerlink" href="#o-que-este-documento-define" title="Permanent link">&para;</a></h2>
+<ul>
+<li>As seis periodicidades de pagamento e como cada uma gera títulos, renova a licença e muda o risco de inadimplência.</li>
+<li>O eixo da quantidade: licença por usuário (assentos) e por instalação (máquinas), como o preço se forma — quantidade × preço unitário × periodicidade — e o que muda na cobrança e na inadimplência em cada tipo.</li>
+<li>A régua de inadimplência: o que acontece com a licença em cada estágio do atraso — aviso, restrição, suspensão e cancelamento — e como o pagamento reverte cada estágio. No tipo por usuário, o login é permitido no início do atraso e, depois de X dias, é bloqueado com a mensagem de licença suspensa. A plataforma devolve o status da licença; quem aplica esse status na tela é o software do vendedor.</li>
+<li>A carência por periodicidade: quanto tempo de tolerância faz sentido para um mensal e para um anual, que não são o mesmo contrato.</li>
+<li>O caso especial da compra única: quitada, ela nunca volta a ser cobrada; parcelada, nasce como licença provisória.</li>
+<li>O módulo de faturas, Pix e conciliação: título vira fatura, Pix é cobrado por provedor na conta do vendedor e pagamento confirmado dá baixa automática e estende a licença.</li>
+<li>O que o sistema precisa registrar e um caminho de implantação em fases, com as decisões que fecham o plano.</li>
+</ul>
+<blockquote>
+<p><strong>A resposta à pergunta que faltava:</strong> o período de quatro meses chama-se <strong>quadrimestral</strong> — três cobranças por ano. Ele aparece neste plano ao lado das demais periodicidades, com régua e carência próprias.</p>
+</blockquote>
+<p><em>Relação com o documento anterior: este plano aprofunda o "Controle Financeiro de Contas a Receber" já entregue; aqui o foco é a periodicidade, a ligação entre atraso e licença e o módulo de faturas, Pix e conciliação.</em></p>
+<h2 id="1-o-financeiro-mora-dentro-do-licensemanager-nao-numa-planilha-paralela">1. O financeiro mora dentro do LicenseManager, não numa planilha paralela<a class="headerlink" href="#1-o-financeiro-mora-dentro-do-licensemanager-nao-numa-planilha-paralela" title="Permanent link">&para;</a></h2>
+<p>O ponto de partida deste plano é uma decisão de desenho: o controle financeiro das licenças vendidas vive dentro da mesma plataforma que emite e valida as licenças. O vendedor não exporta nada para uma planilha nem confere pagamento num sistema e licença em outro. Quem deve, quanto deve e qual licença está em risco aparecem na mesma tela.</p>
+<p>Para isso funcionar, três registros precisam estar ligados desde o nascimento:</p>
+<ul>
+<li><strong>Contrato de licença</strong> — o acordo com o cliente final: produto e módulos, tipo de contagem (por usuário ou por instalação, quando aplicável), quantidade contratada, valor do período, periodicidade, dia de vencimento e a política de inadimplência combinada.</li>
+<li><strong>Título a receber</strong> — a cobrança de cada período. Um contrato recorrente gera um título por período; a compra única gera um título só (ou um por parcela, se for parcelada).</li>
+<li><strong>Licença</strong> — a vigência técnica que o sistema valida. Ela avança quando o título do período é baixado e recua pelos estágios da régua quando o título vence sem pagamento.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Contrato → Título do período → Baixa (pagamento) → Licença vigente
+</code></pre></div>
+<h3 id="principios-que-valem-para-todas-as-periodicidades">Princípios que valem para todas as periodicidades<a class="headerlink" href="#principios-que-valem-para-todas-as-periodicidades" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Nenhuma regra escondida.</strong> Carência, multa, juros e o efeito do atraso sobre a licença constam do contrato e são mostrados ao cliente final antes da primeira cobrança.</li>
+<li><strong>Atraso aperta em estágios, nunca de uma vez.</strong> Nenhum atraso de poucos dias desliga um sistema em produção. A régua da Seção 5 é progressiva e configurável por contrato.</li>
+<li><strong>Inadimplência não apaga registro.</strong> Suspender é mudar o status da licença, não destruir informação: o histórico do contrato, dos títulos e das validações permanece no LicenseManager mesmo após o cancelamento. Os dados que o cliente final tem dentro do software do vendedor são desse software — a plataforma não os guarda nem os apaga.</li>
+<li><strong>Pagamento reverte.</strong> Baixado o título vencido, a licença volta ao estado normal de forma automática, sem depender de alguém lembrar de liberar.</li>
+<li><strong>Tudo fica registrado.</strong> Cada geração de título, aviso, mudança de estágio e baixa guarda data, origem (automática ou manual) e motivo.</li>
+<li><strong>Fronteira da plataforma.</strong> O LicenseManager conhece licença, quantidade contratada de assentos ou instalações, vencimento e status. Ele não conhece os usuários, os logins nem os papéis do software do vendedor — esse cadastro vive no software dele, não aqui. Por isso a plataforma devolve status e limites na validação; o que esse status provoca dentro do software do cliente final é decisão dele.</li>
+</ul>
+<h2 id="2-seis-periodicidades-seis-ritmos-de-caixa">2. Seis periodicidades, seis ritmos de caixa<a class="headerlink" href="#2-seis-periodicidades-seis-ritmos-de-caixa" title="Permanent link">&para;</a></h2>
+<p>A periodicidade é a escolha comercial central do contrato: ela define quantas vezes por ano o cliente final paga, quantos títulos o sistema gera e quanto esforço de cobrança cada contrato exige. As seis opções abaixo cobrem do recorrente curto à venda definitiva.</p>
+<table>
+<thead>
+<tr>
+<th>Periodicidade</th>
+<th>Cobranças por ano</th>
+<th>Como funciona</th>
+<th>Vantagem para o vendedor</th>
+<th>Risco principal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Mensal</strong></td>
+<td>12</td>
+<td>Um título por mês, licença renovada mês a mês.</td>
+<td>Caixa constante e previsível; ticket de entrada baixo atrai o cliente final.</td>
+<td>Maior esforço de cobrança e mais chances de atraso; inadimplência aparece cedo e com frequência.</td>
+</tr>
+<tr>
+<td><strong>Trimestral</strong></td>
+<td>4</td>
+<td>Um título a cada 3 meses.</td>
+<td>Equilíbrio entre recorrência e esforço: 4 cobranças por ano.</td>
+<td>Um único atraso trava um trimestre inteiro de receita.</td>
+</tr>
+<tr>
+<td><strong>Quadrimestral</strong></td>
+<td>3</td>
+<td>Um título a cada 4 meses.</td>
+<td>Ritmo intermediário pouco comum, útil para alinhar com ciclos de faturamento do cliente final.</td>
+<td>É a periodicidade menos conhecida: exige explicação clara no contrato para não ser confundida com trimestral.</td>
+</tr>
+<tr>
+<td><strong>Semestral</strong></td>
+<td>2</td>
+<td>Um título a cada 6 meses.</td>
+<td>Pouca cobrança, valor por título maior.</td>
+<td>Receita concentrada em dois momentos do ano; atraso pesa o dobro.</td>
+</tr>
+<tr>
+<td><strong>Anual</strong></td>
+<td>1</td>
+<td>Um título por ano, em geral com desconto sobre a soma dos mensais.</td>
+<td>Receita antecipada, custo de cobrança mínimo e cliente comprometido por 12 meses.</td>
+<td>Renovação vira um evento crítico: perder o cliente no vencimento anual zera o contrato.</td>
+</tr>
+<tr>
+<td><strong>Compra única</strong></td>
+<td>1 (definitiva)</td>
+<td>Pagamento único, sem recorrência: licença perpétua ou de vigência longa definida em contrato.</td>
+<td>Receita integral imediata e nenhum custo de cobrança futura.</td>
+<td>Sem receita recorrente: atualizações e suporte precisam estar precificados na venda ou vendidos à parte.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Quadrimestral não é trimestral.</strong> Trimestral = a cada 3 meses (4 vezes ao ano). Quadrimestral = a cada 4 meses (3 vezes ao ano). Como os dois nomes se parecem, a tela do contrato deve mostrar sempre o ciclo por extenso — "a cada 4 meses, 3 cobranças por ano" — e nunca só o nome da periodicidade.</p>
+</blockquote>
+<p>A periodicidade pode mudar na renovação — do mensal para o anual com desconto, por exemplo. A mudança vale a partir do período seguinte, nunca sobre títulos já gerados.</p>
+<p>Periodicidade é o eixo do tempo; a próxima seção trata do eixo da quantidade.</p>
+<h2 id="3-quantidade-e-o-outro-eixo-por-usuario-e-por-instalacao">3. Quantidade é o outro eixo: por usuário e por instalação<a class="headerlink" href="#3-quantidade-e-o-outro-eixo-por-usuario-e-por-instalacao" title="Permanent link">&para;</a></h2>
+<p>Periodicidade diz quando se paga; o tipo de licença diz por quanto se paga. São dois eixos independentes, que se combinam no mesmo contrato: uma licença pode ser mensal por usuário, anual por instalação, ou de compra única nos dois tipos. A conta do título é sempre a mesma:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Quantidade contratada × Preço unitário × Periodicidade = Valor do período
+</code></pre></div>
+<h3 id="por-usuario-cobra-por-assento">Por usuário — cobra por assento<a class="headerlink" href="#por-usuario-cobra-por-assento" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Unidade:</strong> cada assento é um usuário do software do vendedor autorizado pelo contrato — por exemplo, 10 assentos a um preço unitário por usuário, por período.</li>
+<li><strong>O que a plataforma sabe:</strong> a quantidade contratada e o limite que ela devolve na validação. O cadastro de quem são esses usuários, seus logins e seus papéis vive no software do vendedor; a plataforma não tem papel de usuário do software do cliente.</li>
+<li><strong>Ampliação no meio do ciclo:</strong> aumentar assentos gera cobrança da diferença proporcional ao tempo restante do período (pro-rata) ou só entra no título seguinte — a regra é do contrato e fica registrada nele, nunca decidida caso a caso sem registro.</li>
+<li><strong>Redução:</strong> diminuir assentos vale a partir do período seguinte; o período já pago não é recalculado.</li>
+</ul>
+<h3 id="por-instalacao-cobra-por-maquina">Por instalação — cobra por máquina<a class="headerlink" href="#por-instalacao-cobra-por-maquina" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Unidade:</strong> cada instalação é uma máquina registrada na plataforma — é o tipo em que a contagem passa diretamente pelo LicenseManager, no registro da instalação.</li>
+<li><strong>Ampliação e troca:</strong> uma máquina nova é uma instalação nova, cobrada como no item de assentos acima. Trocar de máquina pode ser transferência da instalação existente ou compra de outra — a regra é do contrato do vendedor, e a plataforma registra qual das duas foi aplicada.</li>
+</ul>
+<h3 id="na-inadimplencia-cada-tipo-aperta-onde-a-plataforma-alcanca">Na inadimplência, cada tipo aperta onde a plataforma alcança<a class="headerlink" href="#na-inadimplencia-cada-tipo-aperta-onde-a-plataforma-alcanca" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Por instalação:</strong> a plataforma alcança direto — a partir do estágio de tolerância, ela recusa o registro de novas instalações. As já registradas seguem durante a carência e, na suspensão, a validação delas devolve o status de licença suspensa.</li>
+<li><strong>Por usuário:</strong> no início da inadimplência, o login continua permitido — nos estágios de vencido, tolerância e restrito, a validação devolve o status de pendência e o usuário entra, com aviso se o software exibir esse retorno. Depois de X dias de atraso, a licença entra em suspensão e o login passa a ser bloqueado, com a mensagem de licença suspensa para o usuário. X é configurável no contrato e corresponde ao prazo de suspensão da Seção 6 (carência + período restrito, conforme a periodicidade). Quem executa o bloqueio na tela é o software do vendedor, ao ler o status "suspensa" devolvido na validação — o cadastro de usuários e logins vive nele, não no LicenseManager —, mas o efeito planejado para o cliente final, neste tipo, é esse: primeiro entra, depois de X dias não entra mais e vê o aviso de suspensão. Baixado o título, o login volta a ser liberado.</li>
+</ul>
+<h2 id="4-cada-periodo-pago-libera-exatamente-um-periodo-de-licenca">4. Cada período pago libera exatamente um período de licença<a class="headerlink" href="#4-cada-periodo-pago-libera-exatamente-um-periodo-de-licenca" title="Permanent link">&para;</a></h2>
+<p>A regra que liga financeiro e licença é simples de explicar ao cliente final: a licença vale pelo período que foi pago. Pagou um mês, a licença vale um mês; pagou um ano, vale um ano. Não há vigência "no escuro" nem licença vencendo antes da cobrança correspondente.</p>
+<h3 id="como-o-ciclo-gira">Como o ciclo gira<a class="headerlink" href="#como-o-ciclo-gira" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Geração antecipada do título.</strong> O título do próximo período nasce antes do fim da vigência atual — padrão sugerido: 10 dias antes do vencimento — para o cliente final receber a cobrança com tempo de pagar.</li>
+<li><strong>Dia de vencimento fixo.</strong> O contrato guarda o dia de vencimento escolhido (por exemplo, dia 10). Nos períodos maiores, o mesmo dia se repete a cada ciclo: trimestral vence nos meses 1, 4, 7 e 10; quadrimestral, nos meses 1, 5 e 9; semestral, nos meses 1 e 7; anual, no mesmo mês todo ano.</li>
+<li><strong>Baixa estende a vigência.</strong> Quando o título é pago, a licença ganha exatamente um período a partir do fim da vigência atual — pagar adiantado acumula tempo, nunca encurta.</li>
+<li><strong>Sem pagamento, a vigência não anda.</strong> Vencido o período sem baixa, a licença entra na régua de inadimplência da Seção 5. O tempo de atraso não é "perdoado" depois: quitado o título, o novo período conta a partir da quitação ou do fim da vigência, conforme a política do contrato — e essa escolha precisa estar escrita nele.</li>
+<li><strong>Primeira ativação.</strong> A licença só é ativada com a baixa do primeiro título, ou nasce em modo de teste por um prazo curto e declarado (por exemplo, 7 dias) enquanto o primeiro pagamento não cai. Nunca nasce plena "para cobrar depois".</li>
+</ul>
+<h3 id="desconto-por-antecipacao-de-periodo">Desconto por antecipação de período<a class="headerlink" href="#desconto-por-antecipacao-de-periodo" title="Permanent link">&para;</a></h3>
+<p>Periodicidades longas costumam carregar desconto sobre o valor mensal de referência — é o incentivo para o cliente final antecipar caixa ao vendedor. O plano não fixa percentuais: o desconto é um campo do contrato, exibido ao lado da periodicidade ("anual: 12 meses pelo preço de 10", por exemplo, se o vendedor assim configurar). O que o sistema garante é a conta: o valor do título sai da periodicidade, da quantidade contratada e do desconto registrados, nunca de um valor digitado por fora.</p>
+<h2 id="5-inadimplencia-aperta-a-licenca-em-estagios-nunca-de-uma-vez">5. Inadimplência aperta a licença em estágios, nunca de uma vez<a class="headerlink" href="#5-inadimplencia-aperta-a-licenca-em-estagios-nunca-de-uma-vez" title="Permanent link">&para;</a></h2>
+<p>Desligar o sistema de um cliente final por um atraso de três dias destrói a relação comercial e a chance de receber. Não cobrar nunca, por outro lado, transforma a licença recorrente em cortesia permanente. A régua abaixo resolve os dois extremos: cada estágio aumenta a pressão, sempre com aviso antes do efeito, e qualquer estágio é revertido pela baixa do título vencido. O efeito da plataforma é o status devolvido na validação — e, em instalações, a recusa de novos registros. No por usuário: login permitido nos estágios iniciais e, depois de X dias, bloqueado com a mensagem de licença suspensa, quando o software aplica o status "suspensa" na tela de login.</p>
+<table>
+<thead>
+<tr>
+<th>Estágio</th>
+<th>Quando entra</th>
+<th>Efeito na licença</th>
+<th>Comunicação e cobrança</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>0 · A vencer</strong></td>
+<td>Antes do vencimento</td>
+<td>Nenhum. Licença plena.</td>
+<td>Aviso amigável com o título e o vencimento (padrão: 5 dias antes e no dia).</td>
+</tr>
+<tr>
+<td><strong>1 · Vencido</strong></td>
+<td>1 dia de atraso</td>
+<td>Nenhum efeito de uso. Por usuário, login permitido; a validação devolve o aviso de pendência.</td>
+<td>Cobrança direta com link de pagamento; multa e juros passam a contar.</td>
+</tr>
+<tr>
+<td><strong>2 · Tolerância</strong></td>
+<td>Dentro da carência do contrato</td>
+<td>Uso mantido; por usuário, login permitido. A plataforma recusa novas instalações e sinaliza que a quantidade não pode ser ampliada.</td>
+<td>Segundo aviso, com a data da restrição e, no por usuário, do bloqueio de login.</td>
+</tr>
+<tr>
+<td><strong>3 · Restrito</strong></td>
+<td>Fim da carência</td>
+<td>A plataforma devolve o status "restrita". Por usuário, o login ainda é permitido, com aviso reforçado da suspensão que se aproxima. Somente leitura só existe se o software do vendedor traduzir esse status assim.</td>
+<td>Aviso formal com o valor atualizado (multa + juros) e a data exata da suspensão — o X do por usuário.</td>
+</tr>
+<tr>
+<td><strong>4 · Suspenso</strong></td>
+<td>Carência + restrição (= X dias no por usuário)</td>
+<td>A validação devolve o status "suspensa". Por usuário, o login é bloqueado e o usuário vê a mensagem de licença suspensa — bloqueio executado pelo software ao ler esse status.</td>
+<td>Contato direto do vendedor; proposta de renegociação com novo vencimento.</td>
+</tr>
+<tr>
+<td><strong>5 · Cancelado</strong></td>
+<td>Atraso prolongado (padrão sugerido: 90 dias)</td>
+<td>Contrato encerrado. A licença não é reativada por pagamento simples — exige novo contrato.</td>
+<td>Encerramento comunicado por escrito; dívida continua registrada e cobrável.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="encargos-do-atraso">Encargos do atraso<a class="headerlink" href="#encargos-do-atraso" title="Permanent link">&para;</a></h3>
+<p>Os encargos seguem o padrão usual de mercado no Brasil, sempre exibidos no contrato: multa de 2% sobre o valor do título e juros de 1% ao mês, calculados pro rata por dia de atraso. O sistema recalcula o valor devido a cada dia e mostra a composição (principal, multa, juros) em qualquer tela de cobrança — nada de valor fechado sem explicação.</p>
+<h3 id="renegociacao">Renegociação<a class="headerlink" href="#renegociacao" title="Permanent link">&para;</a></h3>
+<p>Um título vencido pode ser renegociado: novo vencimento, parcelamento do atrasado ou junção com o período seguinte. A renegociação devolve a licença ao estágio normal assim que o novo acordo é registrado — não é preciso esperar a primeira parcela dele cair. O histórico guarda o título original como "renegociado", nunca apagado.</p>
+<h3 id="a-regua-por-tipo-de-licenca">A régua por tipo de licença<a class="headerlink" href="#a-regua-por-tipo-de-licenca" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Por instalação:</strong> os estágios aparecem direto na plataforma — do estágio 2 em diante ela recusa novas instalações, e no estágio 4 a validação de cada máquina registrada devolve o status de suspensa.</li>
+<li><strong>Por usuário:</strong> nos estágios 1 a 3, o login é permitido — a validação devolve pendência, tolerância ou "restrita" e o usuário entra. No estágio 4, depois de X dias de atraso, a validação devolve "suspensa" e o login é bloqueado, com a mensagem de licença suspensa exibida ao usuário pelo software do vendedor. X é o prazo de suspensão do contrato (Seção 6): por exemplo, 15 dias no mensal e 60 dias no anual, sempre configurável.</li>
+</ul>
+<h3 id="em-resumo-o-que-sai-da-plataforma-e-o-que-nao-sai">Em resumo: o que sai da plataforma — e o que não sai<a class="headerlink" href="#em-resumo-o-que-sai-da-plataforma-e-o-que-nao-sai" title="Permanent link">&para;</a></h3>
+<p><strong>Sai da plataforma:</strong> o status da licença em cada estágio (plena, aviso, tolerância, restrita, suspensa, cancelada), a quantidade contratada de assentos ou instalações, o vencimento, o prazo X do por usuário, a mensagem-padrão de licença suspensa que acompanha o status "suspensa" e a recusa de registrar instalações além do contrato ou durante a inadimplência.</p>
+<p><strong>Não sai da plataforma:</strong> gerenciar o cadastro de usuários, impedir por conta própria a criação de usuários, colocar o software em somente leitura ou manter um assento de admin para o cliente pagar e regularizar. O LicenseManager não tem papel de usuário do software do cliente. O bloqueio de login do estágio 4, no por usuário, também é executado pelo software do vendedor — mas, diferente do somente leitura, ele é o comportamento planejado e esperado da integração: ao receber "suspensa", o software barra o login e mostra a mensagem de licença suspensa.</p>
+<p><strong>Consequência prática para o vendedor:</strong> quem vende licença por usuário precisa prever, desde a integração com o SDK, a leitura dos status na tela de login: permitir a entrada nos estágios iniciais e bloquear com a mensagem de suspensão depois de X dias. Sem essa leitura, o bloqueio não acontece. Quem vende por instalação já tem, na plataforma, o efeito mais direto: o controle do registro de máquinas.</p>
+<h2 id="6-a-carencia-acompanha-o-tamanho-do-periodo">6. A carência acompanha o tamanho do período<a class="headerlink" href="#6-a-carencia-acompanha-o-tamanho-do-periodo" title="Permanent link">&para;</a></h2>
+<p>Aplicar a mesma tolerância a um contrato mensal e a um anual distorce os dois lados: 30 dias de carência num mensal significam um mês inteiro de uso gratuito; 7 dias num anual punem com o mesmo peso quem pagou um ano inteiro de uma vez. A regra deste plano é proporcional: quanto maior o período contratado, maior a carência padrão. Os valores abaixo são os padrões sugeridos — cada contrato pode ajustar os seus, dentro de limites que o vendedor define para a própria carteira. No tipo por usuário, a coluna "Suspensão a partir de" é o X deste plano: é nesse dia de atraso que o login, permitido até então, passa a ser bloqueado com a mensagem de licença suspensa.</p>
+<table>
+<thead>
+<tr>
+<th>Periodicidade</th>
+<th>Carência padrão (uso pleno)</th>
+<th>Status restrito por</th>
+<th>Suspensão a partir de</th>
+<th>Leitura da regra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Mensal</strong></td>
+<td>7 dias</td>
+<td>+8 dias</td>
+<td>15 dias de atraso</td>
+<td>Ciclo curto, tolerância curta: o próximo título já está nascendo.</td>
+</tr>
+<tr>
+<td><strong>Trimestral</strong></td>
+<td>10 dias</td>
+<td>+10 dias</td>
+<td>20 dias de atraso</td>
+<td>Um trimestre de receita em jogo pede contato rápido, mas sem desligar cedo.</td>
+</tr>
+<tr>
+<td><strong>Quadrimestral</strong></td>
+<td>15 dias</td>
+<td>+15 dias</td>
+<td>30 dias de atraso</td>
+<td>Mesma lógica do semestral, um degrau abaixo.</td>
+</tr>
+<tr>
+<td><strong>Semestral</strong></td>
+<td>15 dias</td>
+<td>+15 dias</td>
+<td>30 dias de atraso</td>
+<td>Seis meses pagos por ciclo justificam um mês de régua antes de suspender.</td>
+</tr>
+<tr>
+<td><strong>Anual</strong></td>
+<td>30 dias</td>
+<td>+30 dias</td>
+<td>60 dias de atraso</td>
+<td>Quem antecipa um ano tem a maior tolerância — e a renovação é trabalhada desde 60 dias antes do vencimento.</td>
+</tr>
+<tr>
+<td><strong>Compra única</strong></td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Quitada, não há atraso futuro possível. Parcelada, segue a regra da Seção 7.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>O cancelamento (estágio 5) não segue a carência: ele depende do atraso total, não da periodicidade. O padrão sugerido é 90 dias de atraso contados do vencimento mais antigo em aberto, para qualquer contrato recorrente — tempo suficiente para a régua inteira rodar e para a renegociação ser tentada.</p>
+</blockquote>
+<p>Dois cuidados valem para todas as linhas da tabela. Primeiro: feriados e fins de semana não mudam o vencimento financeiro, mas nenhum estágio restritivo (3, 4 ou 5) entra em vigor num dia sem aviso prévio em dia útil — o cliente final precisa ter chance real de pagar antes do efeito. Segundo: a régua inteira consta do contrato e dos avisos de cobrança do vendedor, com a data exata de cada próximo estágio — o cliente final não tem, por enquanto, uma plataforma própria onde consultar isso; um portal para ele ver as próprias licenças e faturas é implementação futura, fora deste plano. Surpresa, aqui, é defeito do processo, não estratégia de cobrança.</p>
+<h2 id="7-compra-unica-e-o-caso-especial-sem-recorrencia-sem-suspensao-por-atraso-futuro">7. Compra única é o caso especial: sem recorrência, sem suspensão por atraso futuro<a class="headerlink" href="#7-compra-unica-e-o-caso-especial-sem-recorrencia-sem-suspensao-por-atraso-futuro" title="Permanent link">&para;</a></h2>
+<p>Na compra única, o cliente final paga uma vez e a licença é dele — perpétua, ou com vigência longa e fixa definida em contrato (por exemplo, atualizações incluídas por 12 meses, uso sem prazo). Esse desenho muda completamente a relação com a inadimplência:</p>
+<ul>
+<li><strong>Quitada, acabou a cobrança.</strong> Não existe título futuro, logo não existe atraso futuro: nenhuma régua se aplica a uma compra única baixada. Suspender uma licença perpétua quitada por qualquer motivo financeiro posterior seria quebrar o contrato de venda.</li>
+<li><strong>Parcelada, a licença nasce provisória.</strong> Se a compra única for dividida (por exemplo, em 3 ou 6 parcelas mensais), a licença entra como provisória até a última baixa: funciona plenamente, e a validação devolve esse status provisório junto do saldo restante e da próxima parcela. O atraso de uma parcela segue a régua da Seção 5 com a carência do contrato mensal equivalente.</li>
+<li><strong>Por quantidade, a quitação é por unidade.</strong> Por usuário, cada assento quitado é definitivo — um assento novo é uma compra única nova. Por instalação, cada máquina quitada é definitiva; trocar de máquina segue a regra de transferência do contrato (Seção 3), não uma nova cobrança automática.</li>
+<li><strong>Cancelamento por falta de pagamento devolve o que foi pago conforme o contrato.</strong> Se as parcelas param e o contrato é cancelado no estágio 5, a licença provisória é encerrada. A política de devolução parcial (por exemplo, retenção proporcional ao tempo de uso) precisa estar escrita no contrato de venda — o sistema registra o acerto, não decide por ele.</li>
+<li><strong>Receita futura vem de outros produtos, não de ameaça.</strong> Sem recorrência, o que o vendedor pode vender depois é suporte, atualização de versão ou novos módulos — como contratos separados, cada um com sua periodicidade. A licença comprada não é refém dessas vendas.</li>
+</ul>
+<blockquote>
+<p><strong>Resumo da diferença:</strong> nas periodicidades recorrentes, a inadimplência aperta a licença porque existe um próximo período a pagar. Na compra única, a inadimplência só existe enquanto houver parcela — e some para sempre na quitação.</p>
+</blockquote>
+<h2 id="8-o-que-o-sistema-precisa-registrar">8. O que o sistema precisa registrar<a class="headerlink" href="#8-o-que-o-sistema-precisa-registrar" title="Permanent link">&para;</a></h2>
+<p>O desenho abaixo é o mínimo para a régua funcionar sem intervenção manual. Ele se apoia nos conceitos do documento de contas a receber (venda, título, parcela, baixa) e acrescenta o que a periodicidade e a inadimplência exigem.</p>
+<h3 id="no-contrato-de-licenca">No contrato de licença<a class="headerlink" href="#no-contrato-de-licenca" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Periodicidade — mensal, trimestral, quadrimestral, semestral, anual ou compra única, com o ciclo exibido por extenso.</li>
+<li>Tipo de contagem e quantidade — por usuário (assentos) ou por instalação (máquinas), a quantidade contratada, o preço unitário, a regra de ampliação no meio do ciclo (pro-rata ou próximo período) e, por instalação, a regra de transferência de máquina.</li>
+<li>Valor do período e desconto — de onde cada título nasce, sem digitação por fora.</li>
+<li>Dia de vencimento e antecedência de geração do próximo título.</li>
+<li>Carência e prazos da régua — os dias de cada estágio, partindo dos padrões da Seção 6, incluindo, no por usuário, o prazo X do bloqueio de login e a mensagem de licença suspensa.</li>
+<li>Política pós-quitação do atraso — se o novo período conta do fim da vigência ou da data da baixa.</li>
+<li>Multa e juros — percentuais do contrato, com os tetos usuais como padrão.</li>
+</ul>
+<h3 id="no-titulo-e-na-licenca">No título e na licença<a class="headerlink" href="#no-titulo-e-na-licenca" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Título por período, ligado ao contrato e ao período que ele libera, com situação própria (aberto, a vencer, vencido, baixado, renegociado, cancelado).</li>
+<li>Estágio atual da licença (plena, aviso, tolerância, restrita, suspensa, cancelada, provisória de compra única) calculado a partir dos títulos — nunca editado à mão sem registro de motivo.</li>
+<li>Trilha de eventos: geração, avisos enviados, mudanças de estágio, baixas e renegociações, cada um com data e origem.</li>
+<li>Instalações registradas, ligadas à licença — é o único cadastro de "quem usa" que a plataforma mantém. Assentos são quantidade contratada e limite devolvido na validação; a identidade dos usuários fica no software do vendedor.</li>
+<li>Visão do vendedor: títulos em aberto, valor atualizado com encargos detalhados, quantidade em uso contra a contratada e data do próximo estágio da régua. O cliente final não tem essa visão na plataforma — o portal dele é implementação futura, fora deste plano por enquanto; hoje ele recebe a cobrança e os avisos do vendedor e sente a licença apenas pela validação dentro do software que comprou.</li>
+</ul>
+<h3 id="indicadores-que-o-vendedor-acompanha">Indicadores que o vendedor acompanha<a class="headerlink" href="#indicadores-que-o-vendedor-acompanha" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Receita prevista por mês, separada por periodicidade e por tipo de contagem (assentos e instalações) — é ela que mostra o efeito de migrar clientes do mensal para o anual.</li>
+<li>Carteira vencida por faixa de atraso (1–15, 16–30, 31–60, mais de 60 dias) e por estágio da régua.</li>
+<li>Taxa de recuperação: quanto do vencido foi baixado ou renegociado em até 30 dias.</li>
+<li>Renovações dos próximos 60 dias, com destaque para os contratos anuais.</li>
+</ul>
+<h2 id="9-faturas-pix-e-conciliacao-o-titulo-vira-cobranca">9. Faturas, Pix e conciliação: o título vira cobrança<a class="headerlink" href="#9-faturas-pix-e-conciliacao-o-titulo-vira-cobranca" title="Permanent link">&para;</a></h2>
+<p>Sim, é possível — e os três itens formam um módulo só, encaixado sobre o título a receber das seções anteriores. O título continua sendo o registro financeiro interno; a fatura é a apresentação dele para o cliente final, o Pix é o meio de cobrança dessa fatura e a conciliação é o que fecha o ciclo: pagamento confirmado vira baixa automática e a licença é estendida sem intervenção manual.</p>
+<h3 id="a-fatura-e-o-titulo-apresentado-ao-cliente-final">A fatura é o título, apresentado ao cliente final<a class="headerlink" href="#a-fatura-e-o-titulo-apresentado-ao-cliente-final" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Geração:</strong> nasce junto com o título do período, na mesma antecedência (padrão sugerido: 10 dias antes do vencimento, Seção 4), com numeração sequencial própria por vendedor. Renegociação, segunda via e cancelamento geram nova versão ou fatura substituta — a original nunca é editada por cima.</li>
+<li><strong>Conteúdo:</strong> dados do vendedor (emissor) e do cliente final, contrato e período de referência, itens com a conta aberta — licença e módulos, e, quando aplicável, quantidade × preço unitário de assentos ou instalações —, desconto da periodicidade, vencimento, valor total e, se vencida, a composição de multa e juros da Seção 5.</li>
+<li><strong>Cobrança embutida:</strong> a fatura já carrega o meio de pagamento do período — QR Code Pix e código copia e cola (e o link de pagamento do provedor, quando houver) — para o cliente final pagar a partir da própria fatura, sem pedir os dados de novo ao vendedor.</li>
+<li><strong>Entrega sem portal:</strong> como o cliente final ainda não tem plataforma própria (implementação futura, fora deste plano), a fatura é gerada em PDF e em link pela plataforma e entregue pelos canais do vendedor — e-mail, mensagem ou envio manual. Quem recebe vê a fatura completa; não precisa de login no LicenseManager para isso.</li>
+</ul>
+<blockquote>
+<p><strong>Fatura de cobrança não é nota fiscal.</strong> A fatura deste módulo é o documento de cobrança do título. A obrigação fiscal do vendedor — NF-e, NFS-e ou recibo, conforme o caso dele — continua sendo emitida no sistema ou no provedor que ele já usa para isso. A plataforma apenas registra, quando o vendedor quiser, a referência desse documento fiscal ligada à fatura, para os dois não se perderem um do outro.</p>
+</blockquote>
+<h3 id="status-da-fatura-acompanham-o-titulo">Status da fatura acompanham o título<a class="headerlink" href="#status-da-fatura-acompanham-o-titulo" title="Permanent link">&para;</a></h3>
+<p>Emitida, enviada, paga, vencida, renegociada ou cancelada: a fatura não tem vida própria separada do título. Baixou o título, a fatura aparece como paga; entrou na régua de inadimplência, a fatura vencida mostra o valor atualizado com encargos. É a mesma informação em duas leituras — a interna, do vendedor, e a externa, do cliente final.</p>
+<h3 id="pix-na-conta-do-vendedor-e-conciliacao-automatica">Pix na conta do vendedor e conciliação automática<a class="headerlink" href="#pix-na-conta-do-vendedor-e-conciliacao-automatica" title="Permanent link">&para;</a></h3>
+<p><strong>Pix por provedor, com o dinheiro fora da plataforma</strong></p>
+<ul>
+<li><strong>Integração com provedor de pagamento:</strong> a cobrança Pix é criada pela API de um provedor — Asaas e Mercado Pago são os exemplos mais comuns para esse porte no Brasil. O desenho prevê uma camada de integração única, para o vendedor usar o provedor que escolher sem reescrever o módulo.</li>
+<li><strong>A conta é do vendedor:</strong> cada vendedor conecta a própria conta do provedor e o Pix cai direto nela. O dinheiro não passa pelo LicenseManager, que também não recebe nem guarda dado de cartão — o que é de pagamento fica todo com o provedor.</li>
+<li><strong>Credenciais por vendedor:</strong> chave de API e segredo do webhook de cada vendedor ficam guardados criptografados, separados por conta, com ambiente de testes e de produção distintos. Sem credencial ativa, o módulo gera a fatura sem Pix e a baixa volta a ser manual.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Título → Fatura → Cobrança Pix no provedor → Webhook de pagamento → Baixa automática → Licença estendida
+</code></pre></div>
+<p><strong>Conciliação: o pagamento encontra o título sozinho</strong></p>
+<ul>
+<li><strong>Casamento automático:</strong> cada cobrança nasce com identificador próprio (referência e txid da cobrança Pix). Quando o webhook do provedor confirma o pagamento, o sistema valida a assinatura do evento, localiza o título por esse identificador, confere o valor e dá a baixa — estendendo a vigência da licença e revertendo o estágio da régua, como na Seção 4.</li>
+<li><strong>Idempotência e retentativa:</strong> o mesmo webhook pode chegar mais de uma vez; o registro do evento garante que ele baixa o título uma vez só. Se o webhook falhar ou atrasar, uma conferência periódica com o provedor (consulta das cobranças do dia) recupera o que faltou — nenhum pagamento depende de um único aviso.</li>
+<li><strong>O que não casa, cai em fila manual:</strong> pagamento sem referência, valor menor ou maior que o devido, pagamento duplicado, Pix de título já cancelado ou renegociado e estorno posterior. Esses casos vão para uma tela de conciliação do vendedor, com as ações registradas em trilha: vincular o pagamento ao título certo, baixar parcial e manter o saldo em aberto, transformar o excedente em crédito para o título seguinte, ou devolver e cancelar a baixa.</li>
+<li><strong>Baixa parcial não finge quitação:</strong> pagou parte, a licença só avança quando o saldo do período é quitado — ou quando o vendedor registra acordo sobre o restante. O valor que falta continua visível, com encargos recalculados sobre ele.</li>
+</ul>
+<p><strong>Resultado para o vendedor:</strong> o caminho normal — fatura emitida, Pix pago, baixa dada, licença renovada — acontece sem toque manual. O trabalho humano fica só onde ele é necessário: nas divergências que a conciliação automática não resolveu.</p>
+<h2 id="10-implantacao-em-fases-e-decisoes-em-aberto">10. Implantação em fases e decisões em aberto<a class="headerlink" href="#10-implantacao-em-fases-e-decisoes-em-aberto" title="Permanent link">&para;</a></h2>
+<h3 id="fase-1-o-essencial-com-regua-manual-assistida">Fase 1 — O essencial, com régua manual assistida<a class="headerlink" href="#fase-1-o-essencial-com-regua-manual-assistida" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Contrato com as seis periodicidades e os dois tipos de contagem (por usuário e por instalação), títulos por período a partir da quantidade contratada e baixa manual ou por confirmação de pagamento.</li>
+<li>Estágios calculados pelo sistema, mas aplicados com confirmação do vendedor nos estágios 3 a 5 — no começo, nada é suspenso automaticamente.</li>
+<li>Tela do vendedor no LicenseManager: títulos, valores, quantidades e datas da régua. Sem portal do cliente final nesta fase.</li>
+</ul>
+<h3 id="fase-2-automacao-da-cobranca">Fase 2 — Automação da cobrança<a class="headerlink" href="#fase-2-automacao-da-cobranca" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Avisos automáticos nos marcos da régua, geração automática do título seguinte e aplicação automática dos estágios 1 e 2.</li>
+<li>Fatura gerada a partir do título (Seção 9), em PDF e link, entregue pelos canais do vendedor — ainda sem portal do cliente final.</li>
+<li>Renegociação registrada no sistema, com reativação imediata da licença.</li>
+</ul>
+<h3 id="fase-2b-pix-e-conciliacao">Fase 2B — Pix e conciliação<a class="headerlink" href="#fase-2b-pix-e-conciliacao" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Integração com o primeiro provedor de pagamento, credenciais por vendedor criptografadas e cobrança Pix (QR Code e copia e cola) embutida na fatura, com o recebimento direto na conta do vendedor.</li>
+<li>Webhook com validação de assinatura, idempotência e conferência periódica de reserva; baixa automática do título com extensão da licença e reversão da régua.</li>
+<li>Tela de conciliação manual para as divergências: sem referência, valor divergente, duplicado, estorno e pagamento de título cancelado ou renegociado.</li>
+</ul>
+<h3 id="fase-3-carteira-e-previsao">Fase 3 — Carteira e previsão<a class="headerlink" href="#fase-3-carteira-e-previsao" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Indicadores da Seção 8: previsão por periodicidade, carteira vencida por faixa e renovações próximas.</li>
+<li>Campanha de migração (mensal para anual com desconto) com os dados reais da carteira.</li>
+<li>Estágios 3 e 4 também automáticos, depois de a régua provar que funciona sem sustos.</li>
+</ul>
+<h3 id="decisoes-que-fecham-o-plano">Decisões que fecham o plano<a class="headerlink" href="#decisoes-que-fecham-o-plano" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Os prazos da Seção 6 estão certos? E qual é o X do por usuário — dias até bloquear o login — em cada periodicidade?</li>
+<li>Quitado um título atrasado, o novo período conta do fim da vigência antiga ou da data do pagamento?</li>
+<li>A licença nova nasce só após a primeira baixa, ou com um período de teste declarado? De quantos dias?</li>
+<li>Na compra única parcelada cancelada por falta de pagamento, qual é a política de devolução?</li>
+<li>Aumentar quantidade no meio do ciclo cobra pro-rata ou só no título seguinte? E trocar de máquina, por instalação, é transferência gratuita ou nova compra?</li>
+<li>A reação ao status "restrita" é recomendação do LicenseManager ou decisão de cada vendedor?</li>
+<li>Qual provedor de pagamento entra primeiro (por exemplo, Asaas ou Mercado Pago) — e o vendedor poderá escolher o seu, ou a plataforma padroniza um só no início?</li>
+<li>Pagamento a maior vira crédito automático para o título seguinte? E a baixa parcial mantém a licença no estágio atual até quitar o saldo?</li>
+<li>A referência do documento fiscal (NF-e/NFS-e) será só registrada na fatura, ou a emissão fiscal entra no módulo em fase posterior?</li>
+</ul>
+<blockquote>
+<p><strong>Estado deste plano:</strong> é um desenho, não uma validação. Como ainda não há cliente vendendo licenças pela plataforma, os prazos e percentuais aqui são padrões de mercado e bom senso de cobrança — a confirmar com os primeiros vendedores reais antes de virarem regra automática no sistema.</p>
+</blockquote>
+<p>Com as decisões acima fechadas, o plano está pronto para virar especificação de implementação: contrato, título, fatura, cobrança Pix, conciliação e régua de inadimplência como um módulo único dentro do LicenseManager, seguindo o fluxo de sempre — branch, PR e aprovação do merge.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Voltar ao topo
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "Mais 1 nesta p\u00e1gina", "search.result.more.other": "Mais # nesta p\u00e1gina", "search.result.none": "Nenhum resultado encontrado", "search.result.one": "1 resultado encontrado", "search.result.other": "# resultados encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
