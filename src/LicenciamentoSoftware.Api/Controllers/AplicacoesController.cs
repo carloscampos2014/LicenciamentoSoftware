@@ -9,7 +9,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 
 [ApiController]
 [Route("aplicacoes")]
-[Authorize(Policy = "AdministradorCliente")]
+// Policy da classe é a menos restritiva (Leitor) — ver UsuariosController:
+// [Authorize] da classe e da ação se somam (AND). Ações de escrita carregam
+// explicitamente "AdministradorCliente" abaixo.
+[Authorize(Policy = "Leitor")]
 public sealed class AplicacoesController : ControllerBase
 {
     private readonly CriarAplicacaoHandler _criarHandler;
@@ -65,6 +68,7 @@ public sealed class AplicacoesController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Criar([FromBody] CriarAplicacaoRequest request, CancellationToken ct)
     {
         // IdCliente sempre do JWT — nunca do body
@@ -85,6 +89,7 @@ public sealed class AplicacoesController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Atualizar(Guid id, [FromBody] AtualizarAplicacaoRequest request, CancellationToken ct)
     {
         var resultado = await _atualizarHandler.HandleAsync(
@@ -100,6 +105,7 @@ public sealed class AplicacoesController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Desativar(Guid id, CancellationToken ct)
     {
         var resultado = await _desativarHandler.HandleAsync(id, ct);

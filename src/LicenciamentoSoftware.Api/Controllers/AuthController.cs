@@ -1,3 +1,4 @@
+using LicenciamentoSoftware.Api.Configuration;
 using LicenciamentoSoftware.Application.Abstractions;
 using LicenciamentoSoftware.Application.Auth.Commands;
 using LicenciamentoSoftware.Application.Auth.Handlers;
@@ -263,14 +264,20 @@ public sealed class AuthController : ControllerBase
     /// (portal /Cadastro → BFF /bff/cadastrar). Protegido por rate limiting ("cadastro":
     /// 5 req/min por IP) e senha forte; a criação de usuários em tenants existentes
     /// é feita por admin via POST /usuarios (achado 8).
-    /// </summary>    [HttpPost("cadastrar")]
+    /// </summary>
+    [HttpPost("cadastrar")]
     [AllowAnonymous]
     [EnableRateLimiting("cadastro")]
     public async Task<IActionResult> AutoCadastrar(
         [FromBody] AutoCadastrarRequest request,
         CancellationToken cancellationToken)
     {
-        var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+        // Resolve o IP com a mesma precedência do rate limiting e da validação
+        // (CF-Connecting-IP → X-Forwarded-For → RemoteIpAddress → "unknown"):
+        // em TestServer não há RemoteIpAddress (null) e o `?? string.Empty`
+        // derrubava o cadastro com 422 — RegistrarConsentimento exige IP não
+        // vazio (LGPD). Em produção o IP real é resolvido da mesma forma.
+        var ip = ClientIpResolver.ObterIp(HttpContext);
 
         var resultado = await _autoCadastrarHandler.HandleAsync(
             new AutoCadastrarClienteCommand(

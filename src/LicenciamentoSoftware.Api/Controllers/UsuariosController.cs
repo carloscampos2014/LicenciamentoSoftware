@@ -10,7 +10,13 @@ namespace LicenciamentoSoftware.Api.Controllers;
 
 [ApiController]
 [Route("usuarios")]
-[Authorize(Policy = "AdministradorCliente")]
+// A policy da classe é a MENOS restritiva usada por alguma ação (Leitor):
+// no ASP.NET Core os [Authorize] da classe e da ação se SOMAM (AND) —
+// com "AdministradorCliente" aqui, as ações de leitura com policy "Leitor"
+// nunca passavam para Leitor/Operador (403), mesmo a policy "Leitor"
+// aceitando o papel. As ações de escrita carregam explicitamente a policy
+// "AdministradorCliente" abaixo.
+[Authorize(Policy = "Leitor")]
 public sealed class UsuariosController : ControllerBase
 {
     private readonly CriarUsuarioHandler _criarHandler;
@@ -69,6 +75,7 @@ public sealed class UsuariosController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Criar([FromBody] CriarUsuarioRequest request, CancellationToken ct)
     {
         // IdCliente sempre do JWT — nunca do body
@@ -90,6 +97,7 @@ public sealed class UsuariosController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Atualizar(Guid id, [FromBody] AtualizarUsuarioRequest request, CancellationToken ct)
     {
         var resultado = await _atualizarHandler.HandleAsync(
@@ -106,6 +114,7 @@ public sealed class UsuariosController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Desativar(Guid id, CancellationToken ct)
     {
         var resultado = await _desativarHandler.HandleAsync(id, ct);

@@ -13,7 +13,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("clientes")]
-[Authorize(Policy = "AdministradorCliente")]
+// Policy da classe é a menos restritiva (Leitor) — ver UsuariosController:
+// [Authorize] da classe e da ação se somam (AND). Ações de escrita carregam
+// explicitamente "AdministradorCliente" abaixo.
+[Authorize(Policy = "Leitor")]
 public sealed class ClientesController : ControllerBase
 {
     private readonly CriarClienteHandler _criarHandler;
@@ -69,6 +72,7 @@ public sealed class ClientesController : ControllerBase
 
     /// <summary>Cria um novo cliente.</summary>
     [HttpPost]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Criar(
         [FromBody] CriarClienteRequest request,
         CancellationToken ct)
@@ -90,6 +94,7 @@ public sealed class ClientesController : ControllerBase
 
     /// <summary>Atualiza dados de um cliente existente.</summary>
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Atualizar(
         Guid id,
         [FromBody] AtualizarClienteRequest request,
@@ -110,6 +115,7 @@ public sealed class ClientesController : ControllerBase
 
     /// <summary>Desativa um cliente (exclusão lógica).</summary>
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> Desativar(Guid id, CancellationToken ct)
     {
         var resultado = await _desativarHandler.HandleAsync(id, ct);
@@ -129,6 +135,7 @@ public sealed class ClientesController : ControllerBase
     /// são excluídos fisicamente em 90 dias (ou imediatamente se ExclusaoImediata = true).
     /// </summary>
     [HttpPost("{id:guid}/encerrar")]
+    [Authorize(Policy = "AdministradorCliente")]
     public async Task<IActionResult> EncerrarConta(
         Guid id,
         [FromBody] EncerrarContaEmpresaRequest request,

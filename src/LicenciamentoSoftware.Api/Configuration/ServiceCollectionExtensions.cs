@@ -42,8 +42,7 @@ internal static class ServiceCollectionExtensions
 {
     internal static IServiceCollection AddApiServices(
         this IServiceCollection services,
-        IConfiguration configuration,
-        IHostEnvironment environment)
+        IConfiguration configuration)
     {
         services.AddControllers();
         services.AddOpenApi();
@@ -58,7 +57,7 @@ internal static class ServiceCollectionExtensions
 
         services.AddApiAuthentication(configuration);
         services.AddApiAuthorization();
-        services.AddApiCors(configuration, environment);
+        services.AddApiCors(configuration);
         services.AddApiHealthChecks();
         services.AddApiRateLimiting(configuration);
         services.AddAntiReplayOptions(configuration);
@@ -376,33 +375,33 @@ internal static class ServiceCollectionExtensions
 
     private static IServiceCollection AddApiCors(
         this IServiceCollection services,
-        IConfiguration configuration,
-        IHostEnvironment environment)
+        IConfiguration configuration)
     {
-        var origensPermitidas = configuration
-            .GetSection("Cors:AllowedOrigins")
-            .Get<string[]>() ?? [];
-
         // Achado 5: sem lista de origens, o fallback antigo liberava qualquer origem
         // COM credenciais (AllowCredentials + SetIsOriginAllowed(_ => true)).
-        // Fora de Development a API não sobe sem origens explícitas — falhar na
-        // startup é melhor que servir CORS aberto por engano. Em Development o
-        // fallback permissivo permanece (front-ends locais em portas variadas).
-        if (origensPermitidas.Length == 0 && !environment.IsDevelopment())
-            throw new InvalidOperationException(
-                "Cors:AllowedOrigins está vazio. Configure as origens permitidas " +
-                "(ex.: https://licensemanager.enzojb.com.br) antes de subir a API " +
-                "fora de Development.");
-
+        // Fora de Development a API nao sobe sem origens explicitas — a validacao
+        // fail-fast fica em Program.cs, APOS Build() (ver comentario la).
+        // As origens sao lidas de forma preguicosa, dentro do AddPolicy: a
+        // configuracao injetada por WebApplicationFactory nos testes
+        // (ConfigureAppConfiguration) so e mesclada a configuracao final no
+        // Build(); ler builder.Configuration aqui, no registro, nao a enxergaria
+        // e derrubava todos os testes de integracao. O AddPolicy so executa
+        // quando a politica e resolvida (apos o Build), entao enxerga a
+        // configuracao final — em producao as origens do appsettings/env, nos
+        // testes as origens injetadas pela factory.
         services.AddCors(options =>
         {
             // Política para o BFF (Web.Server) — permite cookies e JWT
             options.AddPolicy("BffPolicy", policy =>
             {
+                var origensPermitidas = configuration
+                    .GetSection("Cors:AllowedOrigins")
+                    .Get<string[]>() ?? [];
+
                 if (origensPermitidas.Length > 0)
                     policy.WithOrigins(origensPermitidas);
                 else
-                    policy.SetIsOriginAllowed(_ => true); // só Development — ver acima
+                    policy.SetIsOriginAllowed(_ => true); // só Development — ver Program.cs
 
                 policy.AllowAnyHeader()
                       .AllowAnyMethod()

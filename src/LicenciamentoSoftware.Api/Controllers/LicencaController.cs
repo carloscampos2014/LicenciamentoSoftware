@@ -13,7 +13,11 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("licencas")]
-[Authorize(Policy = "OperadorCliente")]
+// Policy da classe é a menos restritiva (Leitor) — ver UsuariosController:
+// [Authorize] da classe e da ação se somam (AND). EmitirToken/RenovarToken
+// carregam explicitamente "OperadorCliente" abaixo; as demais ações de
+// escrita já carregam "AdministradorCliente".
+[Authorize(Policy = "Leitor")]
 public sealed class LicencaController : ControllerBase
 {
     // Fase 4 — tokens HMAC
@@ -243,6 +247,7 @@ public sealed class LicencaController : ControllerBase
     /// O segredo é retornado UMA ÚNICA VEZ.
     /// </summary>
     [HttpPost("{id:guid}/token")]
+    [Authorize(Policy = "OperadorCliente")]
     public async Task<IActionResult> EmitirToken(
         Guid id,
         [FromBody] EmitirTokenRequest request,
@@ -267,6 +272,7 @@ public sealed class LicencaController : ControllerBase
     /// <summary>Renova o token HMAC revogando o anterior. O novo segredo é retornado UMA ÚNICA VEZ.</summary>
     [HttpPost("{id:guid}/token/renovar")]
     [HttpPost("~/auth/licenca/renovar-token")]
+    [Authorize(Policy = "OperadorCliente")]
     public async Task<IActionResult> RenovarToken(
         Guid id,
         [FromBody] RenovarTokenRequest request,
