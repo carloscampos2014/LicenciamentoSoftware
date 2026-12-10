@@ -103,6 +103,6 @@ public class RefreshTokenHandlerTests
         var hashNovo = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes("novo_refresh"))).ToLowerInvariant();
         await _refreshRepo.Received(1).SalvarAsync(
-            idUsuario, hashNovo, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+            usuario.Id, hashNovo, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 }

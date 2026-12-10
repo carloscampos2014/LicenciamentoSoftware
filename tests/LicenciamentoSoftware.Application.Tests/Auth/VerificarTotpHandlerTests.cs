@@ -30,7 +30,7 @@ public class VerificarTotpHandlerTests
             new Claim(ClaimTypes.Role, papel),
         }));
 
-    private void ConfigurarCenarioValido(Guid idUsuario, string segredoArmazenado = "SEGREDO")
+    private DomainUsuario ConfigurarCenarioValido(Guid idUsuario, string segredoArmazenado = "SEGREDO")
     {
         _jwt.ValidarToken(Arg.Any<string>()).Returns(PrincipalDesafio(idUsuario));
 
@@ -47,6 +47,8 @@ public class VerificarTotpHandlerTests
         var tokenPar = new TokenPar("access_completo", "refresh", DateTime.UtcNow.AddHours(1));
         _jwt.GerarTokenPar(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>())
             .Returns(tokenPar);
+
+        return usuario;
     }
 
     [Fact]
@@ -148,7 +150,7 @@ public class VerificarTotpHandlerTests
     {
         // Achado 2: segredo legado em texto claro é aceito e reescrito cifrado.
         var idUsuario = Guid.NewGuid();
-        ConfigurarCenarioValido(idUsuario);
+        var usuario = ConfigurarCenarioValido(idUsuario);
         _protetor.Desproteger("SEGREDO").Returns(("SEGREDO", true));
         _protetor.Proteger("SEGREDO").Returns("SEGREDO_PROTEGIDO");
 
@@ -157,6 +159,6 @@ public class VerificarTotpHandlerTests
 
         resultado.Should().BeOfType<AuthResult.Sucesso>();
         await _usuarioRepo.Received(1).AtualizarTotpSecretAsync(
-            idUsuario, "SEGREDO_PROTEGIDO", Arg.Any<CancellationToken>());
+            usuario.Id, "SEGREDO_PROTEGIDO", Arg.Any<CancellationToken>());
     }
 }
