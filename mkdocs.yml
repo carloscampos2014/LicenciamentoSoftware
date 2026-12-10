@@ -58,6 +58,7 @@ nav:
   - Guia de Início Rápido: quickstart.md
   - Arquitetura: architecture.md
   - Plano de Desenvolvimento: development-plan.md
+  - Planejamento Financeiro de Licenças: planejamento-financeiro-licencas.md
   - SDKs:
     - Visão Geral: sdks/index.md
     - C# / .NET: sdks/csharp.md
