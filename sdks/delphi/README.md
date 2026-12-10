@@ -4,6 +4,8 @@ SDK cliente para a API de validação do LicenseManager.
 Compatível com **Delphi 10.4 Sydney** e superior.
 Sem dependências externas — usa apenas a RTL padrão.
 
+> **Para usar:** crie sua conta grátis em https://licensemanager.enzojb.com.br, crie uma aplicação e uma licença, e use o token e o ID da licença nos exemplos abaixo.
+
 ## Instalação
 
 Copie o arquivo `LicenseManagerSdk.pas` para o diretório do seu projeto

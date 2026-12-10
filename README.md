@@ -1,6 +1,10 @@
-# LicenciamentoSoftware
+# LicenciamentoSoftware — licenciamento de software simples, seguro e gratuito
+
+**Use grátis:** crie sua conta em https://licensemanager.enzojb.com.br e licencie seu primeiro software em minutos — sem cartão, sem falar com ninguém.
 
 Sistema de licenciamento de software construído com .NET 10, Clean Architecture, PostgreSQL, Dapper e DbUp.
+
+**SDKs prontos:** C#, Delphi, Java, JavaScript/TypeScript, PHP, Python, Ruby, Rust e VB6 — veja os exemplos em [`sdks/`](./sdks/).
 
 ## Stack
 

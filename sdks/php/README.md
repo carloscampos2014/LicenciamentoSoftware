@@ -2,6 +2,8 @@
 
 SDK cliente para a API de validação do LicenseManager. Compatível com PHP 7.4+.
 
+> **Para usar:** crie sua conta grátis em https://licensemanager.enzojb.com.br, crie uma aplicação e uma licença, e use o token e o ID da licença nos exemplos abaixo.
+
 ## Instalação
 
 ```bash
