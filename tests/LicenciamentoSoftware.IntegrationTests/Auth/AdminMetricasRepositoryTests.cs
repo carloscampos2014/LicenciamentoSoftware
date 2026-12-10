@@ -1,6 +1,6 @@
+extern alias AdminAssembly;
 using Dapper;
 using FluentAssertions;
-using LicenciamentoSoftware.Admin;
 using LicenciamentoSoftware.Infrastructure.Persistence;
 using Npgsql;
 
@@ -8,7 +8,7 @@ namespace LicenciamentoSoftware.IntegrationTests.Auth;
 
 /// <summary>
 /// Achado 26 (pentest 2026-12-10): o SQL dinâmico de
-/// <see cref="AdminMetricasRepository.ListarValidacoesAsync"/> interpola apenas
+/// AdminMetricasRepository.ListarValidacoesAsync interpola apenas
 /// fragmentos fixos no WHERE e passa os valores via DynamicParameters tipados,
 /// mas a construção é frágil — uma alteração futura pode interpolar o valor.
 /// Estes testes garantem que payloads de injeção nos filtros se comportam
@@ -19,13 +19,13 @@ namespace LicenciamentoSoftware.IntegrationTests.Auth;
 public sealed class AdminMetricasRepositoryTests
 {
     private readonly TestDatabase _db;
-    private readonly AdminMetricasRepository _repo;
+    private readonly AdminAssembly::LicenciamentoSoftware.Admin.AdminMetricasRepository _repo;
 
     public AdminMetricasRepositoryTests(TestDatabase db)
     {
         _db = db;
         _db.LimparDados();
-        _repo = new AdminMetricasRepository(new DbConnectionFactory(db.ConnectionString));
+        _repo = new AdminAssembly::LicenciamentoSoftware.Admin.AdminMetricasRepository(new DbConnectionFactory(db.ConnectionString));
     }
 
     /// <summary>

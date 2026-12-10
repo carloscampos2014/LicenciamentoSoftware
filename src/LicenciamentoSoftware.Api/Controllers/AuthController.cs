@@ -4,6 +4,7 @@ using LicenciamentoSoftware.Application.Auth.Handlers;
 using LicenciamentoSoftware.Application.Auth.Results;using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using System.Globalization;
 
 namespace LicenciamentoSoftware.Api.Controllers;
 
@@ -400,10 +401,10 @@ public sealed class AuthController : ControllerBase
     /// Resposta 429 para lockout progressivo (LoginHandler/VerificarTotpHandler).
     /// O header Retry-After informa em segundos quando tentar novamente.
     /// </summary>
-    private IActionResult Bloqueado(AuthResult.BloqueadoTemporariamente bloqueado)
+    private ObjectResult Bloqueado(AuthResult.BloqueadoTemporariamente bloqueado)
     {
         var segundos = Math.Max(1, (int)Math.Ceiling(bloqueado.RetryAfter.TotalSeconds));
-        Response.Headers.RetryAfter = segundos.ToString();
+        Response.Headers.RetryAfter = segundos.ToString(CultureInfo.InvariantCulture);
         return StatusCode(
             StatusCodes.Status429TooManyRequests,
             new

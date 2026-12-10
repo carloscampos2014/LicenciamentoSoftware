@@ -1,5 +1,6 @@
 using LicenciamentoSoftware.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -16,6 +17,10 @@ namespace LicenciamentoSoftware.Admin;
 /// </summary>
 public sealed class BasicAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
+    private static readonly Action<ILogger, string, Exception?> LogBloqueioAdmin =
+        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "AdminBasicAuthBloqueado"),
+            "Basic Auth do Admin bloqueado por excesso de tentativas: {Usuario}");
+
     private readonly IConfiguration _config;
     private readonly LoginAttemptTracker _tracker;
 
@@ -61,8 +66,7 @@ public sealed class BasicAuthHandler : AuthenticationHandler<AuthenticationSchem
             // Bloqueio por usuário após falhas repetidas (mitiga força bruta).
             if (_tracker.IsLockedOut(usuario))
             {
-                Logger.LogWarning(
-                    "Basic Auth do Admin bloqueado por excesso de tentativas: {Usuario}", usuario);
+                LogBloqueioAdmin(Logger, usuario, null);
                 return Task.FromResult(AuthenticateResult.Fail(
                     "Muitas tentativas de login. Tente novamente em 15 minutos."));
             }
