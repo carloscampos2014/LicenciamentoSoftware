@@ -24,6 +24,9 @@ builder.Services.AddSingleton<DbConnectionFactory>(sp =>
 });
 
 // ── HTTP Basic Auth ───────────────────────────────────────────────────────────
+// Bloqueio após 5 falhas em 15 min (LoginAttemptTracker, Singleton —
+// o AuthenticationHandler é recriado por request, o contador não pode viver nele).
+builder.Services.AddSingleton<LoginAttemptTracker>();
 builder.Services.AddAuthentication("BasicAuth")
     .AddScheme<AuthenticationSchemeOptions, BasicAuthHandler>("BasicAuth", null);
 
@@ -80,6 +83,12 @@ app.MapGet("/sessoes",                   AdminController.ListarSessoes).RequireA
 app.MapPost("/sessoes/{id}/encerrar",    AdminController.EncerrarSessao).RequireAuthorization();
 app.MapGet("/instalacoes",               AdminController.ListarInstalacoes).RequireAuthorization();
 app.MapPost("/instalacoes/{id}/liberar", AdminController.LiberarInstalacao).RequireAuthorization();
+// /health sem autenticação — INTENCIONAL: o Admin escuta apenas em
+// http://localhost:5020 (UseUrls acima) e a porta 5020 nunca é exposta
+// pelo Nginx nem pelo ufw (ver scripts/server/setup-admin.sh); o acesso
+// é só via SSH tunnel. Revela apenas "Admin operacional", sem dados.
+// Não proteger com Basic Auth: o deploy/monitoramento local consulta
+// este endpoint sem credenciais.
 app.MapGet("/health", () => Results.Ok("Admin operacional"));
 
 app.Run();

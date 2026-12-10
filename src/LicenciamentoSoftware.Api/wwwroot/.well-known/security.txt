@@ -1,0 +1,7 @@
+# LicenciamentoSoftware — contato de segurança (RFC 9116)
+# O repositório não publica um e-mail de segurança; o contato é o GitHub do projeto.
+# Para reportar uma vulnerabilidade, abra uma issue (ou, se for sensível,
+# use o formulário de security advisory do repositório).
+Contact: https://github.com/carloscampos2014/LicenciamentoSoftware/issues
+Expires: 2027-12-10T00:00:00.000Z
+Preferred-Languages: pt-BR, en

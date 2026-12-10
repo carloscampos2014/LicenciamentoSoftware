@@ -85,7 +85,7 @@ public sealed class UsuariosController : ControllerBase
             CriarUsuarioResult.Sucesso s     => CreatedAtAction(nameof(BuscarPorId), new { id = s.Usuario.Id }, s.Usuario),
             CriarUsuarioResult.Invalido i    => UnprocessableEntity(new { Erros = i.Erros }),
             CriarUsuarioResult.EmailJaExiste => Conflict(new { Erro = "E-mail já está em uso." }),
-            _                                => StatusCode(500),
+            _                                => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -101,7 +101,7 @@ public sealed class UsuariosController : ControllerBase
             AtualizarUsuarioResult.Invalido i    => UnprocessableEntity(new { Erros = i.Erros }),
             AtualizarUsuarioResult.NaoEncontrado => NotFound(),
             AtualizarUsuarioResult.EmailJaExiste => Conflict(new { Erro = "E-mail já está em uso." }),
-            _                                    => StatusCode(500),
+            _                                    => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -115,7 +115,7 @@ public sealed class UsuariosController : ControllerBase
             DesativarUsuarioResult.Sucesso       => NoContent(),
             DesativarUsuarioResult.NaoEncontrado => NotFound(),
             DesativarUsuarioResult.JaInativo     => Conflict(new { Erro = "Usuário já está inativo." }),
-            _                                    => StatusCode(500),
+            _                                    => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -140,7 +140,7 @@ public sealed class UsuariosController : ControllerBase
             ExcluirContaResult.Sucesso       => NoContent(),
             ExcluirContaResult.SenhaInvalida => Unauthorized(new { Erro = "Senha incorreta." }),
             ExcluirContaResult.NaoEncontrado => NotFound(),
-            _                               => StatusCode(500),
+            _                               => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 }

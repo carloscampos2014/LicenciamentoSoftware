@@ -1,4 +1,5 @@
 using LicenciamentoSoftware.Application.Abstractions;
+using System.Security.Claims;
 
 namespace LicenciamentoSoftware.Application.Auth.Handlers;
 
@@ -56,8 +57,21 @@ public sealed class SolicitarReset2FAHandler
     public async Task<SolicitarReset2FAResult> HandleAsync(
         SolicitarReset2FACommand command, CancellationToken ct = default)
     {
-        // Resolver usuário pelo token temporário de login (mesmo padrão do VerificarTotpHandler)
-        if (!_jwtService.ValidarAccessToken(command.TokenTemporario, out var idUsuario))
+        // Resolver usuário pelo token temporário de login (mesmo padrão do VerificarTotpHandler).
+        // Exige o papel "Desafio2FA" (achado 3): um JWT de sessão completa não
+        // pode ser usado para iniciar o reset de 2FA (defesa contra confusão de token).
+        var principal = _jwtService.ValidarToken(command.TokenTemporario);
+        if (principal is null)
+            return new SolicitarReset2FAResult.TokenLoginInvalido();
+
+        var papel = principal.FindFirst("role")?.Value
+                 ?? principal.FindFirst(ClaimTypes.Role)?.Value;
+        if (papel != "Desafio2FA")
+            return new SolicitarReset2FAResult.TokenLoginInvalido();
+
+        var sub = principal.FindFirst("sub")?.Value
+               ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(sub, out var idUsuario))
             return new SolicitarReset2FAResult.TokenLoginInvalido();
 
         var usuario = await _usuarioRepo.BuscarPorIdAsync(idUsuario, ct);

@@ -1,7 +1,7 @@
 using Dapper;
 using FluentAssertions;
+using LicenciamentoSoftware.Infrastructure.Security;
 using Npgsql;
-using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -51,12 +51,29 @@ public sealed class TenantIsolationTests : IDisposable
         return id;
     }
 
-    private async Task<string> RegistrarEFazerLoginAsync(Guid idCliente, string email, string senha)
+    /// <summary>
+    /// Cria um usuário direto no banco (o endpoint público POST /auth/register
+    /// foi removido — achado 8 — e não pode mais ser usado para seed de testes).
+    /// </summary>
+    private async Task CriarUsuarioAsync(Guid idCliente, string email, string senha, string papel)
     {
-        await _client.PostAsJsonAsync("/auth/register", new
-        {
-            idCliente, nome = "Usuário", email, senha
-        });
+        var idUsuario = Guid.NewGuid();
+        var senhaHash = new PasswordHasher().Hash(senha);
+        using var conn = new NpgsqlConnection(_db.ConnectionString);
+        conn.Open();
+        await conn.ExecuteAsync("""
+            INSERT INTO usuario (id, id_cliente, nome, email, senha_hash, ativo)
+            VALUES (@Id, @IdCliente, 'Usuário', @Email, @SenhaHash, true)
+            """, new { Id = idUsuario, IdCliente = idCliente, Email = email, SenhaHash = senhaHash });
+        await conn.ExecuteAsync("""
+            INSERT INTO usuario_papel (id_usuario, papel)
+            VALUES (@IdUsuario, @Papel)
+            """, new { IdUsuario = idUsuario, Papel = papel });
+    }
+
+    private async Task<string> CriarUsuarioEFazerLoginAsync(Guid idCliente, string email, string senha)
+    {
+        await CriarUsuarioAsync(idCliente, email, senha, "AdministradorCliente");
 
         var loginResp = await _client.PostAsJsonAsync("/auth/login", new { email, senha });
         var body = await loginResp.Content.ReadFromJsonAsync<JsonElement>();
@@ -64,43 +81,26 @@ public sealed class TenantIsolationTests : IDisposable
     }
 
     [Fact]
-    public async Task Register_MesmoEmailEmTenantsDiferentes_SaoUsuariosDistintos()
+    public async Task MesmoEmailEmTenantsDiferentes_ConflitaNoBanco()
     {
+        // E-mail é globalmente único no schema (uq_usuario_email) — não por
+        // tenant. O segundo INSERT com o mesmo e-mail deve violar a constraint.
         var idClienteA = await CriarClienteAsync("empresaa@teste.com");
         var idClienteB = await CriarClienteAsync("empresab@teste.com");
 
-        // Mesmo email em tenants diferentes não deve conflitar (são registros separados)
-        var respA = await _client.PostAsJsonAsync("/auth/register", new
-        {
-            idCliente = idClienteA,
-            nome = "Admin A",
-            email = "shared@teste.com",
-            senha = "Senha@123456"
-        });
+        await CriarUsuarioAsync(idClienteA, "shared@teste.com", "Senha@123456", "AdministradorCliente");
 
-        var respB = await _client.PostAsJsonAsync("/auth/register", new
-        {
-            idCliente = idClienteB,
-            nome = "Admin B",
-            email = "shared@teste.com",
-            senha = "Senha@123456"
-        });
+        var act = () => CriarUsuarioAsync(idClienteB, "shared@teste.com", "Senha@123456", "AdministradorCliente");
 
-        // O segundo registro com mesmo email deve conflitar (email é global único no schema)
-        // Este comportamento é esperado — email único por plataforma, não por tenant
-        var statusA = (int)respA.StatusCode;
-        var statusB = (int)respB.StatusCode;
-
-        // Ao menos um deve ser Conflict (409) ou ambos Created (201)
-        (statusA == 201 || statusA == 409).Should().BeTrue();
-        (statusB == 201 || statusB == 409).Should().BeTrue();
+        var ex = await act.Should().ThrowAsync<PostgresException>();
+        ex.Which.SqlState.Should().Be("23505"); // unique_violation
     }
 
     [Fact]
     public async Task JWT_IdClienteVemDoToken_NaoDoBody()
     {
         var idClienteA = await CriarClienteAsync("tenanta@teste.com");
-        var tokenA = await RegistrarEFazerLoginAsync(
+        var tokenA = await CriarUsuarioEFazerLoginAsync(
             idClienteA, "adminA@teste.com", "Senha@123456");
 
         // O token de A contém IdCliente=A nas claims

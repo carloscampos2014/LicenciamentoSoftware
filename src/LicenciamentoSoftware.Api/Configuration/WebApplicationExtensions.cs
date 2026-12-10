@@ -3,10 +3,13 @@ using LicenciamentoSoftware.Api.Middleware;
 using LicenciamentoSoftware.Application.Jobs;
 using LicenciamentoSoftware.Infrastructure.Jobs;
 using LicenciamentoSoftware.Infrastructure.Persistence;
+using LicenciamentoSoftware.Infrastructure.Security;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Scalar.AspNetCore;
+using System.Net;
 
 namespace LicenciamentoSoftware.Api.Configuration;
 
@@ -23,6 +26,50 @@ internal static class WebApplicationExtensions
         app.UseForwardedHeaders(new ForwardedHeadersOptions
         {
             ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+
+            // Cadeia de proxies: cliente -> Cloudflare -> Nginx (mesma VM) -> Kestrel.
+            // ForwardLimit = 2 porque ha 2 saltos confiaveis (Nginx + Cloudflare).
+            // Com o padrao (1), RemoteIpAddress seria o IP edge da Cloudflare, nao o do cliente.
+            ForwardLimit = 2,
+
+            // Nginx fala com o Kestrel via loopback (proxy_pass http://127.0.0.1:5016).
+            KnownProxies =
+            {
+                IPAddress.Loopback,     // 127.0.0.1
+                IPAddress.IPv6Loopback, // ::1
+            },
+
+            // Faixas publicadas pela Cloudflare em https://www.cloudflare.com/ips
+            // (verificadas em 2026-12-10: 15 prefixos IPv4 + 7 IPv6).
+            // ATENCAO: a Cloudflare pode ampliar a lista; revisar periodicamente
+            // ou buscar de https://www.cloudflare.com/ips-v4 e /ips-v6.
+            KnownNetworks =
+            {
+                // IPv4
+                IPNetwork.Parse("173.245.48.0/20"),
+                IPNetwork.Parse("103.21.244.0/22"),
+                IPNetwork.Parse("103.22.200.0/22"),
+                IPNetwork.Parse("103.31.4.0/22"),
+                IPNetwork.Parse("141.101.64.0/18"),
+                IPNetwork.Parse("108.162.192.0/18"),
+                IPNetwork.Parse("190.93.240.0/20"),
+                IPNetwork.Parse("188.114.96.0/20"),
+                IPNetwork.Parse("197.234.240.0/22"),
+                IPNetwork.Parse("198.41.128.0/17"),
+                IPNetwork.Parse("162.158.0.0/15"),
+                IPNetwork.Parse("104.16.0.0/13"),
+                IPNetwork.Parse("104.24.0.0/14"),
+                IPNetwork.Parse("172.64.0.0/13"),
+                IPNetwork.Parse("131.0.72.0/22"),
+                // IPv6
+                IPNetwork.Parse("2400:cb00::/32"),
+                IPNetwork.Parse("2606:4700::/32"),
+                IPNetwork.Parse("2803:f800::/32"),
+                IPNetwork.Parse("2405:b500::/32"),
+                IPNetwork.Parse("2405:8100::/32"),
+                IPNetwork.Parse("2a06:98c0::/29"),
+                IPNetwork.Parse("2c0f:f248::/32"),
+            },
         });
 
         // Tratamento global de erros — deve ser o primeiro middleware.
@@ -46,6 +93,9 @@ internal static class WebApplicationExtensions
         if (!app.Environment.IsDevelopment())
             app.UseHttpsRedirection();
 
+        // Arquivos estáticos (wwwroot) — serve /.well-known/security.txt (RFC 9116).
+        app.UseStaticFiles();
+
         // CORS — antes de Authentication para que preflight OPTIONS seja respondido corretamente
         app.UseCors("BffPolicy");
 
@@ -63,7 +113,8 @@ internal static class WebApplicationExtensions
 
         app.MapControllers();
 
-        // Health check acessível em /health
+        // Health check acessível em /health — somente GET. Sem a restrição,
+        // MapHealthChecks responde 200 Healthy para qualquer método (POST/PUT/DELETE).
         app.MapHealthChecks("/health", new HealthCheckOptions
         {
             ResultStatusCodes =
@@ -72,15 +123,28 @@ internal static class WebApplicationExtensions
                 [HealthStatus.Degraded]  = StatusCodes.Status200OK,
                 [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
             },
-        });
+        })
+        .WithMetadata(new HttpMethodMetadata(new[] { HttpMethods.Get }));
 
-        // Dashboard Hangfire — protegido por Basic Auth
-        var hangfireUser     = app.Configuration["HangfireSettings:Usuario"] ?? "admin";
-        var hangfirePassword = app.Configuration["HangfireSettings:Senha"]   ?? "changeme";
+        // Dashboard Hangfire — protegido por Basic Auth.
+        // A senha é obrigatória: string vazia conta como ausente e a startup falha,
+        // para nunca subir o dashboard com login admin sem senha (nem com "changeme").
+        var hangfireUser     = app.Configuration["HangfireSettings:Usuario"];
+        var hangfirePassword = app.Configuration["HangfireSettings:Senha"];
+
+        if (string.IsNullOrWhiteSpace(hangfireUser) || string.IsNullOrWhiteSpace(hangfirePassword))
+        {
+            throw new InvalidOperationException(
+                "HangfireSettings:Usuario e HangfireSettings:Senha devem estar configurados " +
+                "(ex.: variaveis de ambiente HangfireSettings__Usuario / HangfireSettings__Senha). " +
+                "O dashboard do Hangfire nao pode iniciar sem credenciais.");
+        }
 
         app.UseHangfireDashboard("/hangfire", new DashboardOptions
         {
-            Authorization = [new HangfireBasicAuthFilter(hangfireUser, hangfirePassword)],
+            Authorization = [new HangfireBasicAuthFilter(
+                hangfireUser, hangfirePassword,
+                app.Services.GetRequiredService<LoginAttemptTracker>())],
             DashboardTitle = "LicenseManager — Jobs",
             DisplayStorageConnectionString = false,
             AppPath = "/health",

@@ -80,7 +80,7 @@ public sealed class AplicacoesController : ControllerBase
             CriarAplicacaoResult.Sucesso s                => CreatedAtAction(nameof(BuscarPorId), new { id = s.Aplicacao.Id }, s.Aplicacao),
             CriarAplicacaoResult.Invalido i               => UnprocessableEntity(new { Erros = i.Erros }),
             CriarAplicacaoResult.TipoLicencaNaoEncontrado => UnprocessableEntity(new { Erro = "Tipo de licença não encontrado." }),
-            _                                             => StatusCode(500),
+            _                                             => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -95,7 +95,7 @@ public sealed class AplicacoesController : ControllerBase
             AtualizarAplicacaoResult.Sucesso s     => Ok(s.Aplicacao),
             AtualizarAplicacaoResult.Invalido i    => UnprocessableEntity(new { Erros = i.Erros }),
             AtualizarAplicacaoResult.NaoEncontrado => NotFound(),
-            _                                      => StatusCode(500),
+            _                                      => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -109,7 +109,7 @@ public sealed class AplicacoesController : ControllerBase
             DesativarAplicacaoResult.Sucesso       => NoContent(),
             DesativarAplicacaoResult.NaoEncontrado => NotFound(),
             DesativarAplicacaoResult.JaInativo     => Conflict(new { Erro = "Aplicação já está inativa." }),
-            _                                      => StatusCode(500),
+            _                                      => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 }

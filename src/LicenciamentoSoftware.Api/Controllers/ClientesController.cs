@@ -84,7 +84,7 @@ public sealed class ClientesController : ControllerBase
             CriarClienteResult.Sucesso s          => CreatedAtAction(nameof(BuscarPorId), new { id = s.Cliente.Id }, s.Cliente),
             CriarClienteResult.Invalido i          => UnprocessableEntity(new { Erros = i.Erros }),
             CriarClienteResult.InscricaoJaExiste   => Conflict(new { Erro = "Inscrição (CPF/CNPJ) já cadastrada." }),
-            _                                      => StatusCode(500),
+            _                                      => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -104,7 +104,7 @@ public sealed class ClientesController : ControllerBase
             AtualizarClienteResult.Sucesso s  => Ok(s.Cliente),
             AtualizarClienteResult.Invalido i  => UnprocessableEntity(new { Erros = i.Erros }),
             AtualizarClienteResult.NaoEncontrado => NotFound(),
-            _                                  => StatusCode(500),
+            _                                  => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -119,7 +119,7 @@ public sealed class ClientesController : ControllerBase
             DesativarClienteResult.Sucesso       => NoContent(),
             DesativarClienteResult.NaoEncontrado => NotFound(),
             DesativarClienteResult.JaInativo     => Conflict(new { Erro = "Cliente já está inativo." }),
-            _                                    => StatusCode(500),
+            _                                    => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -152,7 +152,7 @@ public sealed class ClientesController : ControllerBase
             EncerrarContaEmpresaResult.NaoEncontrado => NotFound(),
             EncerrarContaEmpresaResult.SenhaInvalida => Unauthorized(new { Erro = "Senha incorreta." }),
             EncerrarContaEmpresaResult.JaEncerrada   => Conflict(new { Erro = "Conta já foi encerrada." }),
-            _                                        => StatusCode(500),
+            _                                        => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 }

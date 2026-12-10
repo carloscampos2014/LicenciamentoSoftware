@@ -27,8 +27,9 @@ public sealed class RefreshTokenHandler
         RefreshTokenCommand command,
         CancellationToken cancellationToken = default)
     {
+        // Busca pelo SHA-256 do token apresentado (achado 1: no banco só há hashes)
         var tokenInfo = await _refreshTokenRepository
-            .BuscarPorHashAsync(command.RefreshToken, cancellationToken);
+            .BuscarPorHashAsync(TokenHashHelper.Sha256Hex(command.RefreshToken), cancellationToken);
 
         if (tokenInfo is null)
             return new AuthResult.TokenInvalido("Refresh token não encontrado.");
@@ -54,9 +55,10 @@ public sealed class RefreshTokenHandler
         var novoTokenPar = _jwtService.GerarTokenPar(
             usuario.Id, usuario.IdCliente, usuario.Nome, papel, usuario.Email);
 
+        // Persiste apenas o SHA-256 do novo refresh token (achado 1)
         await _refreshTokenRepository.SalvarAsync(
             usuario.Id,
-            novoTokenPar.RefreshToken,
+            TokenHashHelper.Sha256Hex(novoTokenPar.RefreshToken),
             _clock.UtcNow.AddDays(30),
             cancellationToken);
 

@@ -1,3 +1,4 @@
+using LicenciamentoSoftware.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using System.Net.Http.Headers;
@@ -10,19 +11,24 @@ namespace LicenciamentoSoftware.Admin;
 /// <summary>
 /// Handler de HTTP Basic Authentication para o painel Admin.
 /// Credenciais configuradas via Admin:Usuario e Admin:Senha (appsettings ou env).
+/// Comparação em tempo constante + bloqueio após 5 falhas em 15 minutos
+/// (ver <see cref="BasicAuthGuard"/> e <see cref="LoginAttemptTracker"/>).
 /// </summary>
 public sealed class BasicAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
     private readonly IConfiguration _config;
+    private readonly LoginAttemptTracker _tracker;
 
     public BasicAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        IConfiguration config)
+        IConfiguration config,
+        LoginAttemptTracker tracker)
         : base(options, logger, encoder)
     {
-        _config = config;
+        _config  = config;
+        _tracker = tracker;
     }
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -52,9 +58,24 @@ public sealed class BasicAuthHandler : AuthenticationHandler<AuthenticationSchem
             if (string.IsNullOrEmpty(senhaEsperada))
                 return Task.FromResult(AuthenticateResult.Fail("Senha do Admin não configurada."));
 
-            if (!string.Equals(usuario, usuarioEsperado, StringComparison.Ordinal)
-                || !string.Equals(senha, senhaEsperada, StringComparison.Ordinal))
+            // Bloqueio por usuário após falhas repetidas (mitiga força bruta).
+            if (_tracker.IsLockedOut(usuario))
+            {
+                Logger.LogWarning(
+                    "Basic Auth do Admin bloqueado por excesso de tentativas: {Usuario}", usuario);
+                return Task.FromResult(AuthenticateResult.Fail(
+                    "Muitas tentativas de login. Tente novamente em 15 minutos."));
+            }
+
+            // Comparação em tempo constante (SHA-256 + FixedTimeEquals).
+            if (!BasicAuthGuard.AreEqual(usuario, usuarioEsperado)
+                || !BasicAuthGuard.AreEqual(senha, senhaEsperada))
+            {
+                _tracker.RegisterFailure(usuario);
                 return Task.FromResult(AuthenticateResult.Fail("Credenciais inválidas."));
+            }
+
+            _tracker.RegisterSuccess(usuario);
 
             var claims    = new[] { new Claim(ClaimTypes.Name, usuario) };
             var identity  = new ClaimsIdentity(claims, Scheme.Name);

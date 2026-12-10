@@ -1,5 +1,6 @@
 using LicenciamentoSoftware.Api.Middleware;
 using LicenciamentoSoftware.Application.Abstractions;
+using LicenciamentoSoftware.Application.Auth.Security;
 using LicenciamentoSoftware.Application.Aplicacao.Abstractions;
 using LicenciamentoSoftware.Application.Aplicacao.Handlers;
 using LicenciamentoSoftware.Application.Auth.Handlers;
@@ -23,9 +24,11 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using LicenciamentoSoftware.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 
@@ -39,7 +42,8 @@ internal static class ServiceCollectionExtensions
 {
     internal static IServiceCollection AddApiServices(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         services.AddControllers();
         services.AddOpenApi();
@@ -49,9 +53,12 @@ internal static class ServiceCollectionExtensions
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
+        // Bloqueio após falhas repetidas de Basic Auth (dashboard do Hangfire).
+        services.AddSingleton<LoginAttemptTracker>();
+
         services.AddApiAuthentication(configuration);
         services.AddApiAuthorization();
-        services.AddApiCors(configuration);
+        services.AddApiCors(configuration, environment);
         services.AddApiHealthChecks();
         services.AddApiRateLimiting(configuration);
         services.AddAntiReplayOptions(configuration);
@@ -92,6 +99,9 @@ internal static class ServiceCollectionExtensions
                     ValidAudience = audiencia,
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.Zero,
+                    // O papel vai no JWT como claim ClaimTypes.Role (JwtTokenService);
+                    // fixar o tipo explicita que RequireRole() lê essa claim.
+                    RoleClaimType = ClaimTypes.Role,
                 };
             });
 
@@ -103,16 +113,43 @@ internal static class ServiceCollectionExtensions
     {
         services.AddAuthorization(options =>
         {
-            // Por enquanto todos os usuários autenticados têm acesso total ao seu tenant.
-            // A separação por papel (AdministradorCliente vs UsuarioFinal) será implementada
-            // como feature separada quando o portal do cliente final for desenvolvido.
+            // Hierarquia de papéis (o papel vem do banco — tabela usuario_papel —
+            // e vai no JWT como claim ClaimTypes.Role; ver JwtTokenService).
+            // AdministradorCliente > OperadorCliente > Leitor: cada policy aceita
+            // o próprio papel e os superiores. AdministradorPlataforma é o papel
+            // de super-admin do portal interno (previsto em CriarUsuarioValidator)
+            // e passa em todas as policies.
+            //
+            // Tokens temporários ("Desafio2FA" e "DefinirSenha") NÃO são sessões:
+            // são rejeitados em todas as policies (não estão em nenhuma lista de
+            // papéis) e também na DefaultPolicy (endpoints [Authorize] sem policy),
+            // via RequireAssertion abaixo. Antes desta correção, um token de desafio
+            // de 60 min passava em qualquer endpoint autenticado.
+            // O JWT carrega ClaimTypes.Role e o JwtBearer pode expô-lo como
+            // "role" ou como a URI longa — por isso os dois tipos são checados.
             var policyAutenticado = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
+                .RequireAssertion(ctx =>
+                {
+                    var papeis = ctx.User.FindAll("role").Select(c => c.Value)
+                        .Concat(ctx.User.FindAll(System.Security.Claims.ClaimTypes.Role)
+                            .Select(c => c.Value));
+                    return !papeis.Any(p => p is "Desafio2FA" or "DefinirSenha");
+                })
                 .Build();
 
-            options.AddPolicy("AdministradorCliente",  policyAutenticado);
-            options.AddPolicy("OperadorCliente",       policyAutenticado);
-            options.AddPolicy("Leitor",                policyAutenticado);
+            options.DefaultPolicy = policyAutenticado;
+            options.AddPolicy("AdministradorCliente", policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole("AdministradorCliente", "AdministradorPlataforma"));
+
+            options.AddPolicy("OperadorCliente", policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole("AdministradorCliente", "OperadorCliente", "AdministradorPlataforma"));
+
+            options.AddPolicy("Leitor", policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole("AdministradorCliente", "OperadorCliente", "Leitor", "AdministradorPlataforma"));
         });
 
         return services;
@@ -169,6 +206,22 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<ITotpService, TotpService>();
         services.AddSingleton<IHmacLicencaTokenService, HmacLicencaTokenService>();
         services.AddSingleton<IClock, SystemClock>();
+        // Lockout progressivo de login/TOTP (achado 6) — em memória, por instância.
+        services.AddSingleton<ILoginAttemptTracker, InMemoryLoginAttemptTracker>();
+
+        // Data Protection — protege os segredos TOTP persistidos (achado 2).
+        // O key ring é persistido em DataProtection:KeysPath (env var
+        // DataProtection__KeysPath) quando configurado, num volume persistente
+        // COM BACKUP: sem as chaves, todos os segredos cifrados ficam ilegíveis
+        // e o 2FA trava até reset pelo admin. Sem o caminho configurado, usa
+        // o default do ASP.NET Core (mantém os testes de integração sem diretório).
+        var dataProtection = services.AddDataProtection()
+            .SetApplicationName("LicenciamentoSoftware");
+        var caminhoChaves = configuration["DataProtection:KeysPath"];
+        if (!string.IsNullOrWhiteSpace(caminhoChaves))
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(caminhoChaves));
+
+        services.AddSingleton<IProtetorSegredoTotp, TotpSecretProtector>();
 
         // ICurrentUser — lê claims do HttpContext
         services.AddScoped<ICurrentUser, CurrentUser>();
@@ -192,7 +245,6 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<VerificarTotpHandler>();
         services.AddScoped<RefreshTokenHandler>();
         services.AddScoped<LogoutHandler>();
-        services.AddScoped<RegistrarUsuarioHandler>();
         services.AddScoped<ConfigurarTotpHandler>();
         services.AddScoped<ConfirmarTotpHandler>();
         services.AddScoped<DesativarTotpHandler>();
@@ -324,11 +376,23 @@ internal static class ServiceCollectionExtensions
 
     private static IServiceCollection AddApiCors(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         var origensPermitidas = configuration
             .GetSection("Cors:AllowedOrigins")
             .Get<string[]>() ?? [];
+
+        // Achado 5: sem lista de origens, o fallback antigo liberava qualquer origem
+        // COM credenciais (AllowCredentials + SetIsOriginAllowed(_ => true)).
+        // Fora de Development a API não sobe sem origens explícitas — falhar na
+        // startup é melhor que servir CORS aberto por engano. Em Development o
+        // fallback permissivo permanece (front-ends locais em portas variadas).
+        if (origensPermitidas.Length == 0 && !environment.IsDevelopment())
+            throw new InvalidOperationException(
+                "Cors:AllowedOrigins está vazio. Configure as origens permitidas " +
+                "(ex.: https://licensemanager.enzojb.com.br) antes de subir a API " +
+                "fora de Development.");
 
         services.AddCors(options =>
         {
@@ -338,7 +402,7 @@ internal static class ServiceCollectionExtensions
                 if (origensPermitidas.Length > 0)
                     policy.WithOrigins(origensPermitidas);
                 else
-                    policy.SetIsOriginAllowed(_ => true); // fallback dev sem config
+                    policy.SetIsOriginAllowed(_ => true); // só Development — ver acima
 
                 policy.AllowAnyHeader()
                       .AllowAnyMethod()
@@ -358,17 +422,99 @@ internal static class ServiceCollectionExtensions
 
         services.AddRateLimiter(options =>
         {
-            // Política para endpoints de validação — sliding window por IP
-            options.AddSlidingWindowLimiter("validacao", limiterOptions =>
-            {
-                limiterOptions.PermitLimit = requisicoesPorMinuto;
-                limiterOptions.Window = TimeSpan.FromMinutes(1);
-                limiterOptions.SegmentsPerWindow = 6; // janelas de 10 segundos
-                limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-                limiterOptions.QueueLimit = 0;
-            });
+            // Achado 12: o limite antigo era global (um único balde para todos os
+            // clientes). Todas as policies abaixo são particionadas por IP do cliente
+            // (CF-Connecting-IP → X-Forwarded-For → RemoteIpAddress).
+            //
+            // Achado 6: os limites por IP dos endpoints de auth são deliberadamente
+            // generosos — o BFF chama a API pela URL pública e todo o tráfego do
+            // portal chega com um único IP de egresso (ver ClientIpResolver).
+            // A defesa real contra brute force é o lockout progressivo por conta
+            // (ILoginAttemptTracker) dentro de LoginHandler/VerificarTotpHandler.
+
+            // Política para endpoints de validação de licença — sliding window por IP
+            options.AddPolicy("validacao", context =>
+                RateLimitPartition.GetSlidingWindowLimiter(
+                    partitionKey: ClientIpResolver.ObterIp(context),
+                    factory: _ => new SlidingWindowRateLimiterOptions
+                    {
+                        PermitLimit = requisicoesPorMinuto,
+                        Window = TimeSpan.FromMinutes(1),
+                        SegmentsPerWindow = 6, // janelas de 10 segundos
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }));
+
+            // Login por senha — flood protection por IP; brute force por conta
+            // é barrado pelo lockout em LoginHandler (5 falhas/10 min).
+            options.AddPolicy("login", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: ClientIpResolver.ObterIp(context),
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 30,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }));
+
+            // Verificação TOTP (6 dígitos) — flood protection por IP; brute force
+            // por usuário é barrado pelo lockout em VerificarTotpHandler.
+            options.AddPolicy("totp", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: ClientIpResolver.ObterIp(context),
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 30,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }));
+
+            // Refresh de token — generoso: o BFF renova automaticamente em 401
+            // e o refresh token (64 bytes aleatórios) não é brute-forçável.
+            options.AddPolicy("refresh", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: ClientIpResolver.ObterIp(context),
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 60,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }));
+
+            // Auto-cadastro público (criação de tenant + admin) — anti-abuso.
+            options.AddPolicy("cadastro", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: ClientIpResolver.ObterIp(context),
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }));
+
+            // Recuperação de senha e reset de 2FA — anti-spam de e-mail e
+            // anti-enumeração por força bruta de token.
+            options.AddPolicy("recuperacao-senha", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: ClientIpResolver.ObterIp(context),
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }));
 
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = (context, _) =>
+            {
+                context.HttpContext.Response.Headers.RetryAfter = "60";
+                return ValueTask.CompletedTask;
+            };
         });
 
         return services;

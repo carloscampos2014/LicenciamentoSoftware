@@ -6,6 +6,8 @@ using LicenciamentoSoftware.Application.Auth.Results;
 using LicenciamentoSoftware.Application.Cliente.Abstractions;
 using LicenciamentoSoftware.Application.Cliente.Results;
 using NSubstitute;
+using System.Security.Cryptography;
+using System.Text;
 using DomainUsuario = LicenciamentoSoftware.Domain.Entities.Usuario;
 
 namespace LicenciamentoSoftware.Application.Tests.Auth;
@@ -95,6 +97,12 @@ public class LoginHandlerTests
         resultado.Should().BeOfType<AuthResult.Sucesso>();
         var sucesso = (AuthResult.Sucesso)resultado;
         sucesso.AccessToken.Should().Be("access");
+
+        // Achado 1: o refresh token é persistido como SHA-256 (hex), não em claro.
+        var hashEsperado = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes("refresh"))).ToLowerInvariant();
+        await _refreshRepo.Received(1).SalvarAsync(
+            Arg.Any<Guid>(), hashEsperado, Arg.Any<DateTime>(), default);
     }
 
     [Fact]
@@ -106,7 +114,7 @@ public class LoginHandlerTests
         ConfigurarClienteAtivo();
 
         var tokenPar = new TokenPar("token_temporario", "refresh", DateTime.UtcNow.AddMinutes(5));
-        _jwt.GerarTokenPar(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>())
+        _jwt.GerarTokenTemporario(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<string?>())
             .Returns(tokenPar);
 
         var resultado = await CriarHandler().HandleAsync(
@@ -115,6 +123,29 @@ public class LoginHandlerTests
         resultado.Should().BeOfType<AuthResult.Requer2FA>();
         var desafio = (AuthResult.Requer2FA)resultado;
         desafio.TokenTemporario.Should().Be("token_temporario");
+    }
+
+    [Fact]
+    public async Task Login_ComTotp_EmiteTokenTemporarioDe5Minutos()
+    {
+        var usuario = CriarUsuario(comTotp: true);
+        _usuarioRepo.BuscarPorEmailAsync(Arg.Any<string>()).Returns(usuario);
+        _hasher.Verificar(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        ConfigurarClienteAtivo();
+
+        var tokenPar = new TokenPar("token_temporario", "refresh", DateTime.UtcNow.AddMinutes(5));
+        _jwt.GerarTokenTemporario(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<string?>())
+            .Returns(tokenPar);
+
+        var resultado = await CriarHandler().HandleAsync(
+            new LoginCommand("teste@email.com", "senha_correta"));
+
+        resultado.Should().BeOfType<AuthResult.Requer2FA>();
+
+        // Achado 3: o desafio 2FA é um token temporário de 5 min, não um JWT de 60 min.
+        _jwt.Received(1).GerarTokenTemporario(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), "Desafio2FA",
+            TimeSpan.FromMinutes(5), Arg.Any<string?>());
     }
 
     [Fact]
@@ -133,5 +164,60 @@ public class LoginHandlerTests
             new LoginCommand("teste@email.com", "senha_correta"));
 
         resultado.Should().BeOfType<AuthResult.Negado>();
+    }
+
+    [Fact]
+    public async Task Login_CincoFalhasSeguidas_BloqueiaContaTemporariamente()
+    {
+        var usuario = CriarUsuario();
+        _usuarioRepo.BuscarPorEmailAsync(Arg.Any<string>()).Returns(usuario);
+        _hasher.Verificar(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+        _clock.UtcNow.Returns(DateTime.UtcNow);
+        ConfigurarClienteAtivo();
+
+        // Mesmo handler (mesmo tracker em memória) nas 6 tentativas.
+        var handler = CriarHandler();
+        for (var i = 0; i < 5; i++)
+        {
+            var tentativa = await handler.HandleAsync(
+                new LoginCommand("teste@email.com", "senha_errada"));
+            tentativa.Should().BeOfType<AuthResult.Negado>();
+        }
+
+        var bloqueado = await handler.HandleAsync(
+            new LoginCommand("teste@email.com", "senha_errada"));
+
+        bloqueado.Should().BeOfType<AuthResult.BloqueadoTemporariamente>();
+        ((AuthResult.BloqueadoTemporariamente)bloqueado).RetryAfter
+            .Should().Be(TimeSpan.FromMinutes(5));
+    }
+
+    [Fact]
+    public async Task Login_SucessoAposFalhas_LimpaContadorDeBloqueio()
+    {
+        var usuario = CriarUsuario();
+        _usuarioRepo.BuscarPorEmailAsync(Arg.Any<string>()).Returns(usuario);
+        // 4 falhas, 1 sucesso, 1 falha — se o sucesso não limpasse o contador,
+        // a 6ª tentativa cairia no bloqueio (5ª falha).
+        _hasher.Verificar(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(false, false, false, false, true, false);
+        _usuarioRepo.BuscarPapelAsync(Arg.Any<Guid>()).Returns("Leitor");
+        _clock.UtcNow.Returns(DateTime.UtcNow);
+        ConfigurarClienteAtivo();
+
+        var tokenPar = new TokenPar("access", "refresh", DateTime.UtcNow.AddHours(1));
+        _jwt.GerarTokenPar(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>())
+            .Returns(tokenPar);
+
+        var handler = CriarHandler();
+        for (var i = 0; i < 4; i++)
+            (await handler.HandleAsync(new LoginCommand("teste@email.com", "senha_errada")))
+                .Should().BeOfType<AuthResult.Negado>();
+
+        (await handler.HandleAsync(new LoginCommand("teste@email.com", "senha_correta")))
+            .Should().BeOfType<AuthResult.Sucesso>();
+
+        (await handler.HandleAsync(new LoginCommand("teste@email.com", "senha_errada")))
+            .Should().BeOfType<AuthResult.Negado>();
     }
 }

@@ -1,5 +1,6 @@
 using LicenciamentoSoftware.Application.Abstractions;
 using LicenciamentoSoftware.Application.Auth.Commands;
+using System.Security.Cryptography;
 
 namespace LicenciamentoSoftware.Application.Auth.Handlers;
 
@@ -23,15 +24,18 @@ public sealed class DesativarTotpHandler
 {
     private readonly IUsuarioRepository _usuarioRepository;
     private readonly ITotpService _totpService;
+    private readonly IProtetorSegredoTotp _protetor;
     private readonly IUnitOfWork _uow;
 
     public DesativarTotpHandler(
         IUsuarioRepository usuarioRepository,
         ITotpService totpService,
+        IProtetorSegredoTotp protetor,
         IUnitOfWork uow)
     {
         _usuarioRepository = usuarioRepository;
         _totpService = totpService;
+        _protetor = protetor;
         _uow = uow;
     }
 
@@ -48,7 +52,28 @@ public sealed class DesativarTotpHandler
         if (usuario.TotpSecretHash is null)
             return new DesativarTotpResult.NaoEncontrado();
 
-        if (!_totpService.Validar(usuario.TotpSecretHash, command.CodigoAtual))
+        // O segredo persistido é o valor protegido (achado 2); segredos legados
+        // em texto claro são aceitos. Não há write-back aqui: o segredo é
+        // removido logo abaixo, então reescrevê-lo cifrado seria inútil.
+        string segredo;
+        try
+        {
+            (segredo, _) = _protetor.Desproteger(usuario.TotpSecretHash);
+        }
+        catch (CryptographicException)
+        {
+            return new DesativarTotpResult.CodigoInvalido();
+        }
+
+        if (!_totpService.Validar(segredo, command.CodigoAtual))
+            return new DesativarTotpResult.CodigoInvalido();
+
+        // Proteção contra replay (achado 10): um código já usado no login não
+        // pode ser reutilizado para desativar o 2FA. Mesma mensagem de erro
+        // para não vazar o motivo da rejeição.
+        var codigoNovo = await _usuarioRepository.RegistrarCodigoTotpUsadoAsync(
+            usuario.Id, command.CodigoAtual, cancellationToken);
+        if (!codigoNovo)
             return new DesativarTotpResult.CodigoInvalido();
 
         await _uow.BeginAsync(cancellationToken: cancellationToken);

@@ -4,6 +4,8 @@ using LicenciamentoSoftware.Application.Auth.Commands;
 using LicenciamentoSoftware.Application.Auth.Handlers;
 using LicenciamentoSoftware.Application.Auth.Results;
 using NSubstitute;
+using System.Security.Cryptography;
+using System.Text;
 using DomainUsuario = LicenciamentoSoftware.Domain.Entities.Usuario;
 
 namespace LicenciamentoSoftware.Application.Tests.Auth;
@@ -92,5 +94,15 @@ public class RefreshTokenHandlerTests
 
         // Garante que o token antigo foi revogado
         await _refreshRepo.Received(1).RevogarAsync(info.Id);
+
+        // Achado 1: a busca usa o SHA-256 do token apresentado e o novo token
+        // é persistido como SHA-256 (hex) — nunca o valor bruto.
+        var hashApresentado = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes("token_valido"))).ToLowerInvariant();
+        await _refreshRepo.Received(1).BuscarPorHashAsync(hashApresentado, Arg.Any<CancellationToken>());
+        var hashNovo = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes("novo_refresh"))).ToLowerInvariant();
+        await _refreshRepo.Received(1).SalvarAsync(
+            idUsuario, hashNovo, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 }

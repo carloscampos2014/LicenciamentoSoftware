@@ -32,15 +32,13 @@ public abstract record AuthResult
 
     /// <summary>Refresh token inválido, expirado ou revogado.</summary>
     public sealed record TokenInvalido(string Motivo) : AuthResult;
+
+    /// <summary>
+    /// Conta ou usuário temporariamente bloqueado por excesso de tentativas
+    /// falhas (lockout progressivo). O controller mapeia para 429 + Retry-After.
+    /// </summary>
+    public sealed record BloqueadoTemporariamente(TimeSpan RetryAfter) : AuthResult;
 }
 
 /// <summary>Resultado de configuração de TOTP.</summary>
 public sealed record ConfigurarTotpResult(string Segredo, string QrCodeUri);
-
-/// <summary>Resultado de registro de usuário.</summary>
-public abstract record RegistrarResult
-{
-    public sealed record Sucesso(Guid IdUsuario, string Nome, string Papel) : RegistrarResult;
-    public sealed record ClienteNaoEncontrado : RegistrarResult;
-    public sealed record EmailJaEmUso : RegistrarResult;
-}

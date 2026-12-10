@@ -68,4 +68,33 @@ public class JwtTokenServiceTests
         t1.Should().NotBeNullOrWhiteSpace();
         t1.Should().NotBe(t2);
     }
+
+    [Fact]
+    public void GerarTokenTemporario_ExpiraNoTempoInformado()
+    {
+        // Achado 3: tokens temporários (Desafio2FA/DefinirSenha) têm expiração
+        // própria e curta — 5 min — em vez dos 60 min do JWT de sessão.
+        var service = CriarServico(expiracaoMinutos: 60);
+        var antes = DateTime.UtcNow;
+
+        var par = service.GerarTokenTemporario(
+            Guid.NewGuid(), Guid.NewGuid(), "Teste", "Desafio2FA", TimeSpan.FromMinutes(5));
+
+        par.AccessToken.Should().NotBeNullOrWhiteSpace();
+        par.AccessTokenExpiracao.Should().BeAfter(antes.AddMinutes(4));
+        par.AccessTokenExpiracao.Should().BeBefore(antes.AddMinutes(6));
+    }
+
+    [Fact]
+    public void GerarTokenTemporario_NaoUsaExpiracaoDoTokenDeSessao()
+    {
+        var service = CriarServico(expiracaoMinutos: 60);
+        var antes = DateTime.UtcNow;
+
+        var par = service.GerarTokenTemporario(
+            Guid.NewGuid(), Guid.NewGuid(), "Teste", "Desafio2FA", TimeSpan.FromMinutes(5));
+
+        // Mesmo com AccessTokenMinutos = 60, o temporário expira em ~5 min.
+        par.AccessTokenExpiracao.Should().BeBefore(antes.AddMinutes(10));
+    }
 }

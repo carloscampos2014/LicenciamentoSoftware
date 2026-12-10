@@ -4,6 +4,9 @@ using Yarp.ReverseProxy.Transforms;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// ProblemDetails — usado por ControllerBase.Problem() (ex.: BffController, 500).
+builder.Services.AddProblemDetails();
+
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
@@ -37,10 +40,9 @@ if (app.Environment.IsDevelopment())
 {
     app.UseWebAssemblyDebugging();
 }
-else
-{
-    app.UseHsts();
-}
+// Sem UseHsts(): o Nginx já emite Strict-Transport-Security
+// (max-age=31536000; includeSubDomains) nos dois hosts — o HSTS da
+// aplicação duplicava o cabeçalho. Fonte única: scripts/server/setup-vm.sh.
 
 app.UseHttpsRedirection();
 app.UseBlazorFrameworkFiles();

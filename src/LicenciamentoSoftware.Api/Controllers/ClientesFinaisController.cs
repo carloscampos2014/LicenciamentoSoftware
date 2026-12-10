@@ -83,7 +83,7 @@ public sealed class ClientesFinaisController : ControllerBase
             CriarClienteFinalResult.Sucesso s         => CreatedAtAction(nameof(BuscarPorId), new { id = s.ClienteFinal.Id }, s.ClienteFinal),
             CriarClienteFinalResult.Invalido i        => UnprocessableEntity(new { Erros = i.Erros }),
             CriarClienteFinalResult.InscricaoJaExiste => Conflict(new { Erro = "Inscrição (CPF/CNPJ) já cadastrada para este cliente." }),
-            _                                         => StatusCode(500),
+            _                                         => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -98,7 +98,7 @@ public sealed class ClientesFinaisController : ControllerBase
             AtualizarClienteFinalResult.Sucesso s     => Ok(s.ClienteFinal),
             AtualizarClienteFinalResult.Invalido i    => UnprocessableEntity(new { Erros = i.Erros }),
             AtualizarClienteFinalResult.NaoEncontrado => NotFound(),
-            _                                         => StatusCode(500),
+            _                                         => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 
@@ -112,7 +112,7 @@ public sealed class ClientesFinaisController : ControllerBase
             DesativarClienteFinalResult.Sucesso       => NoContent(),
             DesativarClienteFinalResult.NaoEncontrado => NotFound(),
             DesativarClienteFinalResult.JaInativo     => Conflict(new { Erro = "Cliente final já está inativo." }),
-            _                                         => StatusCode(500),
+            _                                         => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
     }
 }

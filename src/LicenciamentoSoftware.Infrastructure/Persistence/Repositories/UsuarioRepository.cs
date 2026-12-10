@@ -380,6 +380,35 @@ public sealed class UsuarioRepository : IUsuarioRepository
         return linhas > 0;
     }
 
+    public async Task<bool> RegistrarCodigoTotpUsadoAsync(
+        Guid idUsuario, string codigo, CancellationToken cancellationToken = default)
+    {
+        // Limpa registros expirados (retenção de 3 min) e tenta inserir o código.
+        // ON CONFLICT DO NOTHING torna o registro atômico: se o mesmo código já
+        // foi usado por este usuário dentro da retenção, nenhuma linha é inserida
+        // e o retorno é false (replay). A limpeza é uma operação separada para
+        // que o número de linhas afetadas reflita apenas o INSERT.
+        const string sqlLimpeza = """
+            DELETE FROM totp_codigo_usado WHERE usado_em < NOW() - INTERVAL '3 minutes'
+            """;
+
+        const string sqlInserir = """
+            INSERT INTO totp_codigo_usado (id_usuario, codigo, usado_em)
+            VALUES (@IdUsuario, @Codigo, NOW())
+            ON CONFLICT (id_usuario, codigo) DO NOTHING
+            """;
+
+        using var conn = _factory.CreateConnection();
+        await conn.ExecuteAsync(
+            new CommandDefinition(sqlLimpeza, cancellationToken: cancellationToken));
+        var linhas = await conn.ExecuteAsync(
+            new CommandDefinition(sqlInserir,
+                new { IdUsuario = idUsuario, Codigo = codigo },
+                cancellationToken: cancellationToken));
+
+        return linhas > 0;
+    }
+
     public async Task<bool> ExisteOutroAdminAsync(
         Guid idCliente, Guid idUsuarioExcluindo, CancellationToken cancellationToken = default)
     {

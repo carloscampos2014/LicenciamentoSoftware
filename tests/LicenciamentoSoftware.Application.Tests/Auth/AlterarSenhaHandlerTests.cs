@@ -25,9 +25,9 @@ public class AlterarSenhaHandlerTests
         var usuario = DomainUsuario.Criar(Guid.NewGuid(), "Carlos", "$2a$12$hash", "carlos@email.com");
         _usuarioRepo.BuscarPorIdAsync(usuario.Id, default).Returns(usuario);
         _hasher.Verificar("senhaAtual", usuario.SenhaHash).Returns(true);
-        _hasher.Hash("novaSenha1").Returns("$2a$12$novo");
+        _hasher.Hash("NovaSenha1!").Returns("$2a$12$novo");
 
-        var cmd = new AlterarSenhaCommand(usuario.Id, "senhaAtual", "novaSenha1", "novaSenha1");
+        var cmd = new AlterarSenhaCommand(usuario.Id, "senhaAtual", "NovaSenha1!", "NovaSenha1!");
         var result = await _handler.HandleAsync(cmd);
 
         result.Should().BeOfType<AlterarSenhaResult.Sucesso>();
@@ -42,7 +42,7 @@ public class AlterarSenhaHandlerTests
         _usuarioRepo.BuscarPorIdAsync(usuario.Id, default).Returns(usuario);
         _hasher.Verificar("errada", usuario.SenhaHash).Returns(false);
 
-        var cmd = new AlterarSenhaCommand(usuario.Id, "errada", "novaSenha1", "novaSenha1");
+        var cmd = new AlterarSenhaCommand(usuario.Id, "errada", "NovaSenha1!", "NovaSenha1!");
         var result = await _handler.HandleAsync(cmd);
 
         result.Should().BeOfType<AlterarSenhaResult.SenhaAtualIncorreta>();
@@ -53,7 +53,7 @@ public class AlterarSenhaHandlerTests
     [Fact]
     public async Task HandleAsync_ConfirmacaoNaoConfere_RetornaInvalido()
     {
-        var cmd = new AlterarSenhaCommand(Guid.NewGuid(), "senhaAtual", "novaSenha1", "diferente");
+        var cmd = new AlterarSenhaCommand(Guid.NewGuid(), "senhaAtual", "NovaSenha1!", "diferente");
         var result = await _handler.HandleAsync(cmd);
 
         result.Should().BeOfType<AlterarSenhaResult.Invalido>()
@@ -71,12 +71,24 @@ public class AlterarSenhaHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_NovaSenhaLongaMasFraca_RetornaInvalido()
+    {
+        // 12 caracteres mas sem maiúscula nem especial — a regra de senha forte
+        // (achado 9) exige maiúscula, número e caractere especial.
+        var cmd = new AlterarSenhaCommand(Guid.NewGuid(), "senhaAtual", "novasenha123", "novasenha123");
+        var result = await _handler.HandleAsync(cmd);
+
+        result.Should().BeOfType<AlterarSenhaResult.Invalido>()
+            .Which.Erros.Should().ContainSingle(e => e.Contains("maiúscula"));
+    }
+
+    [Fact]
     public async Task HandleAsync_UsuarioNaoEncontrado_RetornaUsuarioNaoEncontrado()
     {
         var id = Guid.NewGuid();
         _usuarioRepo.BuscarPorIdAsync(id, default).Returns((DomainUsuario?)null);
 
-        var cmd = new AlterarSenhaCommand(id, "senhaAtual", "novaSenha1", "novaSenha1");
+        var cmd = new AlterarSenhaCommand(id, "senhaAtual", "NovaSenha1!", "NovaSenha1!");
         var result = await _handler.HandleAsync(cmd);
 
         result.Should().BeOfType<AlterarSenhaResult.UsuarioNaoEncontrado>();

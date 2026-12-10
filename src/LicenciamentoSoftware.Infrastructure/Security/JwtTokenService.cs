@@ -33,14 +33,23 @@ public sealed class JwtTokenService : IJwtTokenService
     {
         var secret = _configuration["JwtSettings:Secret"]
             ?? throw new InvalidOperationException("JwtSettings:Secret não configurado.");
+        if (secret.Length < 32)
+            throw new InvalidOperationException("JwtSettings:Secret deve ter ao menos 32 caracteres.");
         return new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
     }
 
-    public TokenPar GerarTokenPar(Guid idUsuario, Guid idCliente, string nome, string papel, string? email = null)
+    public TokenPar GerarTokenPar(Guid idUsuario, Guid idCliente, string nome, string papel, string? email = null) =>
+        GerarTokenParInterno(idUsuario, idCliente, nome, papel,
+            DateTime.UtcNow.AddMinutes(_accessTokenMinutos), email);
+
+    public TokenPar GerarTokenTemporario(Guid idUsuario, Guid idCliente, string nome, string papel, TimeSpan expiracao, string? email = null) =>
+        GerarTokenParInterno(idUsuario, idCliente, nome, papel,
+            DateTime.UtcNow.Add(expiracao), email);
+
+    private TokenPar GerarTokenParInterno(Guid idUsuario, Guid idCliente, string nome, string papel, DateTime expiracao, string? email = null)
     {
         var chave = GetChave();
         var credenciais = new SigningCredentials(chave, SecurityAlgorithms.HmacSha256);
-        var expiracao = DateTime.UtcNow.AddMinutes(_accessTokenMinutos);
 
         var claimsList = new List<Claim>
         {

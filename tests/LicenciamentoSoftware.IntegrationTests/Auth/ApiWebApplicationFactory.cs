@@ -34,6 +34,13 @@ public sealed class ApiWebApplicationFactory : WebApplicationFactory<Program>
                 ["JwtSettings:Emissor"] = "LicenciamentoSoftware",
                 ["JwtSettings:Audiencia"] = "LicenciamentoSoftware",
                 ["JwtSettings:AccessTokenMinutos"] = "60",
+                // A API falha na startup fora de Development sem origens CORS
+                // (achado 5); os testes declaram uma origem explícita.
+                ["Cors:AllowedOrigins:0"] = "https://localhost:7152",
+                // O dashboard Hangfire exige credenciais na startup (fail-fast);
+                // sem elas a factory nao sobe o Program real.
+                ["HangfireSettings:Usuario"] = "admin_teste",
+                ["HangfireSettings:Senha"] = "senha_de_teste_hangfire_32chars!",
             });
         });
     }
