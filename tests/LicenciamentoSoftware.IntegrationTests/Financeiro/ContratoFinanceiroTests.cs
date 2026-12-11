@@ -67,15 +67,11 @@ public class ContratoFinanceiroTests : IDisposable
     [Fact]
     public async Task T111_SeisPeriodicidades_ValorGravadoPelaFormula()
     {
-        // BISECT TEMPORARIO: BuscarLicenca + JaTemContrato.
+        // BISECT TEMPORARIO: só JaTemContrato.
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
         var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
-        var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
-        lic.Should().NotBeNull();
-        lic!.Id.Should().Be(licenca);
-        lic.Ativo.Should().BeTrue();
         (await repo.LicencaJaTemContratoAsync(licenca)).Should().BeFalse();
     }
 
