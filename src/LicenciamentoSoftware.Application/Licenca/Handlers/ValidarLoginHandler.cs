@@ -67,6 +67,16 @@ public sealed class ValidarLoginHandler
             return new ValidarLoginResult.LicencaInativa();
         }
 
+        // Módulo financeiro (Fase 0, tarefa 0.7): só interfere com a flag
+        // do vendedor ligada e a licença suspensa pela régua do contrato
+        // ativo. Com a flag desligada, o resultado é idêntico ao de hoje.
+        if (licenca.ModuloFinanceiroAtivo && licenca.LicencaSuspensaFinanceiro)
+        {
+            await GravarLogAsync(command.IdLicenca, TipoOperacaoValidacao.Login, "erro",
+                MotivoErroValidacao.LicencaSuspensa, command.IpOrigem, ct);
+            return new ValidarLoginResult.LicencaSuspensa();
+        }
+
         if (licenca.IdTipoLicenca == TiposLicencaIds.Permanente)
         {
             await GravarLogAsync(command.IdLicenca, TipoOperacaoValidacao.Login, "sucesso",

@@ -14,6 +14,7 @@ public static class MotivoErroValidacao
     public const string InstalacaoInvalida  = "instalacao_invalida";
     public const string ReplayDetectado     = "replay_detectado";
     public const string LicencaExpirada     = "licenca_expirada";
+    public const string LicencaSuspensa     = "licenca_suspensa";
 }
 
 /// <summary>

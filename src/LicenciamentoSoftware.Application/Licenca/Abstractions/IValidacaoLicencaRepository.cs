@@ -28,7 +28,13 @@ public sealed record LicencaValidacaoInfo(
     int? MaxSessoesPorUsuario,
     int? TempoLimiteSessaoHoras,
     // Por Instalação
-    int? QuantidadeMaximaInstalacoes);
+    int? QuantidadeMaximaInstalacoes,
+    // Módulo financeiro (Fase 0, tarefa 0.7) — flag por vendedor e
+    // suspensão pela régua do contrato ativo da licença. Com a flag
+    // desligada, LicencaSuspensaFinanceiro é sempre false e a
+    // validação se comporta exatamente como antes do módulo.
+    bool ModuloFinanceiroAtivo = false,
+    bool LicencaSuspensaFinanceiro = false);
 
 /// <summary>
 /// Porta de leitura enriquecida para o fluxo de validação de licença.

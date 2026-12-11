@@ -24,6 +24,13 @@ public abstract record ValidarInstalacaoResult
     /// <summary>Licença existe mas está inativa (desativada manualmente).</summary>
     public sealed record LicencaInativa : ValidarInstalacaoResult;
 
+    /// <summary>
+    /// Licença suspensa pela régua de inadimplência do módulo financeiro
+    /// (flag do vendedor ligada e título do contrato ativo vencido além
+    /// do prazo de suspensão da configuração da régua).
+    /// </summary>
+    public sealed record LicencaSuspensa : ValidarInstalacaoResult;
+
     /// <summary>Licença Por Período com data de expiração ultrapassada.</summary>
     public sealed record LicencaExpirada : ValidarInstalacaoResult;
 
