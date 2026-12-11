@@ -50,7 +50,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         using var conn = _factory.CreateConnection();
         var rows = await conn.QueryAsync<dynamic>(
             new CommandDefinition(sql, cancellationToken: ct));
-        return rows.Select(r => MapRegua((IDictionary<string, object>)r)).ToList();
+        return rows.Select(r => MapRegua(r)).ToList();
     }
 
     public async Task<ReguaSugestaoResult?> BuscarReguaGlobalAsync(
@@ -74,7 +74,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         var row = await conn.QueryFirstOrDefaultAsync<dynamic>(
             new CommandDefinition(sql,
                 new { Periodicidade = periodicidade }, cancellationToken: ct));
-        return row is null ? null : MapRegua((IDictionary<string, object>)row);
+        return row is null ? null : MapRegua(row);
     }
 
     private const string SqlLicencaDisponivel = """
@@ -111,7 +111,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             new CommandDefinition(sql,
                 new { IdCliente = idCliente, LicencaId = licencaId },
                 cancellationToken: ct));
-        return row is null ? null : MapLicenca((IDictionary<string, object>)row);
+        return row is null ? null : MapLicenca(row);
     }
 
     public async Task<IReadOnlyList<LicencaDisponivelResult>> ListarLicencasDisponiveisAsync(
@@ -130,7 +130,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         var rows = await conn.QueryAsync<dynamic>(
             new CommandDefinition(sql,
                 new { IdCliente = idCliente }, cancellationToken: ct));
-        return rows.Select(r => MapLicenca((IDictionary<string, object>)r)).ToList();
+        return rows.Select(r => MapLicenca(r)).ToList();
     }
 
     public async Task<bool> LicencaJaTemContratoAsync(
@@ -200,7 +200,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         var rows = await conn.QueryAsync<dynamic>(
             new CommandDefinition(sqlItens, param, cancellationToken: ct));
         var itens = rows
-            .Select(r => Enriquecer(MapContrato((IDictionary<string, object>)r)))
+            .Select(r => Enriquecer(MapContrato(r)))
             .ToList();
         return new PagedResult<ContratoResult>(itens, total, pagina, tamanhoPagina);
     }
@@ -265,7 +265,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 new { IdCliente = idCliente, Id = id }, cancellationToken: ct));
         return row is null
             ? null
-            : Enriquecer(MapContratoDetalhe((IDictionary<string, object>)row));
+            : Enriquecer(MapContratoDetalhe(row));
     }
 
     public async Task<IReadOnlyList<EventoTrilhaResult>> ListarTrilhaAsync(
@@ -288,7 +288,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             new CommandDefinition(sql,
                 new { IdCliente = idCliente, ContratoId = contratoId },
                 cancellationToken: ct));
-        return rows.Select(r => MapEvento((IDictionary<string, object>)r)).ToList();
+        return rows.Select(r => MapEvento(r)).ToList();
     }
 
     public async Task InserirContratoAsync(
@@ -382,94 +382,113 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
 
     // -----------------------------------------------------------------
     // Mapeamento manual das leituras (mesmo padrão de
-    // LicencaGestaoRepository): os records de resultado têm campos
-    // anuláveis vindos de LEFT JOIN/expressões, e o mapeamento por
-    // construtor do Dapper não é confiável nesse cenário.
+    // LicencaGestaoRepository.MapRow): os records de resultado têm
+    // campos anuláveis vindos de LEFT JOIN/expressões, e o
+    // mapeamento por construtor do Dapper não é confiável nesse
+    // cenário. Conversões explícitas toleram os tipos que o
+    // PostgreSQL/Npgsql devolve (bigint, numeric, date, timestamptz).
     // -----------------------------------------------------------------
 
-    private static ReguaSugestaoResult MapRegua(IDictionary<string, object> r) => new(
-        Periodicidade: (string)r["Periodicidade"],
-        DiasCarencia: (int)r["DiasCarencia"],
-        DiasAteRestrito: (int)r["DiasAteRestrito"],
-        DiasAteSuspensao: (int)r["DiasAteSuspensao"],
-        PrazoXDias: (int)r["PrazoXDias"]);
+    private static string? Str(object? v) => v as string;
+    private static int? IntN(object? v) =>
+        v is null ? null : Convert.ToInt32(v);
+    private static long? LongN(object? v) =>
+        v is null ? null : Convert.ToInt64(v);
+    private static Guid? GuidN(object? v) =>
+        v is null ? null : (Guid)v;
+    private static bool? BoolN(object? v) =>
+        v is null ? null : Convert.ToBoolean(v);
+    private static DateTime? DateN(object? v) => v switch
+    {
+        null => null,
+        DateTime dt => dt,
+        DateOnly d => d.ToDateTime(TimeOnly.MinValue),
+        _ => Convert.ToDateTime(v),
+    };
 
-    private static LicencaDisponivelResult MapLicenca(IDictionary<string, object> r) => new(
-        Id: (Guid)r["Id"],
-        AplicativoTitulo: (string)r["AplicativoTitulo"],
-        ClienteFinalId: (Guid)r["ClienteFinalId"],
-        ClienteFinalRazaoSocial: (string)r["ClienteFinalRazaoSocial"],
-        ClienteFinalDocumento: (string)r["ClienteFinalDocumento"],
-        ClienteFinalEmail: (string)r["ClienteFinalEmail"],
-        Ativo: (bool)r["Ativo"],
-        TipoContagemSugerido: r["TipoContagemSugerido"] as string,
-        QuantidadeSugerida: r["QuantidadeSugerida"] as int?,
-        VigenciaFim: r["VigenciaFim"] as DateTime?);
+    private static ReguaSugestaoResult MapRegua(dynamic r) => new(
+        Periodicidade: (string)r.Periodicidade,
+        DiasCarencia: Convert.ToInt32(r.DiasCarencia),
+        DiasAteRestrito: Convert.ToInt32(r.DiasAteRestrito),
+        DiasAteSuspensao: Convert.ToInt32(r.DiasAteSuspensao),
+        PrazoXDias: Convert.ToInt32(r.PrazoXDias));
 
-    private static ContratoResult MapContrato(IDictionary<string, object> r) => new(
-        Id: (Guid)r["Id"],
-        LicencaId: (Guid)r["LicencaId"],
-        ClienteFinalId: r["ClienteFinalId"] as Guid?,
-        ClienteNome: (string)r["ClienteNome"],
-        AplicativoTitulo: r["AplicativoTitulo"] as string,
-        Tipo: (string)r["Tipo"],
-        Periodicidade: r["Periodicidade"] as string,
+    private static LicencaDisponivelResult MapLicenca(dynamic r) => new(
+        Id: (Guid)r.Id,
+        AplicativoTitulo: (string)r.AplicativoTitulo,
+        ClienteFinalId: (Guid)r.ClienteFinalId,
+        ClienteFinalRazaoSocial: (string)r.ClienteFinalRazaoSocial,
+        ClienteFinalDocumento: (string)r.ClienteFinalDocumento,
+        ClienteFinalEmail: (string)r.ClienteFinalEmail,
+        Ativo: Convert.ToBoolean(r.Ativo),
+        TipoContagemSugerido: Str(r.TipoContagemSugerido),
+        QuantidadeSugerida: IntN(r.QuantidadeSugerida),
+        VigenciaFim: DateN(r.VigenciaFim));
+
+    private static ContratoResult MapContrato(dynamic r) => new(
+        Id: (Guid)r.Id,
+        LicencaId: (Guid)r.LicencaId,
+        ClienteFinalId: GuidN(r.ClienteFinalId),
+        ClienteNome: (string)r.ClienteNome,
+        AplicativoTitulo: Str(r.AplicativoTitulo),
+        Tipo: (string)r.Tipo,
+        Periodicidade: Str(r.Periodicidade),
         CicloPorExtenso: string.Empty,
-        TipoContagem: r["TipoContagem"] as string,
-        QuantidadeContratada: (int)r["QuantidadeContratada"],
-        PrecoUnitarioCentavos: r["PrecoUnitarioCentavos"] as long?,
-        DescontoPercentual: (decimal)r["DescontoPercentual"],
-        ValorPeriodoCentavos: (long)r["ValorPeriodoCentavos"],
+        TipoContagem: Str(r.TipoContagem),
+        QuantidadeContratada: Convert.ToInt32(r.QuantidadeContratada),
+        PrecoUnitarioCentavos: LongN(r.PrecoUnitarioCentavos),
+        DescontoPercentual: Convert.ToDecimal(r.DescontoPercentual),
+        ValorPeriodoCentavos: Convert.ToInt64(r.ValorPeriodoCentavos),
         EquivalenteMensalCentavos: 0,
-        DataInicio: r["DataInicio"] as DateTime?,
-        DiaVencimento: r["DiaVencimento"] as int?,
-        PeriodoTesteDias: (int)r["PeriodoTesteDias"],
-        NumeroParcelas: r["NumeroParcelas"] as int?,
-        Status: (string)r["Status"],
-        CriadoEm: (DateTime)r["CriadoEm"]);
+        DataInicio: DateN(r.DataInicio),
+        DiaVencimento: IntN(r.DiaVencimento),
+        PeriodoTesteDias: Convert.ToInt32(r.PeriodoTesteDias),
+        NumeroParcelas: IntN(r.NumeroParcelas),
+        Status: (string)r.Status,
+        CriadoEm: DateN(r.CriadoEm)!.Value);
 
-    private static ContratoDetalheResult MapContratoDetalhe(IDictionary<string, object> r) => new(
-        Id: (Guid)r["Id"],
-        LicencaId: (Guid)r["LicencaId"],
-        ClienteFinalId: r["ClienteFinalId"] as Guid?,
-        ClienteNome: (string)r["ClienteNome"],
-        ClienteDocumento: r["ClienteDocumento"] as string,
-        ClienteContato: r["ClienteContato"] as string,
-        AplicativoTitulo: r["AplicativoTitulo"] as string,
-        LicencaAtivo: r["LicencaAtivo"] as bool?,
-        LicencaVigenciaFim: r["LicencaVigenciaFim"] as DateTime?,
-        Tipo: (string)r["Tipo"],
-        Periodicidade: r["Periodicidade"] as string,
+    private static ContratoDetalheResult MapContratoDetalhe(dynamic r) => new(
+        Id: (Guid)r.Id,
+        LicencaId: (Guid)r.LicencaId,
+        ClienteFinalId: GuidN(r.ClienteFinalId),
+        ClienteNome: (string)r.ClienteNome,
+        ClienteDocumento: Str(r.ClienteDocumento),
+        ClienteContato: Str(r.ClienteContato),
+        AplicativoTitulo: Str(r.AplicativoTitulo),
+        LicencaAtivo: BoolN(r.LicencaAtivo),
+        LicencaVigenciaFim: DateN(r.LicencaVigenciaFim),
+        Tipo: (string)r.Tipo,
+        Periodicidade: Str(r.Periodicidade),
         CicloPorExtenso: string.Empty,
-        TipoContagem: r["TipoContagem"] as string,
-        QuantidadeContratada: (int)r["QuantidadeContratada"],
-        PrecoUnitarioCentavos: r["PrecoUnitarioCentavos"] as long?,
-        DescontoPercentual: (decimal)r["DescontoPercentual"],
-        ValorPeriodoCentavos: (long)r["ValorPeriodoCentavos"],
+        TipoContagem: Str(r.TipoContagem),
+        QuantidadeContratada: Convert.ToInt32(r.QuantidadeContratada),
+        PrecoUnitarioCentavos: LongN(r.PrecoUnitarioCentavos),
+        DescontoPercentual: Convert.ToDecimal(r.DescontoPercentual),
+        ValorPeriodoCentavos: Convert.ToInt64(r.ValorPeriodoCentavos),
         EquivalenteMensalCentavos: 0,
-        DataInicio: r["DataInicio"] as DateTime?,
-        DiaVencimento: r["DiaVencimento"] as int?,
-        PeriodoTesteDias: (int)r["PeriodoTesteDias"],
-        NumeroParcelas: r["NumeroParcelas"] as int?,
-        GerarPrimeiroTituloAutomatico: (bool)r["GerarPrimeiroTituloAutomatico"],
-        PoliticaPosQuitacao: r["PoliticaPosQuitacao"] as string,
-        RegraAmpliacao: r["RegraAmpliacao"] as string,
-        RegraTransferencia: r["RegraTransferencia"] as string,
-        PoliticaDevolucao: r["PoliticaDevolucao"] as string,
-        ReferenciaFiscal: r["ReferenciaFiscal"] as string,
-        Status: (string)r["Status"],
-        ReguaDiasCarencia: r["ReguaDiasCarencia"] as int?,
-        ReguaDiasAteRestrito: r["ReguaDiasAteRestrito"] as int?,
-        ReguaDiasAteSuspensao: r["ReguaDiasAteSuspensao"] as int?,
-        ReguaPrazoXDias: r["ReguaPrazoXDias"] as int?,
-        CriadoEm: (DateTime)r["CriadoEm"]);
+        DataInicio: DateN(r.DataInicio),
+        DiaVencimento: IntN(r.DiaVencimento),
+        PeriodoTesteDias: Convert.ToInt32(r.PeriodoTesteDias),
+        NumeroParcelas: IntN(r.NumeroParcelas),
+        GerarPrimeiroTituloAutomatico: Convert.ToBoolean(r.GerarPrimeiroTituloAutomatico),
+        PoliticaPosQuitacao: Str(r.PoliticaPosQuitacao),
+        RegraAmpliacao: Str(r.RegraAmpliacao),
+        RegraTransferencia: Str(r.RegraTransferencia),
+        PoliticaDevolucao: Str(r.PoliticaDevolucao),
+        ReferenciaFiscal: Str(r.ReferenciaFiscal),
+        Status: (string)r.Status,
+        ReguaDiasCarencia: IntN(r.ReguaDiasCarencia),
+        ReguaDiasAteRestrito: IntN(r.ReguaDiasAteRestrito),
+        ReguaDiasAteSuspensao: IntN(r.ReguaDiasAteSuspensao),
+        ReguaPrazoXDias: IntN(r.ReguaPrazoXDias),
+        CriadoEm: DateN(r.CriadoEm)!.Value);
 
-    private static EventoTrilhaResult MapEvento(IDictionary<string, object> r) => new(
-        Id: (Guid)r["Id"],
-        TipoEvento: (string)r["TipoEvento"],
-        Descricao: r["Descricao"] as string,
-        Ator: (string)r["Ator"],
-        CriadoEm: (DateTime)r["CriadoEm"]);
+    private static EventoTrilhaResult MapEvento(dynamic r) => new(
+        Id: (Guid)r.Id,
+        TipoEvento: (string)r.TipoEvento,
+        Descricao: Str(r.Descricao),
+        Ator: (string)r.Ator,
+        CriadoEm: DateN(r.CriadoEm)!.Value);
 
     private static ContratoResult Enriquecer(ContratoResult r) => r with
     {
