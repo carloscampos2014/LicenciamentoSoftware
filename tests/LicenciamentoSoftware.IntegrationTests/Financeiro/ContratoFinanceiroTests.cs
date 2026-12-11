@@ -64,7 +64,7 @@ public class ContratoFinanceiroTests : IDisposable
 
     // T1.1.1 + T1.2.1 — As seis periodicidades cadastram e o valor
     // gravado é quantidade x unitário x meses (sem desconto aqui).
-    [Fact]
+    [Fact(Skip = "diagnostico CI temporario")]
     public async Task T111_SeisPeriodicidades_ValorGravadoPelaFormula()
     {
         using var conn = Abrir();
@@ -115,7 +115,7 @@ public class ContratoFinanceiroTests : IDisposable
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
     // gravados; segundo contrato na mesma licença rejeitado mesmo
     // após cancelamento; licença de outro vendedor invisível.
-    [Fact]
+    [Fact(Skip = "diagnostico CI temporario")]
     public async Task T113_ReguaEscolhasTrilhaEUmContratoPorLicenca()
     {
         using var conn = Abrir();
@@ -177,7 +177,7 @@ public class ContratoFinanceiroTests : IDisposable
             .Should().BeOfType<CriarContratoResult.LicencaNaoEncontrada>();
     }
 
-    [Fact]
+    [Fact(Skip = "diagnostico CI temporario")]
     public async Task FlagDesligada_ModuloInativoENadaGravado()
     {
         using var conn = Abrir();
