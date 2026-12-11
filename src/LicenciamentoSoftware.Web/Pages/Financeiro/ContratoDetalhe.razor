@@ -32,6 +32,13 @@ else if (_contrato is not null)
             <div class="item-card-body">
                 <p class="item-card-title">Dados do contrato</p>
                 <div class="item-card-row">Status: <strong>@StatusTexto(_contrato.Status)</strong></div>
+                @if (_contrato.LicencaProvisoria)
+                {
+                    <div class="item-card-row">
+                        <span class="badge bg-warning text-dark">Licença provisória</span>
+                        <small class="text-muted">até a última parcela ser quitada</small>
+                    </div>
+                }
                 <div class="item-card-row">Ciclo: @_contrato.CicloPorExtenso</div>
                 <div class="item-card-row">
                     Quantidade: @_contrato.QuantidadeContratada
@@ -103,6 +110,85 @@ else if (_contrato is not null)
         </div>
     </div>
 
+
+    <h2 class="mt-4">Títulos</h2>
+    @if (_titulos.Count == 0)
+    {
+        <p class="text-muted">Nenhum título gerado ainda.</p>
+    }
+    else
+    {
+        <div class="item-card">
+            <div class="item-card-body">
+                @foreach (var titulo in _titulos)
+                {
+                    <div class="item-card-row">
+                        <strong>Título @titulo.Numero</strong>
+                        <span class="badge @SituacaoBadge(titulo.SituacaoExibida)">
+                            @SituacaoTexto(titulo.SituacaoExibida)
+                        </span>
+                        @if (titulo.PeriodoInicio is not null)
+                        {
+                            <span>
+                                Período @titulo.PeriodoInicio?.ToString("dd/MM/yyyy")
+                                a @titulo.PeriodoFim?.ToString("dd/MM/yyyy") ·
+                            </span>
+                        }
+                        Vencimento @titulo.Vencimento.ToString("dd/MM/yyyy") ·
+                        Valor @FormatarReais(titulo.ValorCentavos) ·
+                        Saldo @FormatarReais(titulo.SaldoCentavos)
+                        @if (titulo.QuantidadeFotografada is not null)
+                        {
+                            <br />
+                            <small class="text-muted">
+                                Conta: @titulo.QuantidadeFotografada ×
+                                @FormatarReais(titulo.PrecoUnitarioCentavos ?? 0) ×
+                                @titulo.MesesFotografados mês(es)
+                                @if (titulo.DescontoPercentual is > 0)
+                                {
+                                    <span>− @titulo.DescontoPercentual% de desconto</span>
+                                }
+                            </small>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @if (PodeGerarProximo)
+    {
+        <div class="item-card mt-3">
+            <div class="item-card-body">
+                <p class="item-card-title">Gerar próximo título</p>
+                <p class="text-muted">
+                    Um período por vez. Quem escolhe o vencimento é você —
+                    o campo vem pré-preenchido com a sugestão.
+                </p>
+                <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:end">
+                    <div>
+                        <label class="form-label">Vencimento</label>
+                        <input type="date" class="form-control" @bind="_vencimentoNovoTitulo" />
+                    </div>
+                    <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                        <button class="btn btn-primary" @onclick="GerarProximoTitulo"
+                                disabled="@_gerando">
+                            @(_gerando ? "Gerando..." : "Gerar próximo título")
+                        </button>
+                    </AuthorizeView>
+                </div>
+                @if (_erroGeracao is not null)
+                {
+                    <div class="alert alert-danger mt-2">@_erroGeracao</div>
+                }
+                @if (_sucessoGeracao is not null)
+                {
+                    <div class="alert alert-success mt-2">@_sucessoGeracao</div>
+                }
+            </div>
+        </div>
+    }
+
     <h2 class="mt-4">Trilha de auditoria</h2>
     @if (_trilha.Count == 0)
     {
@@ -133,6 +219,18 @@ else if (_contrato is not null)
     private string? _erro;
     private ContratoDetalheResult? _contrato;
     private List<EventoTrilhaResult> _trilha = [];
+    private List<TituloResult> _titulos = [];
+    private DateTime _vencimentoNovoTitulo = DateTime.Today;
+    private bool _gerando;
+    private string? _erroGeracao;
+    private string? _sucessoGeracao;
+
+    // Compra única com títulos não tem próximo título (D3);
+    // contrato cancelado/encerrado não gera.
+    private bool PodeGerarProximo =>
+        _contrato is not null
+        && _contrato.Status is not ("cancelado" or "encerrado")
+        && !(_contrato.Tipo == "compra_unica" && _titulos.Count > 0);
 
     protected override async Task OnInitializedAsync()
     {
@@ -146,10 +244,93 @@ else if (_contrato is not null)
             }
             var trilha = await Service.TrilhaContratoAsync(Id);
             _trilha = trilha?.ToList() ?? [];
+            await RecarregarTitulos();
         }
         catch { _erro = "Erro ao conectar com o servidor."; }
         finally { _carregando = false; }
     }
+
+
+    private async Task RecarregarTitulos()
+    {
+        var titulos = await Service.TitulosDoContratoAsync(Id);
+        _titulos = titulos?.ToList() ?? [];
+        _vencimentoNovoTitulo = VencimentoSugerido();
+    }
+
+    // Sugestão pré-preenchida (D2/D3): primeiro título na data de
+    // início; seguintes no dia de vencimento do contrato no mês
+    // do próximo período. O vendedor pode mudar antes de gerar.
+    private DateTime VencimentoSugerido()
+    {
+        if (_contrato is null) return DateTime.Today;
+        if (_titulos.Count == 0)
+            return _contrato.DataInicio?.Date ?? DateTime.Today;
+
+        var meses = _contrato.Periodicidade switch
+        {
+            "trimestral" => 3,
+            "quadrimestral" => 4,
+            "semestral" => 6,
+            "anual" => 12,
+            _ => 1,
+        };
+        var ultimoInicio = _titulos
+            .Where(t => t.PeriodoInicio is not null)
+            .Select(t => t.PeriodoInicio!.Value)
+            .DefaultIfEmpty(_contrato.DataInicio ?? DateTime.Today)
+            .Max();
+        var proximoInicio = ultimoInicio.AddMonths(meses);
+        var dia = Math.Min(
+            _contrato.DiaVencimento ?? 1,
+            DateTime.DaysInMonth(proximoInicio.Year, proximoInicio.Month));
+        return new DateTime(proximoInicio.Year, proximoInicio.Month, dia);
+    }
+
+    private async Task GerarProximoTitulo()
+    {
+        _gerando = true;
+        _erroGeracao = null;
+        _sucessoGeracao = null;
+        try
+        {
+            var (sucesso, titulos, erro) = await Service.GerarProximoTituloAsync(
+                Id, _vencimentoNovoTitulo);
+            if (!sucesso)
+            {
+                _erroGeracao = erro ?? "Não foi possível gerar o título.";
+                return;
+            }
+            _sucessoGeracao = titulos is { Count: > 1 }
+                ? $"{titulos.Count} parcelas geradas."
+                : "Título gerado.";
+            await RecarregarTitulos();
+            var trilha = await Service.TrilhaContratoAsync(Id);
+            _trilha = trilha?.ToList() ?? _trilha;
+            _contrato = await Service.BuscarContratoAsync(Id) ?? _contrato;
+        }
+        catch { _erroGeracao = "Erro ao conectar com o servidor."; }
+        finally { _gerando = false; }
+    }
+
+    private static string SituacaoTexto(string situacao) => situacao switch
+    {
+        "a_vencer" => "A vencer",
+        "vencido" => "Vencido",
+        "aberto" => "Aberto",
+        "baixado" => "Baixado",
+        "cancelado" => "Cancelado",
+        _ => situacao,
+    };
+
+    private static string SituacaoBadge(string situacao) => situacao switch
+    {
+        "vencido" => "bg-danger",
+        "a_vencer" => "bg-warning text-dark",
+        "baixado" => "bg-success",
+        "cancelado" => "bg-secondary",
+        _ => "bg-primary",
+    };
 
     private static string StatusTexto(string status) => status switch
     {

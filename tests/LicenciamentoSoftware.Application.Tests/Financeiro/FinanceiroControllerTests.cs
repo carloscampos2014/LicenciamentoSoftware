@@ -36,6 +36,9 @@ public class FinanceiroControllerTests
             new CriarContratoHandler(_repo, _uow),
             new BuscarContratoPorIdHandler(_repo),
             new ListarTrilhaContratoHandler(_repo),
+            new GerarProximoTituloHandler(_repo, _uow),
+            new ListarTitulosHandler(_repo),
+            new ListarTitulosContratoHandler(_repo),
             _currentUser);
     }
 
@@ -77,6 +80,30 @@ public class FinanceiroControllerTests
     }
 
     [Fact]
+    public async Task GerarProximoTitulo_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.GerarProximoTitulo(
+            Guid.NewGuid(), new GerarProximoTituloRequest(), default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task ListarTitulos_FlagDesligada_404()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.ListarTitulos(
+            null, null, null, 1, 20, default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
     public void Papeis_ClasseLeitorECadastroOperador()
     {
         var classe = typeof(FinanceiroController)
@@ -89,6 +116,19 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         criar.Policy.Should().Be("OperadorCliente");
+
+        // D7: gerar título é OperadorCliente; listar é Leitor.
+        var gerar = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.GerarProximoTitulo))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        gerar.Policy.Should().Be("OperadorCliente");
+
+        var listar = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.ListarTitulos))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        listar.Policy.Should().Be("Leitor");
     }
 
     private static CriarContratoRequest Requisicao() => new(

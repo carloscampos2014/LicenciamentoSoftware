@@ -1,0 +1,163 @@
+using LicenciamentoSoftware.Domain.Exceptions;
+using LicenciamentoSoftware.Domain.ValueObjects;
+
+namespace LicenciamentoSoftware.Domain.Entities;
+
+/// <summary>
+/// Título a receber gerado a partir de um contrato (Fase 1,
+/// tarefa 1.3). Recorrente: um título por período, numerado em
+/// sequência, com período de referência e vencimento escolhido
+/// pelo vendedor na geração (decisão D3). Compra única: um título
+/// só, ou um por parcela (decisões D2/D4). O valor é calculado no
+/// servidor e fotografado com os componentes — mudar preço ou
+/// desconto do contrato depois não altera título já gerado (D4).
+///
+/// Situação: o banco guarda aberto/baixado/cancelado; "a vencer" e
+/// "vencido" são calculados da data na exibição, sem job e sem
+/// edição manual. "Renegociado" só é produzido na Fase 2 (2.7).
+/// </summary>
+public sealed class Titulo
+{
+    public Guid Id { get; private set; }
+    public Guid ContratoId { get; private set; }
+    public int Numero { get; private set; }
+    public string Tipo { get; private set; } = string.Empty;
+    public long ValorCentavos { get; private set; }
+    public DateTime Vencimento { get; private set; }
+    public string Status { get; private set; } = "aberto";
+    public DateTime? PeriodoInicio { get; private set; }
+    public DateTime? PeriodoFim { get; private set; }
+    public int QuantidadeFotografada { get; private set; }
+    public long PrecoUnitarioCentavos { get; private set; }
+    public int MesesFotografados { get; private set; }
+    public decimal DescontoPercentual { get; private set; }
+    public DateTime CriadoEm { get; private set; }
+
+    private Titulo() { }
+
+    /// <summary>
+    /// Título de um período de assinatura. O período de referência
+    /// é [inicio, inicio + meses - 1 dia]; o vencimento é o que o
+    /// vendedor escolheu na geração (D3).
+    /// </summary>
+    public static Titulo GerarPeriodo(
+        Guid contratoId,
+        int numero,
+        DateTime periodoInicio,
+        int meses,
+        DateTime vencimento,
+        int quantidade,
+        long precoUnitarioCentavos,
+        decimal descontoPercentual)
+    {
+        ValidarComum(contratoId, numero, quantidade, precoUnitarioCentavos);
+        if (meses < 1)
+            throw new DomainException("Período do título deve ter ao menos 1 mês.");
+
+        return new Titulo
+        {
+            Id = Guid.NewGuid(),
+            ContratoId = contratoId,
+            Numero = numero,
+            Tipo = "periodo",
+            ValorCentavos = CalculoFinanceiro.ValorPeriodoCentavos(
+                quantidade, precoUnitarioCentavos, meses, descontoPercentual),
+            Vencimento = vencimento.Date,
+            Status = "aberto",
+            PeriodoInicio = periodoInicio.Date,
+            PeriodoFim = periodoInicio.Date.AddMonths(meses).AddDays(-1),
+            QuantidadeFotografada = quantidade,
+            PrecoUnitarioCentavos = precoUnitarioCentavos,
+            MesesFotografados = meses,
+            DescontoPercentual = descontoPercentual,
+            CriadoEm = DateTime.UtcNow,
+        };
+    }
+
+    /// <summary>
+    /// Parcelas da compra única (uma só quando não parcelada).
+    /// Total = quantidade x unitário da compra x (1 - desconto),
+    /// dividido com o resto dos centavos na primeira parcela (D4).
+    /// A primeira vence na data escolhida (sugestão D2: início do
+    /// contrato); as seguintes, mensalmente no dia de vencimento
+    /// do contrato, com clamp em mês curto.
+    /// </summary>
+    public static IReadOnlyList<Titulo> GerarParcelasCompraUnica(
+        Guid contratoId,
+        DateTime primeiroVencimento,
+        int diaVencimento,
+        int numeroParcelas,
+        int quantidade,
+        long precoUnitarioCentavos,
+        decimal descontoPercentual)
+    {
+        ValidarComum(contratoId, 1, quantidade, precoUnitarioCentavos);
+        if (diaVencimento is < 1 or > 31)
+            throw new DomainException("Dia de vencimento deve estar entre 1 e 31.");
+
+        var total = CalculoFinanceiro.ValorPeriodoCentavos(
+            quantidade, precoUnitarioCentavos, 1, descontoPercentual);
+        var valores = CalculoFinanceiro.ParcelasCompraUnica(total, numeroParcelas);
+
+        var titulos = new List<Titulo>(numeroParcelas);
+        for (var i = 0; i < numeroParcelas; i++)
+        {
+            DateTime vencimento;
+            if (i == 0)
+            {
+                vencimento = primeiroVencimento.Date;
+            }
+            else
+            {
+                var mes = primeiroVencimento.Date.AddMonths(i);
+                vencimento = CalculoFinanceiro.DataVencimentoNoMes(
+                    mes.Year, mes.Month, diaVencimento);
+            }
+
+            titulos.Add(new Titulo
+            {
+                Id = Guid.NewGuid(),
+                ContratoId = contratoId,
+                Numero = i + 1,
+                Tipo = "parcela_compra_unica",
+                ValorCentavos = valores[i],
+                Vencimento = vencimento,
+                Status = "aberto",
+                PeriodoInicio = null,
+                PeriodoFim = null,
+                QuantidadeFotografada = quantidade,
+                PrecoUnitarioCentavos = precoUnitarioCentavos,
+                MesesFotografados = 1,
+                DescontoPercentual = descontoPercentual,
+                CriadoEm = DateTime.UtcNow,
+            });
+        }
+        return titulos;
+    }
+
+    /// <summary>
+    /// Situação exibida (tarefa 1.3, teste T1.3.4): título aberto
+    /// com vencimento hoje ou no futuro é "a vencer"; vencido
+    /// ontem ou antes é "vencido". Baixado/cancelado são o status
+    /// gravado. Nunca devolve "renegociado" nesta fase.
+    /// </summary>
+    public static string SituacaoExibida(
+        string status, DateTime vencimento, DateTime hoje)
+    {
+        if (status != "aberto") return status;
+        return vencimento.Date < hoje.Date ? "vencido" : "a_vencer";
+    }
+
+    private static void ValidarComum(
+        Guid contratoId, int numero, int quantidade, long precoUnitarioCentavos)
+    {
+        if (contratoId == Guid.Empty)
+            throw new DomainException("Contrato do título é obrigatório.");
+        if (numero < 1)
+            throw new DomainException("Número do título deve ser ao menos 1.");
+        if (quantidade < 1)
+            throw new DomainException("Quantidade deve ser ao menos 1.");
+        if (precoUnitarioCentavos <= 0)
+            throw new DomainException("Preço unitário deve ser maior que zero.");
+    }
+}

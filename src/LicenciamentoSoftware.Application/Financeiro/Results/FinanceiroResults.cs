@@ -96,7 +96,11 @@ public sealed record ContratoDetalheResult(
     int? ReguaDiasAteRestrito,
     int? ReguaDiasAteSuspensao,
     int? ReguaPrazoXDias,
-    DateTime CriadoEm);
+    DateTime CriadoEm,
+    // Compra única ainda não quitada por completo: licença
+    // provisória até a última quitação (tarefa 1.3). Assinatura
+    // nunca é provisória por este critério.
+    bool LicencaProvisoria = false);
 
 /// <summary>Evento da trilha de auditoria do contrato (seção 4.7 da spec).</summary>
 public sealed record EventoTrilhaResult(
@@ -104,4 +108,31 @@ public sealed record EventoTrilhaResult(
     string TipoEvento,
     string? Descricao,
     string Ator,
+    DateTime CriadoEm);
+
+/// <summary>
+/// Título a receber do vendedor (tarefa 1.3). Status é o gravado
+/// (aberto/baixado/cancelado); SituacaoExibida acrescenta a_vencer
+/// e vencido, calculados da data — "renegociado" só na Fase 2.
+/// Saldo = valor - baixas (parcial abate, quitação zera). Os
+/// componentes fotografados mostram a conta aberta do valor (D4).
+/// </summary>
+public sealed record TituloResult(
+    Guid Id,
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    int Numero,
+    string Tipo,
+    long ValorCentavos,
+    long SaldoCentavos,
+    DateTime Vencimento,
+    DateTime? PeriodoInicio,
+    DateTime? PeriodoFim,
+    string Status,
+    string SituacaoExibida,
+    int? QuantidadeFotografada,
+    long? PrecoUnitarioCentavos,
+    int? MesesFotografados,
+    decimal? DescontoPercentual,
     DateTime CriadoEm);

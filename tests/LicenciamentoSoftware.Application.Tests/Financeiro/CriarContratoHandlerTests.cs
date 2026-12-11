@@ -112,6 +112,20 @@ public class CriarContratoHandlerTests
             gravado.Id, Vendedor, "anual", 15, 59, 60, 60,
             Arg.Any<CancellationToken>());
 
+        // D2: primeiro título automático ao salvar, na transação.
+        await _repo.Received(1).InserirTituloAsync(
+            Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
+            Arg.Is<Titulo>(t => t.Numero == 1
+                && t.Tipo == "periodo"
+                && t.ValorCentavos == 270_000
+                && t.Vencimento == new DateTime(2026, 12, 11)),
+            Arg.Any<CancellationToken>());
+        await _repo.Received(1).InserirEventoTrilhaTituloAsync(
+            Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
+            gravado.Id, Arg.Any<Guid>(), "titulo_gerado",
+            Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>(),
+            Arg.Any<CancellationToken>());
+
         // Trilha na mesma transação: criação + vínculo da licença.
         await _repo.Received(1).InserirEventoTrilhaAsync(
             Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
@@ -122,6 +136,19 @@ public class CriarContratoHandlerTests
             gravado.Id, "vinculo_licenca", Arg.Any<string>(),
             Arg.Any<Guid?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
         await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_PrimeiroTituloManual_NenhumTituloNasce()
+    {
+        // D2: escolha do vendedor de gerar manualmente depois.
+        var resultado = await _handler.HandleAsync(
+            Comando() with { GerarPrimeiroTituloAutomatico = false });
+
+        resultado.Should().BeOfType<CriarContratoResult.Sucesso>();
+        await _repo.DidNotReceive().InserirTituloAsync(
+            Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
+            Arg.Any<Titulo>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

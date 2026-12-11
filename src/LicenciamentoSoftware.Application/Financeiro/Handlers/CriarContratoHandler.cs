@@ -11,13 +11,14 @@ using LicenciamentoSoftware.Domain.ValueObjects;
 namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 
 /// <summary>
-/// Cadastro de contrato (tarefas 1.1/1.2). Contrato só nasce sobre
-/// licença existente do vendedor ainda não vinculada a nenhum
-/// contrato — um contrato por licença, para sempre (decisão D1).
-/// Grava contrato, configuração da régua do contrato e eventos de
-/// trilha na mesma transação. A escolha D2 do vendedor sobre o
-/// primeiro título fica gravada; a geração do título em si é a
-/// tarefa 1.3.
+/// Cadastro de contrato (tarefas 1.1/1.2/1.3). Contrato só nasce
+/// sobre licença existente do vendedor ainda não vinculada a
+/// nenhum contrato — um contrato por licença, para sempre
+/// (decisão D1). Grava contrato, configuração da régua do contrato
+/// e eventos de trilha na mesma transação. Conforme a escolha D2
+/// do vendedor, o primeiro título (ou todas as parcelas da compra
+/// única) nasce automático ao salvar, na mesma transação; se ele
+/// optou por gerar manualmente, nenhum título nasce aqui.
 /// </summary>
 public sealed class CriarContratoHandler
 {
@@ -144,6 +145,20 @@ public sealed class CriarContratoHandler
                 "vinculo_licenca",
                 $"Licença vinculada ao contrato ({licenca.AplicativoTitulo}).",
                 command.IdUsuario, dadosDepois, ct);
+
+            // D2: primeiro título automático ao salvar (sugestão
+            // pré-selecionada), vencimento na data de início; compra
+            // única parcelada gera todas as parcelas de uma vez.
+            // Escolha manual do vendedor: nenhum título nasce aqui.
+            if (contrato.GerarPrimeiroTituloAutomatico)
+            {
+                var (titulos, erro) = GeracaoTitulos.MontarProximos(
+                    ContratoParaTitulo.De(contrato), [], vencimentoEscolhido: null);
+                if (erro is not null)
+                    throw new DomainException(erro);
+                await GeracaoTitulos.InserirComTrilhaAsync(
+                    _repo, _uow, titulos, command.IdUsuario, ct);
+            }
 
             await _uow.CommitAsync(ct);
         }
