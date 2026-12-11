@@ -101,7 +101,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     public async Task<LicencaDisponivelResult?> BuscarLicencaDoVendedorAsync(
         Guid idCliente, Guid licencaId, CancellationToken ct = default)
     {
-        var sql = SqlLicencaDisponivel + """
+        var sql = SqlLicencaDisponivel + "\n" + """
             WHERE l.id = @LicencaId AND l.id_cliente = @IdCliente
             LIMIT 1
             """;
@@ -117,7 +117,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     {
         // Decisão D1: só licença ativa ainda não vinculada a nenhum
         // contrato — nem ativo, nem cancelado, nem encerrado.
-        var sql = SqlLicencaDisponivel + """
+        var sql = SqlLicencaDisponivel + "\n" + """
             WHERE l.id_cliente = @IdCliente
               AND l.ativo = TRUE
               AND NOT EXISTS (
