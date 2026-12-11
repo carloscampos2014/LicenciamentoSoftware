@@ -72,6 +72,16 @@ public sealed class ValidarInstalacaoHandler
             return new ValidarInstalacaoResult.LicencaInativa();
         }
 
+        // Módulo financeiro (Fase 0, tarefa 0.7): só interfere com a flag
+        // do vendedor ligada e a licença suspensa pela régua do contrato
+        // ativo. Com a flag desligada, o resultado é idêntico ao de hoje.
+        if (licenca.ModuloFinanceiroAtivo && licenca.LicencaSuspensaFinanceiro)
+        {
+            await GravarLogAsync(command.IdLicenca, "erro",
+                MotivoErroValidacao.LicencaSuspensa, command.IpOrigem, ct);
+            return new ValidarInstalacaoResult.LicencaSuspensa();
+        }
+
         // 3. Apenas licenças Por Instalação
         if (licenca.IdTipoLicenca != TiposLicencaIds.Instalacao)
         {

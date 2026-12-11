@@ -103,6 +103,9 @@ public sealed class ValidacaoController : ControllerBase
             ValidarLoginResult.LicencaInativa =>
                 UnprocessableEntity(new { Erro = "Licença inativa." }),
 
+            ValidarLoginResult.LicencaSuspensa =>
+                UnprocessableEntity(new { Erro = "Licença suspensa." }),
+
             ValidarLoginResult.LicencaExpirada =>
                 UnprocessableEntity(new { Erro = "Licença expirada. Renove o período para continuar." }),
 
@@ -230,6 +233,9 @@ public sealed class ValidacaoController : ControllerBase
 
             ValidarInstalacaoResult.LicencaInativa =>
                 UnprocessableEntity(new { Erro = "Licença inativa." }),
+
+            ValidarInstalacaoResult.LicencaSuspensa =>
+                UnprocessableEntity(new { Erro = "Licença suspensa." }),
 
             ValidarInstalacaoResult.LicencaExpirada =>
                 UnprocessableEntity(new { Erro = "Licença expirada. Renove o período para continuar." }),
