@@ -67,46 +67,55 @@ public class ContratoFinanceiroTests : IDisposable
     [Fact]
     public async Task T111_SeisPeriodicidades_ValorGravadoPelaFormula()
     {
-        // BISECT TEMPORARIO: replica crua do SQL de BuscarLicenca.
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
-        var licenca = SemearLicenca(conn, vendedor);
-        const string sql = """
-            SELECT l.id                 AS "Id",
-                   a.titulo             AS "AplicativoTitulo",
-                   cf.id                AS "ClienteFinalId",
-                   cf.razao_social      AS "ClienteFinalRazaoSocial",
-                   cf.numero_inscricao  AS "ClienteFinalDocumento",
-                   cf.email             AS "ClienteFinalEmail",
-                   l.ativo              AS "Ativo",
-                   CASE WHEN lu.licenca_id IS NOT NULL THEN 'usuario'
-                        WHEN li.licenca_id IS NOT NULL THEN 'instalacao'
-                   END                  AS "TipoContagemSugerido",
-                   COALESCE(lu.quantidade_maxima, li.quantidade_maxima)
-                                        AS "QuantidadeSugerida",
-                   lp.data_fim::timestamp AS "VigenciaFim"
-            FROM licenca l
-            JOIN cliente_final cf ON cf.id = l.id_cliente_final
-            JOIN aplicacao a      ON a.id = l.id_aplicativo
-            LEFT JOIN licenca_usuarios   lu ON lu.licenca_id = l.id
-            LEFT JOIN licenca_instalacao li ON li.licenca_id = l.id
-            LEFT JOIN licenca_periodo    lp ON lp.licenca_id = l.id
-            WHERE l.id = @LicencaId AND l.id_cliente = @IdCliente
-            LIMIT 1
-            """;
-        var row = await conn.QueryFirstOrDefaultAsync<dynamic>(
-            new CommandDefinition(sql,
-                new { IdCliente = vendedor.Cliente, LicencaId = licenca }));
-        ((object?)row).Should().NotBeNull();
-        ((Guid)row!.Id).Should().Be(licenca);
-        ((bool)row.Ativo).Should().BeTrue();
-        ((string)row.AplicativoTitulo).Should().Be("Aplicação Teste");
+
+        var casos = new (string Tipo, string? Periodicidade, long ValorEsperado)[]
+        {
+            ("assinatura", "mensal", 20_000),
+            ("assinatura", "trimestral", 60_000),
+            ("assinatura", "quadrimestral", 80_000),
+            ("assinatura", "semestral", 120_000),
+            ("assinatura", "anual", 240_000),
+            ("compra_unica", null, 20_000),
+        };
+
+        foreach (var (tipo, periodicidade, valorEsperado) in casos)
+        {
+            var licenca = SemearLicenca(conn, vendedor);
+            var resultado = await CriarContratoAsync(Comando(
+                vendedor.Cliente, licenca, tipo, periodicidade,
+                quantidade: 2, precoUnitarioCentavos: 10_000));
+
+            var sucesso = resultado.Should()
+                .BeOfType<CriarContratoResult.Sucesso>().Subject;
+            sucesso.Contrato.ValorPeriodoCentavos.Should().Be(valorEsperado);
+            sucesso.Contrato.TipoContagem.Should().Be("usuario");
+        }
+
+        conn.QuerySingle<int>(
+            "SELECT COUNT(*) FROM contrato WHERE id_cliente = @Id",
+            new { Id = vendedor.Cliente }).Should().Be(6);
+
+        // Ciclo por extenso do quadrimestral (tarefa 1.1).
+        var lista = await new ListarContratosHandler(
+                new ContratoRepository(new DbConnectionFactory(_connectionString)))
+            .HandleAsync(new Application.Financeiro.Queries.ListarContratosQuery
+            {
+                IdCliente = vendedor.Cliente,
+                Periodicidade = "quadrimestral",
+            });
+        var pagina = lista.Should().BeOfType<ListarContratosResult.Sucesso>()
+            .Subject.Pagina;
+        pagina.Itens.Should().ContainSingle()
+            .Which.CicloPorExtenso.Should()
+            .Be("a cada 4 meses, 3 cobranças por ano");
     }
 
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
     // gravados; segundo contrato na mesma licença rejeitado mesmo
     // após cancelamento; licença de outro vendedor invisível.
-    [Fact(Skip = "bisect CI temporario")]
+    [Fact]
     public async Task T113_ReguaEscolhasTrilhaEUmContratoPorLicenca()
     {
         using var conn = Abrir();

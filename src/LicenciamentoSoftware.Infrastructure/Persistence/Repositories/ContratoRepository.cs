@@ -391,18 +391,21 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     // PostgreSQL/Npgsql devolve (bigint, numeric, date, timestamptz).
     // -----------------------------------------------------------------
 
+    // Coluna anulável de LEFT JOIN/expressão chega como DBNull na
+    // linha dinâmica do Dapper — tratar como null em tudo.
+    private static bool EhNulo(object? v) => v is null or DBNull;
     private static string? Str(object? v) => v as string;
     private static int? IntN(object? v) =>
-        v is null ? null : Convert.ToInt32(v, CultureInfo.InvariantCulture);
+        EhNulo(v) ? null : Convert.ToInt32(v, CultureInfo.InvariantCulture);
     private static long? LongN(object? v) =>
-        v is null ? null : Convert.ToInt64(v, CultureInfo.InvariantCulture);
+        EhNulo(v) ? null : Convert.ToInt64(v, CultureInfo.InvariantCulture);
     private static Guid? GuidN(object? v) =>
-        v is null ? null : (Guid)v;
+        EhNulo(v) ? null : (Guid)v!;
     private static bool? BoolN(object? v) =>
-        v is null ? null : Convert.ToBoolean(v, CultureInfo.InvariantCulture);
+        EhNulo(v) ? null : Convert.ToBoolean(v, CultureInfo.InvariantCulture);
     private static DateTime? DateN(object? v) => v switch
     {
-        null => null,
+        null or DBNull => null,
         DateTime dt => dt,
         DateOnly d => d.ToDateTime(TimeOnly.MinValue),
         _ => Convert.ToDateTime(v, CultureInfo.InvariantCulture),
