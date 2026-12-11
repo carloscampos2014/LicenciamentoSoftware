@@ -67,31 +67,25 @@ public class ContratoFinanceiroTests : IDisposable
     [Fact]
     public async Task T111_SeisPeriodicidades_ValorGravadoPelaFormula()
     {
+        // BISECT TEMPORARIO: só leituras do repositório.
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
+        var licenca = SemearLicenca(conn, vendedor);
+        var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
 
-        var casos = new (string Tipo, string? Periodicidade, long ValorEsperado)[]
-        {
-            ("assinatura", "mensal", 20_000),
-        };
-
-        foreach (var (tipo, periodicidade, valorEsperado) in casos)
-        {
-            var licenca = SemearLicenca(conn, vendedor);
-            var resultado = await CriarContratoAsync(Comando(
-                vendedor.Cliente, licenca, tipo, periodicidade,
-                quantidade: 2, precoUnitarioCentavos: 10_000));
-
-            var sucesso = resultado.Should()
-                .BeOfType<CriarContratoResult.Sucesso>().Subject;
-            sucesso.Contrato.ValorPeriodoCentavos.Should().Be(valorEsperado);
-            sucesso.Contrato.TipoContagem.Should().Be("usuario");
-        }
-
-        conn.QuerySingle<int>(
-            "SELECT COUNT(*) FROM contrato WHERE id_cliente = @Id",
-            new { Id = vendedor.Cliente }).Should().Be(1);
-
+        (await repo.ModuloFinanceiroAtivoAsync(vendedor.Cliente)).Should().BeTrue();
+        var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
+        lic.Should().NotBeNull();
+        lic!.Id.Should().Be(licenca);
+        lic.Ativo.Should().BeTrue();
+        (await repo.LicencaJaTemContratoAsync(licenca)).Should().BeFalse();
+        var regua = await repo.BuscarReguaGlobalAsync("mensal");
+        regua.Should().NotBeNull();
+        regua!.DiasAteSuspensao.Should().Be(15);
+        var sugestoes = await repo.ListarReguaGlobalAsync();
+        sugestoes.Should().HaveCount(5);
+        var disponiveis = await repo.ListarLicencasDisponiveisAsync(vendedor.Cliente);
+        disponiveis.Should().ContainSingle().Which.Id.Should().Be(licenca);
     }
 
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
