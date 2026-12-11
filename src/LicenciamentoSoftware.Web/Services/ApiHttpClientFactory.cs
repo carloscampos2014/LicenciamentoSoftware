@@ -19,6 +19,7 @@ public sealed class ApiHttpClientFactory
     public DashboardApiService Dashboard { get; }
     public TotpApiService Totp { get; }
     public ClienteApiService Cliente { get; }
+    public FinanceiroApiService Financeiro { get; }
 
     // Mantém referência para atualizar o token em todos os clients
     private readonly List<HttpClient> _authenticatedClients = [];
@@ -35,6 +36,7 @@ public sealed class ApiHttpClientFactory
         Dashboard    = CriarService(apiBase, c => new DashboardApiService(c));
         Totp         = CriarService(apiBase, c => new TotpApiService(c));
         Cliente      = CriarService(apiBase, c => new ClienteApiService(c));
+        Financeiro   = CriarService(apiBase, c => new FinanceiroApiService(c));
 
         _baseClient = new HttpClient { BaseAddress = new Uri(baseAddress) };
     }

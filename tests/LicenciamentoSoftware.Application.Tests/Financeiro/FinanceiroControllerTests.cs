@@ -1,0 +1,104 @@
+using FluentAssertions;
+using LicenciamentoSoftware.Api.Controllers;
+using LicenciamentoSoftware.Application.Abstractions;
+using LicenciamentoSoftware.Application.Financeiro.Abstractions;
+using LicenciamentoSoftware.Application.Financeiro.Handlers;
+using LicenciamentoSoftware.Application.Financeiro.Results;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using NSubstitute;
+
+namespace LicenciamentoSoftware.Application.Tests.Financeiro;
+
+/// <summary>
+/// Endpoints do módulo financeiro: flag desligada responde como
+/// indisponível (404) sem vazar dado, e os papéis seguem a decisão
+/// D7 (Leitor consulta, OperadorCliente cadastra).
+/// </summary>
+public class FinanceiroControllerTests
+{
+    private readonly IContratoRepository _repo = Substitute.For<IContratoRepository>();
+    private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly FinanceiroController _controller;
+
+    private static readonly Guid Vendedor = Guid.NewGuid();
+    private static readonly Guid Licenca = Guid.NewGuid();
+
+    public FinanceiroControllerTests()
+    {
+        _currentUser.IdCliente.Returns(Vendedor);
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _controller = new FinanceiroController(
+            new ObterStatusFinanceiroHandler(_repo),
+            new ListarLicencasDisponiveisHandler(_repo),
+            new ListarContratosHandler(_repo),
+            new CriarContratoHandler(_repo, _uow),
+            new BuscarContratoPorIdHandler(_repo),
+            new ListarTrilhaContratoHandler(_repo),
+            _currentUser);
+    }
+
+    [Fact]
+    public async Task CriarContrato_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.CriarContrato(Requisicao(), default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task ListarContratos_FlagDesligada_404()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.ListarContratos(
+            null, null, null, 1, 20, default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task Status_FlagDesligada_SemSugestoes()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.Status(default);
+
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        var status = ok.Value.Should().BeOfType<StatusFinanceiroResult>().Subject;
+        status.ModuloAtivo.Should().BeFalse();
+        status.SugestoesRegua.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Papeis_ClasseLeitorECadastroOperador()
+    {
+        var classe = typeof(FinanceiroController)
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        classe.Policy.Should().Be("Leitor");
+
+        var criar = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.CriarContrato))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        criar.Policy.Should().Be("OperadorCliente");
+    }
+
+    private static CriarContratoRequest Requisicao() => new(
+        LicencaId: Licenca,
+        Tipo: "assinatura",
+        Periodicidade: "mensal",
+        DataInicio: new DateTime(2026, 12, 11),
+        DiaVencimento: 11,
+        PeriodoTesteDias: 7,
+        TipoContagem: "usuario",
+        QuantidadeContratada: 5,
+        PrecoUnitarioCentavos: 5_000);
+}

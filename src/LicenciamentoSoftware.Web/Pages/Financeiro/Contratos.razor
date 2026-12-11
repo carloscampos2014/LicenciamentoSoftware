@@ -1,0 +1,154 @@
+@page "/financeiro/contratos"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+@inject NavigationManager Nav
+
+<PageTitle>Contratos — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Contratos</h1>
+        <p>Contratos de venda de licenças</p>
+    </div>
+    <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+        <button class="btn btn-primary" @onclick='() => Nav.NavigateTo("/financeiro/contratos/novo")'>
+            + Novo Contrato
+        </button>
+    </AuthorizeView>
+</div>
+
+<div class="mb-3" style="display:flex;gap:.75rem;flex-wrap:wrap">
+    <input class="search-bar" placeholder="Buscar por cliente final..."
+           @bind="_filtro" @bind:event="oninput" @onkeyup="HandleFiltro" />
+    <select class="form-select" style="max-width:200px" @bind="_status" @bind:after="Recarregar">
+        <option value="">Todos os status</option>
+        <option value="ativo">Ativo</option>
+        <option value="suspenso">Suspenso</option>
+        <option value="cancelado">Cancelado</option>
+        <option value="encerrado">Encerrado</option>
+    </select>
+    <select class="form-select" style="max-width:220px" @bind="_periodicidade" @bind:after="Recarregar">
+        <option value="">Todas as periodicidades</option>
+        <option value="mensal">Mensal</option>
+        <option value="trimestral">Trimestral</option>
+        <option value="quadrimestral">Quadrimestral</option>
+        <option value="semestral">Semestral</option>
+        <option value="anual">Anual</option>
+    </select>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_itens.Count == 0)
+{
+    <div class="empty-state">
+        <p>Nenhum contrato encontrado.</p>
+    </div>
+}
+else
+{
+    <div class="cards-grid">
+        @foreach (var item in _itens)
+        {
+            <div class="item-card">
+                <div class="item-card-header">
+                    <div>
+                        <p class="item-card-title">@item.ClienteNome</p>
+                        <span class="badge-pill @(item.Status == "ativo" ? "badge-ativo" : "badge-inativo")">
+                            @StatusTexto(item.Status)
+                        </span>
+                    </div>
+                </div>
+                <div class="item-card-body">
+                    <div class="item-card-row">@item.AplicativoTitulo</div>
+                    <div class="item-card-row">
+                        <small class="text-muted">@item.CicloPorExtenso</small>
+                    </div>
+                    <div class="item-card-row">
+                        <small class="text-muted">
+                            @item.QuantidadeContratada @(item.TipoContagem == "instalacao" ? "instalações" : "usuários")
+                        </small>
+                    </div>
+                    <div class="item-card-row">
+                        <strong>@FormatarReais(item.ValorPeriodoCentavos)</strong>
+                        <small class="text-muted">
+                            (@FormatarReais(item.EquivalenteMensalCentavos)/mês)
+                        </small>
+                    </div>
+                </div>
+                <div class="item-card-footer">
+                    <button class="btn btn-outline-secondary btn-sm"
+                            @onclick="() => Nav.NavigateTo($"/financeiro/contratos/{item.Id}")">
+                        Ver detalhes
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <Paginacao PaginaAtual="_pagina" TotalPaginas="_totalPaginas"
+               Total="_total" OnPaginaMudou="MudarPagina" />
+}
+
+@code {
+    private List<ContratoResult> _itens = [];
+    private bool _carregando;
+    private string? _erro;
+    private string? _filtro;
+    private string _status = string.Empty;
+    private string _periodicidade = string.Empty;
+    private int _pagina = 1, _totalPaginas = 1, _total;
+
+    protected override async Task OnInitializedAsync() => await CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        _carregando = true; _erro = null;
+        try
+        {
+            var r = await Service.ListarContratosAsync(
+                string.IsNullOrEmpty(_status) ? null : _status,
+                string.IsNullOrWhiteSpace(_filtro) ? null : _filtro,
+                string.IsNullOrEmpty(_periodicidade) ? null : _periodicidade,
+                _pagina);
+            if (r is null) { _erro = "Módulo financeiro indisponível."; return; }
+            _itens = r.Itens.ToList(); _total = r.Total; _totalPaginas = r.TotalPaginas;
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private async Task Recarregar() { _pagina = 1; await CarregarAsync(); }
+    private async Task MudarPagina(int p) { _pagina = p; await CarregarAsync(); }
+
+    private async Task HandleFiltro(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Recarregar();
+    }
+
+    private static string StatusTexto(string status) => status switch
+    {
+        "ativo" => "Ativo",
+        "suspenso" => "Suspenso",
+        "cancelado" => "Cancelado",
+        "encerrado" => "Encerrado",
+        _ => status,
+    };
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

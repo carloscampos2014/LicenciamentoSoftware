@@ -1,0 +1,178 @@
+@page "/financeiro/contratos/{Id:guid}"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+@inject NavigationManager Nav
+
+<PageTitle>Contrato — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>@(_contrato?.ClienteNome ?? "Contrato")</h1>
+        <p>@(_contrato?.AplicativoTitulo)</p>
+    </div>
+    <button class="btn btn-outline-secondary" @onclick='() => Nav.NavigateTo("/financeiro/contratos")'>
+        Voltar
+    </button>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_contrato is not null)
+{
+    <div class="cards-grid">
+        <div class="item-card">
+            <div class="item-card-body">
+                <p class="item-card-title">Dados do contrato</p>
+                <div class="item-card-row">Status: <strong>@StatusTexto(_contrato.Status)</strong></div>
+                <div class="item-card-row">Ciclo: @_contrato.CicloPorExtenso</div>
+                <div class="item-card-row">
+                    Quantidade: @_contrato.QuantidadeContratada
+                    @(_contrato.TipoContagem == "instalacao" ? "instalações" : "usuários")
+                </div>
+                <div class="item-card-row">
+                    Início: @_contrato.DataInicio?.ToString("dd/MM/yyyy") ·
+                    Vencimento dia @_contrato.DiaVencimento
+                </div>
+                <div class="item-card-row">Período de teste: @_contrato.PeriodoTesteDias dias</div>
+                @if (_contrato.NumeroParcelas is > 1)
+                {
+                    <div class="item-card-row">Parcelas: @_contrato.NumeroParcelas</div>
+                }
+                @if (!string.IsNullOrEmpty(_contrato.ReferenciaFiscal))
+                {
+                    <div class="item-card-row">Referência fiscal: @_contrato.ReferenciaFiscal</div>
+                }
+            </div>
+        </div>
+
+        <div class="item-card">
+            <div class="item-card-body">
+                <p class="item-card-title">Valor</p>
+                <div class="item-card-row">
+                    Unitário mensal: @FormatarReais(_contrato.PrecoUnitarioCentavos ?? 0)
+                </div>
+                <div class="item-card-row">Desconto: @_contrato.DescontoPercentual%</div>
+                <div class="item-card-row">
+                    <strong>Total do período: @FormatarReais(_contrato.ValorPeriodoCentavos)</strong>
+                </div>
+                <div class="item-card-row">
+                    <small class="text-muted">
+                        Equivalente mensal: @FormatarReais(_contrato.EquivalenteMensalCentavos)
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="item-card">
+            <div class="item-card-body">
+                <p class="item-card-title">Regras gravadas no contrato</p>
+                <div class="item-card-row">
+                    Régua: carência @_contrato.ReguaDiasCarencia dias ·
+                    restrito até @_contrato.ReguaDiasAteRestrito ·
+                    suspensão com @_contrato.ReguaDiasAteSuspensao ·
+                    prazo X @_contrato.ReguaPrazoXDias
+                </div>
+                <div class="item-card-row">
+                    Pós-quitação: @TextoPoliticaPosQuitacao(_contrato.PoliticaPosQuitacao)
+                </div>
+                <div class="item-card-row">
+                    Ampliação: @(_contrato.RegraAmpliacao == "pro_rata"
+                        ? "cobra pro-rata na hora" : "só entra no próximo título")
+                </div>
+                <div class="item-card-row">
+                    Troca de máquina: @(_contrato.RegraTransferencia == "nova_compra"
+                        ? "nova compra" : "transferência gratuita")
+                </div>
+                <div class="item-card-row">
+                    Cancelamento: @(_contrato.PoliticaDevolucao == "sem_devolucao"
+                        ? "sem devolução" : "devolução proporcional ao não usado")
+                </div>
+                <div class="item-card-row">
+                    Primeiro título: @(_contrato.GerarPrimeiroTituloAutomatico
+                        ? "automático ao salvar" : "gerado manualmente")
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="mt-4">Trilha de auditoria</h2>
+    @if (_trilha.Count == 0)
+    {
+        <p class="text-muted">Nenhum evento registrado.</p>
+    }
+    else
+    {
+        <div class="item-card">
+            <div class="item-card-body">
+                @foreach (var evento in _trilha)
+                {
+                    <div class="item-card-row">
+                        <small class="text-muted">
+                            @evento.CriadoEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        </small>
+                        <span>@evento.Descricao</span>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private bool _carregando = true;
+    private string? _erro;
+    private ContratoDetalheResult? _contrato;
+    private List<EventoTrilhaResult> _trilha = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _contrato = await Service.BuscarContratoAsync(Id);
+            if (_contrato is null)
+            {
+                _erro = "Contrato não encontrado ou módulo financeiro indisponível.";
+                return;
+            }
+            var trilha = await Service.TrilhaContratoAsync(Id);
+            _trilha = trilha?.ToList() ?? [];
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private static string StatusTexto(string status) => status switch
+    {
+        "ativo" => "Ativo",
+        "suspenso" => "Suspenso",
+        "cancelado" => "Cancelado",
+        "encerrado" => "Encerrado",
+        _ => status,
+    };
+
+    private static string TextoPoliticaPosQuitacao(string? politica) => politica switch
+    {
+        "data_baixa" => "novo período conta da data do pagamento",
+        "hibrida" => "híbrida",
+        _ => "novo período conta do fim da vigência anterior",
+    };
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

@@ -1,0 +1,434 @@
+@page "/financeiro/contratos/novo"
+@attribute [Authorize(Roles = "AdministradorCliente,OperadorCliente")]
+@inject FinanceiroApiService Service
+@inject NavigationManager Nav
+
+<PageTitle>Novo Contrato — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Novo Contrato</h1>
+        <p>Contrato sobre uma licença existente ainda sem contrato</p>
+    </div>
+    <button class="btn btn-outline-secondary" @onclick='() => Nav.NavigateTo("/financeiro/contratos")'>
+        Voltar
+    </button>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_licencas.Count == 0)
+{
+    <div class="empty-state">
+        <p>
+            Nenhuma licença sem contrato disponível. O contrato só nasce sobre
+            uma licença existente ainda não vinculada a nenhum contrato —
+            emita uma licença primeiro, em Licenças.
+        </p>
+    </div>
+}
+else
+{
+    <div class="form-grid-2">
+        <div class="form-group" style="grid-column:1/-1">
+            <label class="form-label">Licença *</label>
+            <select class="form-select" @bind="_licencaId" @bind:after="AoSelecionarLicenca">
+                <option value="">Selecione a licença...</option>
+                @foreach (var licenca in _licencas)
+                {
+                    <option value="@licenca.Id">
+                        @licenca.AplicativoTitulo — @licenca.ClienteFinalRazaoSocial
+                    </option>
+                }
+            </select>
+            @if (LicencaSelecionada is not null)
+            {
+                <small class="text-muted">
+                    Produto e cliente final herdados da licença:
+                    @LicencaSelecionada.AplicativoTitulo ·
+                    @LicencaSelecionada.ClienteFinalRazaoSocial
+                    (@LicencaSelecionada.ClienteFinalDocumento)
+                </small>
+            }
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Tipo *</label>
+            <select class="form-select" @bind="_tipo" @bind:after="AoMudarPeriodicidade">
+                <option value="assinatura">Assinatura</option>
+                <option value="compra_unica">Compra única</option>
+            </select>
+        </div>
+
+        @if (_tipo == "assinatura")
+        {
+            <div class="form-group">
+                <label class="form-label">Periodicidade *</label>
+                <select class="form-select" @bind="_periodicidade" @bind:after="AoMudarPeriodicidade">
+                    <option value="mensal">Mensal</option>
+                    <option value="trimestral">Trimestral</option>
+                    <option value="quadrimestral">Quadrimestral</option>
+                    <option value="semestral">Semestral</option>
+                    <option value="anual">Anual</option>
+                </select>
+                <small class="text-muted">@CicloPorExtenso</small>
+            </div>
+        }
+        else
+        {
+            <div class="form-group">
+                <label class="form-label">Número de parcelas</label>
+                <input class="form-control" type="number" min="1" max="60" @bind="_numeroParcelas" />
+                <small class="text-muted">1 = pagamento único</small>
+            </div>
+        }
+
+        <div class="form-group">
+            <label class="form-label">Data de início *</label>
+            <input class="form-control" type="date" @bind="_dataInicio" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Dia de vencimento (1 a 31) *</label>
+            <input class="form-control" type="number" min="1" max="31" @bind="_diaVencimento" />
+            <small class="text-muted">Em mês curto, cai no último dia do mês.</small>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Tipo de contagem *</label>
+            <select class="form-select" @bind="_tipoContagem">
+                <option value="usuario">Por usuário (assentos)</option>
+                <option value="instalacao">Por instalação (máquinas)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Quantidade contratada *</label>
+            <input class="form-control" type="number" min="1" @bind="_quantidade" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">
+                @(_tipo == "assinatura" ? "Preço unitário mensal (R$) *" : "Preço unitário da compra (R$) *")
+            </label>
+            <input class="form-control" type="number" min="0" step="0.01" @bind="_precoUnitarioReais" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Desconto (%)</label>
+            <input class="form-control" type="number" min="0" max="100" step="0.01" @bind="_descontoPercentual" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Período de teste (dias)</label>
+            <input class="form-control" type="number" min="0" @bind="_periodoTesteDias" />
+            <small class="text-muted">Sugestão: 7 dias. Zero = sem teste.</small>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Referência fiscal (opcional)</label>
+            <input class="form-control" maxlength="300" @bind="_referenciaFiscal" />
+        </div>
+    </div>
+
+    <div class="item-card mt-3">
+        <div class="item-card-body">
+            <p class="item-card-title">Conta do valor</p>
+            <div class="item-card-row">
+                @_quantidade × @FormatarReais(PrecoUnitarioCentavos)
+                @if (_tipo == "assinatura")
+                {
+                    <span>× @Meses meses</span>
+                }
+                = @FormatarReais(ValorBrutoCentavos)
+            </div>
+            @if (_descontoPercentual > 0)
+            {
+                <div class="item-card-row">
+                    Desconto de @_descontoPercentual%: −@FormatarReais(DescontoCentavos)
+                </div>
+            }
+            <div class="item-card-row">
+                <strong>
+                    @(_tipo == "assinatura" ? "Total do período" : "Total da compra"):
+                    @FormatarReais(ValorPeriodoCentavos)
+                </strong>
+                @if (_tipo == "assinatura" && Meses > 1)
+                {
+                    <small class="text-muted">
+                        (@FormatarReais(EquivalenteMensalCentavos)/mês)
+                    </small>
+                }
+            </div>
+            @if (_tipo == "compra_unica" && _numeroParcelas > 1)
+            {
+                <div class="item-card-row">
+                    <small class="text-muted">
+                        @_numeroParcelas parcelas: primeira de @FormatarReais(PrimeiraParcelaCentavos),
+                        demais de @FormatarReais(ParcelaCentavos)
+                    </small>
+                </div>
+            }
+            <small class="text-muted">O total é calculado pelo sistema e não é editável.</small>
+        </div>
+    </div>
+
+    <h2 class="mt-4">Regras do contrato</h2>
+    <p class="text-muted">
+        As sugestões já vêm pré-selecionadas; você pode mudar qualquer uma
+        antes de salvar. O que vale é o que ficar gravado no contrato.
+    </p>
+
+    <div class="form-grid-2">
+        <div class="form-group">
+            <label class="form-label">Régua: dias de carência</label>
+            <input class="form-control" type="number" min="0" @bind="_reguaCarencia" />
+        </div>
+        <div class="form-group">
+            <label class="form-label">Régua: restrito até (dias)</label>
+            <input class="form-control" type="number" min="0" @bind="_reguaRestrito" />
+        </div>
+        <div class="form-group">
+            <label class="form-label">Régua: suspensão com (dias)</label>
+            <input class="form-control" type="number" min="1" @bind="_reguaSuspensao" />
+        </div>
+        <div class="form-group">
+            <label class="form-label">Régua: prazo X por usuário (dias)</label>
+            <input class="form-control" type="number" min="0" @bind="_reguaPrazoX" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Após quitar título atrasado, o novo período conta...</label>
+            <select class="form-select" @bind="_politicaPosQuitacao">
+                <option value="fim_vigencia_anterior">Do fim da vigência anterior (sugestão)</option>
+                <option value="data_baixa">Da data do pagamento</option>
+                <option value="hibrida">Híbrida</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Ampliação de quantidade no meio do ciclo</label>
+            <select class="form-select" @bind="_regraAmpliacao">
+                <option value="proximo_titulo">Só entra no próximo título (sugestão)</option>
+                <option value="pro_rata">Cobra pro-rata na hora</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Troca de máquina</label>
+            <select class="form-select" @bind="_regraTransferencia">
+                <option value="transferencia_gratuita">Transferência gratuita (sugestão)</option>
+                <option value="nova_compra">Nova compra</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Cancelamento por inadimplência</label>
+            <select class="form-select" @bind="_politicaDevolucao">
+                <option value="proporcional">Devolução proporcional ao não usado (sugestão)</option>
+                <option value="sem_devolucao">Sem devolução</option>
+            </select>
+        </div>
+
+        <div class="form-group" style="grid-column:1/-1">
+            <label class="form-label">
+                <input type="checkbox" @bind="_gerarPrimeiroTituloAutomatico" />
+                Gerar o primeiro título automaticamente ao salvar
+                (vencimento na data de início)
+            </label>
+        </div>
+    </div>
+
+    <ApiError Erro="@_formErro" Erros="@_formErros" />
+
+    <div class="mt-3" style="display:flex;gap:.75rem">
+        <button class="btn btn-primary" @onclick="Salvar" disabled="@_salvando">
+            @if (_salvando) { <span class="spinner-border spinner-border-sm me-1"></span> }
+            Salvar Contrato
+        </button>
+        <button class="btn btn-outline-secondary" @onclick='() => Nav.NavigateTo("/financeiro/contratos")'>
+            Cancelar
+        </button>
+    </div>
+}
+
+@code {
+    private bool _carregando = true;
+    private string? _erro;
+    private List<LicencaDisponivelResult> _licencas = [];
+    private IReadOnlyList<ReguaSugestaoResult> _sugestoesRegua = [];
+
+    private string _licencaId = string.Empty;
+    private string _tipo = "assinatura";
+    private string _periodicidade = "mensal";
+    private DateTime _dataInicio = DateTime.Today;
+    private int _diaVencimento = DateTime.Today.Day;
+    private string _tipoContagem = "usuario";
+    private int _quantidade = 1;
+    private decimal _precoUnitarioReais;
+    private decimal _descontoPercentual;
+    private int _periodoTesteDias = 7;
+    private int _numeroParcelas = 1;
+    private string? _referenciaFiscal;
+    private bool _gerarPrimeiroTituloAutomatico = true;
+    private string _politicaPosQuitacao = "fim_vigencia_anterior";
+    private string _regraAmpliacao = "proximo_titulo";
+    private string _regraTransferencia = "transferencia_gratuita";
+    private string _politicaDevolucao = "proporcional";
+    private int _reguaCarencia, _reguaRestrito, _reguaSuspensao, _reguaPrazoX;
+
+    private bool _salvando;
+    private string? _formErro;
+    private IReadOnlyList<string>? _formErros;
+
+    private LicencaDisponivelResult? LicencaSelecionada =>
+        Guid.TryParse(_licencaId, out var id)
+            ? _licencas.FirstOrDefault(l => l.Id == id)
+            : null;
+
+    private int Meses => _tipo == "compra_unica" ? 1 : _periodicidade switch
+    {
+        "trimestral" => 3,
+        "quadrimestral" => 4,
+        "semestral" => 6,
+        "anual" => 12,
+        _ => 1,
+    };
+
+    private string CicloPorExtenso => _periodicidade switch
+    {
+        "trimestral" => "a cada 3 meses, 4 cobranças por ano",
+        "quadrimestral" => "a cada 4 meses, 3 cobranças por ano",
+        "semestral" => "a cada 6 meses, 2 cobranças por ano",
+        "anual" => "uma vez por ano, 1 cobrança por ano",
+        _ => "todo mês, 12 cobranças por ano",
+    };
+
+    private long PrecoUnitarioCentavos =>
+        (long)Math.Round(_precoUnitarioReais * 100m, MidpointRounding.AwayFromZero);
+
+    private long ValorBrutoCentavos =>
+        (long)_quantidade * PrecoUnitarioCentavos * Meses;
+
+    private long ValorPeriodoCentavos => (long)Math.Round(
+        ValorBrutoCentavos * (1m - _descontoPercentual / 100m),
+        MidpointRounding.AwayFromZero);
+
+    private long DescontoCentavos => ValorBrutoCentavos - ValorPeriodoCentavos;
+
+    private long EquivalenteMensalCentavos => Meses <= 1
+        ? ValorPeriodoCentavos
+        : (long)Math.Round(ValorPeriodoCentavos / (decimal)Meses,
+            MidpointRounding.AwayFromZero);
+
+    private long ParcelaCentavos => _numeroParcelas < 1
+        ? ValorPeriodoCentavos
+        : ValorPeriodoCentavos / _numeroParcelas;
+
+    private long PrimeiraParcelaCentavos =>
+        ValorPeriodoCentavos - ParcelaCentavos * (_numeroParcelas - 1);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var status = await Service.StatusAsync();
+            if (status?.ModuloAtivo != true)
+            {
+                _erro = "Módulo financeiro indisponível.";
+                return;
+            }
+            _sugestoesRegua = status.SugestoesRegua;
+            AplicarSugestaoRegua();
+
+            var licencas = await Service.LicencasDisponiveisAsync();
+            if (licencas is null) { _erro = "Módulo financeiro indisponível."; return; }
+            _licencas = licencas.ToList();
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private void AoSelecionarLicenca()
+    {
+        var licenca = LicencaSelecionada;
+        if (licenca is null) return;
+        if (!string.IsNullOrEmpty(licenca.TipoContagemSugerido))
+            _tipoContagem = licenca.TipoContagemSugerido;
+        if (licenca.QuantidadeSugerida is > 0)
+            _quantidade = licenca.QuantidadeSugerida.Value;
+    }
+
+    private void AoMudarPeriodicidade() => AplicarSugestaoRegua();
+
+    private void AplicarSugestaoRegua()
+    {
+        var periodicidade = _tipo == "compra_unica" ? "mensal" : _periodicidade;
+        var sugestao = _sugestoesRegua
+            .FirstOrDefault(s => s.Periodicidade == periodicidade);
+        if (sugestao is null) return;
+        _reguaCarencia = sugestao.DiasCarencia;
+        _reguaRestrito = sugestao.DiasAteRestrito;
+        _reguaSuspensao = sugestao.DiasAteSuspensao;
+        _reguaPrazoX = sugestao.PrazoXDias;
+    }
+
+    private async Task Salvar()
+    {
+        _formErro = null; _formErros = null;
+        if (!Guid.TryParse(_licencaId, out var licencaId))
+        {
+            _formErro = "Selecione uma licença existente sem contrato.";
+            return;
+        }
+
+        _salvando = true;
+        var (sucesso, contrato, erro, erros) = await Service.CriarContratoAsync(
+            new CriarContratoRequest(
+                licencaId,
+                _tipo,
+                _tipo == "assinatura" ? _periodicidade : null,
+                _dataInicio,
+                _diaVencimento,
+                _tipoContagem,
+                _quantidade,
+                PrecoUnitarioCentavos,
+                _descontoPercentual,
+                _periodoTesteDias,
+                _tipo == "compra_unica" ? _numeroParcelas : null,
+                string.IsNullOrWhiteSpace(_referenciaFiscal) ? null : _referenciaFiscal,
+                _gerarPrimeiroTituloAutomatico,
+                _politicaPosQuitacao,
+                _regraAmpliacao,
+                _regraTransferencia,
+                _politicaDevolucao,
+                new ReguaEscolhaRequest(
+                    _reguaCarencia, _reguaRestrito, _reguaSuspensao, _reguaPrazoX)));
+        _salvando = false;
+
+        if (sucesso && contrato is not null)
+            Nav.NavigateTo($"/financeiro/contratos/{contrato.Id}");
+        else
+        {
+            _formErro = erro;
+            _formErros = erros;
+        }
+    }
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}
