@@ -152,7 +152,9 @@ public class ContratoFinanceiroTests : IDisposable
         var eventos = conn.Query<string>(
             "SELECT tipo_evento FROM evento_trilha WHERE contrato_id = @Id ORDER BY criado_em",
             new { Id = contrato.Id }).ToList();
-        eventos.Should().Equal("criacao", "vinculo_licenca");
+        // Mesma transação = mesmo criado_em; a ordem entre os dois
+        // não é garantida, o conjunto é.
+        eventos.Should().BeEquivalentTo("criacao", "vinculo_licenca");
 
         // Segundo contrato na mesma licença: rejeitado (D1).
         (await CriarContratoAsync(Comando(
@@ -265,6 +267,19 @@ public class ContratoFinanceiroTests : IDisposable
     private static Guid SemearLicenca(
         NpgsqlConnection conn, VendedorSemeado vendedor)
     {
+        // Cliente final novo a cada licença: o schema só permite uma
+        // licença ativa por (cliente, cliente_final, aplicativo).
+        var clienteFinal = Guid.NewGuid();
+        var sufixo = clienteFinal.ToString("N")[..8];
+        conn.Execute(
+            @"INSERT INTO cliente_final (id, id_cliente, razao_social, tipo_inscricao, numero_inscricao, email)
+              VALUES (@Id, @Cliente, 'Cliente Final Teste', 1, @Doc, @Email)",
+            new
+            {
+                Id = clienteFinal, Cliente = vendedor.Cliente, Doc = sufixo,
+                Email = $"final{sufixo}@teste.local",
+            });
+
         var licenca = Guid.NewGuid();
         conn.Execute(
             @"INSERT INTO licenca (id, id_cliente, id_cliente_final, id_aplicativo)
@@ -272,7 +287,7 @@ public class ContratoFinanceiroTests : IDisposable
             new
             {
                 Id = licenca, Cliente = vendedor.Cliente,
-                ClienteFinal = vendedor.ClienteFinal,
+                ClienteFinal = clienteFinal,
                 Aplicacao = vendedor.Aplicacao,
             });
         return licenca;
