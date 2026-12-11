@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Dapper;
 using LicenciamentoSoftware.Application.Common;
 using LicenciamentoSoftware.Application.Financeiro.Abstractions;
@@ -392,27 +393,27 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
 
     private static string? Str(object? v) => v as string;
     private static int? IntN(object? v) =>
-        v is null ? null : Convert.ToInt32(v);
+        v is null ? null : Convert.ToInt32(v, CultureInfo.InvariantCulture);
     private static long? LongN(object? v) =>
-        v is null ? null : Convert.ToInt64(v);
+        v is null ? null : Convert.ToInt64(v, CultureInfo.InvariantCulture);
     private static Guid? GuidN(object? v) =>
         v is null ? null : (Guid)v;
     private static bool? BoolN(object? v) =>
-        v is null ? null : Convert.ToBoolean(v);
+        v is null ? null : Convert.ToBoolean(v, CultureInfo.InvariantCulture);
     private static DateTime? DateN(object? v) => v switch
     {
         null => null,
         DateTime dt => dt,
         DateOnly d => d.ToDateTime(TimeOnly.MinValue),
-        _ => Convert.ToDateTime(v),
+        _ => Convert.ToDateTime(v, CultureInfo.InvariantCulture),
     };
 
     private static ReguaSugestaoResult MapRegua(dynamic r) => new(
         Periodicidade: (string)r.Periodicidade,
-        DiasCarencia: Convert.ToInt32(r.DiasCarencia),
-        DiasAteRestrito: Convert.ToInt32(r.DiasAteRestrito),
-        DiasAteSuspensao: Convert.ToInt32(r.DiasAteSuspensao),
-        PrazoXDias: Convert.ToInt32(r.PrazoXDias));
+        DiasCarencia: Convert.ToInt32(r.DiasCarencia, CultureInfo.InvariantCulture),
+        DiasAteRestrito: Convert.ToInt32(r.DiasAteRestrito, CultureInfo.InvariantCulture),
+        DiasAteSuspensao: Convert.ToInt32(r.DiasAteSuspensao, CultureInfo.InvariantCulture),
+        PrazoXDias: Convert.ToInt32(r.PrazoXDias, CultureInfo.InvariantCulture));
 
     private static LicencaDisponivelResult MapLicenca(dynamic r) => new(
         Id: (Guid)r.Id,
@@ -421,7 +422,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         ClienteFinalRazaoSocial: (string)r.ClienteFinalRazaoSocial,
         ClienteFinalDocumento: (string)r.ClienteFinalDocumento,
         ClienteFinalEmail: (string)r.ClienteFinalEmail,
-        Ativo: Convert.ToBoolean(r.Ativo),
+        Ativo: Convert.ToBoolean(r.Ativo, CultureInfo.InvariantCulture),
         TipoContagemSugerido: Str(r.TipoContagemSugerido),
         QuantidadeSugerida: IntN(r.QuantidadeSugerida),
         VigenciaFim: DateN(r.VigenciaFim));
@@ -436,14 +437,14 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         Periodicidade: Str(r.Periodicidade),
         CicloPorExtenso: string.Empty,
         TipoContagem: Str(r.TipoContagem),
-        QuantidadeContratada: Convert.ToInt32(r.QuantidadeContratada),
+        QuantidadeContratada: Convert.ToInt32(r.QuantidadeContratada, CultureInfo.InvariantCulture),
         PrecoUnitarioCentavos: LongN(r.PrecoUnitarioCentavos),
-        DescontoPercentual: Convert.ToDecimal(r.DescontoPercentual),
-        ValorPeriodoCentavos: Convert.ToInt64(r.ValorPeriodoCentavos),
+        DescontoPercentual: Convert.ToDecimal(r.DescontoPercentual, CultureInfo.InvariantCulture),
+        ValorPeriodoCentavos: Convert.ToInt64(r.ValorPeriodoCentavos, CultureInfo.InvariantCulture),
         EquivalenteMensalCentavos: 0,
         DataInicio: DateN(r.DataInicio),
         DiaVencimento: IntN(r.DiaVencimento),
-        PeriodoTesteDias: Convert.ToInt32(r.PeriodoTesteDias),
+        PeriodoTesteDias: Convert.ToInt32(r.PeriodoTesteDias, CultureInfo.InvariantCulture),
         NumeroParcelas: IntN(r.NumeroParcelas),
         Status: (string)r.Status,
         CriadoEm: DateN(r.CriadoEm)!.Value);
@@ -462,16 +463,16 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         Periodicidade: Str(r.Periodicidade),
         CicloPorExtenso: string.Empty,
         TipoContagem: Str(r.TipoContagem),
-        QuantidadeContratada: Convert.ToInt32(r.QuantidadeContratada),
+        QuantidadeContratada: Convert.ToInt32(r.QuantidadeContratada, CultureInfo.InvariantCulture),
         PrecoUnitarioCentavos: LongN(r.PrecoUnitarioCentavos),
-        DescontoPercentual: Convert.ToDecimal(r.DescontoPercentual),
-        ValorPeriodoCentavos: Convert.ToInt64(r.ValorPeriodoCentavos),
+        DescontoPercentual: Convert.ToDecimal(r.DescontoPercentual, CultureInfo.InvariantCulture),
+        ValorPeriodoCentavos: Convert.ToInt64(r.ValorPeriodoCentavos, CultureInfo.InvariantCulture),
         EquivalenteMensalCentavos: 0,
         DataInicio: DateN(r.DataInicio),
         DiaVencimento: IntN(r.DiaVencimento),
-        PeriodoTesteDias: Convert.ToInt32(r.PeriodoTesteDias),
+        PeriodoTesteDias: Convert.ToInt32(r.PeriodoTesteDias, CultureInfo.InvariantCulture),
         NumeroParcelas: IntN(r.NumeroParcelas),
-        GerarPrimeiroTituloAutomatico: Convert.ToBoolean(r.GerarPrimeiroTituloAutomatico),
+        GerarPrimeiroTituloAutomatico: Convert.ToBoolean(r.GerarPrimeiroTituloAutomatico, CultureInfo.InvariantCulture),
         PoliticaPosQuitacao: Str(r.PoliticaPosQuitacao),
         RegraAmpliacao: Str(r.RegraAmpliacao),
         RegraTransferencia: Str(r.RegraTransferencia),
