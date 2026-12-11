@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Dapper;
 using LicenciamentoSoftware.Application.Common;
 using LicenciamentoSoftware.Application.Financeiro.Abstractions;
@@ -48,9 +49,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             ORDER BY dias_ate_suspensao
             """;
         using var conn = _factory.CreateConnection();
-        var itens = await conn.QueryAsync<ReguaSugestaoResult>(
+        var rows = await conn.QueryAsync<dynamic>(
             new CommandDefinition(sql, cancellationToken: ct));
-        return itens.AsList();
+        return rows.Select(MapRegua).ToList();
     }
 
     public async Task<ReguaSugestaoResult?> BuscarReguaGlobalAsync(
@@ -71,9 +72,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             LIMIT 1
             """;
         using var conn = _factory.CreateConnection();
-        return await conn.QueryFirstOrDefaultAsync<ReguaSugestaoResult>(
+        var row = await conn.QueryFirstOrDefaultAsync<dynamic>(
             new CommandDefinition(sql,
                 new { Periodicidade = periodicidade }, cancellationToken: ct));
+        return row is null ? null : MapRegua(row);
     }
 
     private const string SqlLicencaDisponivel = """
@@ -89,7 +91,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                END                  AS "TipoContagemSugerido",
                COALESCE(lu.quantidade_maxima, li.quantidade_maxima)
                                     AS "QuantidadeSugerida",
-               lp.data_fim          AS "VigenciaFim"
+               lp.data_fim::timestamp AS "VigenciaFim"
         FROM licenca l
         JOIN cliente_final cf ON cf.id = l.id_cliente_final
         JOIN aplicacao a      ON a.id = l.id_aplicativo
@@ -106,10 +108,11 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             LIMIT 1
             """;
         using var conn = _factory.CreateConnection();
-        return await conn.QueryFirstOrDefaultAsync<LicencaDisponivelResult>(
+        var row = await conn.QueryFirstOrDefaultAsync<dynamic>(
             new CommandDefinition(sql,
                 new { IdCliente = idCliente, LicencaId = licencaId },
                 cancellationToken: ct));
+        return row is null ? null : MapLicenca(row);
     }
 
     public async Task<IReadOnlyList<LicencaDisponivelResult>> ListarLicencasDisponiveisAsync(
@@ -125,10 +128,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             ORDER BY cf.razao_social, a.titulo
             """;
         using var conn = _factory.CreateConnection();
-        var itens = await conn.QueryAsync<LicencaDisponivelResult>(
+        var rows = await conn.QueryAsync<dynamic>(
             new CommandDefinition(sql,
                 new { IdCliente = idCliente }, cancellationToken: ct));
-        return itens.AsList();
+        return rows.Select(MapLicenca).ToList();
     }
 
     public async Task<bool> LicencaJaTemContratoAsync(
@@ -149,7 +152,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         CancellationToken ct = default)
     {
         const string sqlCount = """
-            SELECT COUNT(*) FROM contrato c
+            SELECT COUNT(*)::int FROM contrato c
             WHERE c.id_cliente = @IdCliente
               AND (@Status IS NULL OR c.status = @Status)
               AND (@ClienteFinal IS NULL OR c.cliente_nome ILIKE '%' || @ClienteFinal || '%')
@@ -163,7 +166,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    a.titulo                    AS "AplicativoTitulo",
                    c.tipo                      AS "Tipo",
                    c.periodicidade             AS "Periodicidade",
-                   ''                          AS "CicloPorExtenso",
+                   ''::text                    AS "CicloPorExtenso",
                    c.tipo_contagem             AS "TipoContagem",
                    c.quantidade_contratada     AS "QuantidadeContratada",
                    c.preco_unitario_centavos   AS "PrecoUnitarioCentavos",
@@ -195,10 +198,12 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         using var conn = _factory.CreateConnection();
         var total = await conn.ExecuteScalarAsync<int>(
             new CommandDefinition(sqlCount, param, cancellationToken: ct));
-        var itens = (await conn.QueryAsync<ContratoResult>(
-            new CommandDefinition(sqlItens, param, cancellationToken: ct))).AsList();
-
-        itens = itens.Select(Enriquecer).ToList();
+        var rows = await conn.QueryAsync<dynamic>(
+            new CommandDefinition(sqlItens, param, cancellationToken: ct));
+        var itens = rows
+            .Select(MapContrato)
+            .Select(r => Enriquecer(r))
+            .ToList();
         return new PagedResult<ContratoResult>(itens, total, pagina, tamanhoPagina);
     }
 
@@ -214,10 +219,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    c.cliente_contato           AS "ClienteContato",
                    a.titulo                    AS "AplicativoTitulo",
                    l.ativo                     AS "LicencaAtivo",
-                   lp.data_fim                 AS "LicencaVigenciaFim",
+                   lp.data_fim::timestamp      AS "LicencaVigenciaFim",
                    c.tipo                      AS "Tipo",
                    c.periodicidade             AS "Periodicidade",
-                   ''                          AS "CicloPorExtenso",
+                   ''::text                    AS "CicloPorExtenso",
                    c.tipo_contagem             AS "TipoContagem",
                    c.quantidade_contratada     AS "QuantidadeContratada",
                    c.preco_unitario_centavos   AS "PrecoUnitarioCentavos",
@@ -257,10 +262,12 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             LIMIT 1
             """;
         using var conn = _factory.CreateConnection();
-        var detalhe = await conn.QueryFirstOrDefaultAsync<ContratoDetalheResult>(
+        var row = await conn.QueryFirstOrDefaultAsync<dynamic>(
             new CommandDefinition(sql,
                 new { IdCliente = idCliente, Id = id }, cancellationToken: ct));
-        return detalhe is null ? null : Enriquecer(detalhe);
+        return row is null
+            ? null
+            : Enriquecer(MapContratoDetalhe(row));
     }
 
     public async Task<IReadOnlyList<EventoTrilhaResult>> ListarTrilhaAsync(
@@ -279,11 +286,11 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             ORDER BY e.criado_em, e.id
             """;
         using var conn = _factory.CreateConnection();
-        var itens = await conn.QueryAsync<EventoTrilhaResult>(
+        var rows = await conn.QueryAsync<dynamic>(
             new CommandDefinition(sql,
                 new { IdCliente = idCliente, ContratoId = contratoId },
                 cancellationToken: ct));
-        return itens.AsList();
+        return rows.Select(MapEvento).ToList();
     }
 
     public async Task InserirContratoAsync(
@@ -374,6 +381,119 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             },
             transaction: transaction, cancellationToken: ct));
     }
+
+    // -----------------------------------------------------------------
+    // Mapeamento manual das leituras (mesmo padrão de
+    // LicencaGestaoRepository.MapRow): os records de resultado têm
+    // campos anuláveis vindos de LEFT JOIN/expressões, e o
+    // mapeamento por construtor do Dapper não é confiável nesse
+    // cenário. Conversões explícitas toleram os tipos que o
+    // PostgreSQL/Npgsql devolve (bigint, numeric, date, timestamptz).
+    // -----------------------------------------------------------------
+
+    // Coluna anulável de LEFT JOIN/expressão chega como DBNull na
+    // linha dinâmica do Dapper — tratar como null em tudo.
+    private static bool EhNulo(object? v) => v is null or DBNull;
+    private static string? Str(object? v) => v as string;
+    private static int? IntN(object? v) =>
+        EhNulo(v) ? null : Convert.ToInt32(v, CultureInfo.InvariantCulture);
+    private static long? LongN(object? v) =>
+        EhNulo(v) ? null : Convert.ToInt64(v, CultureInfo.InvariantCulture);
+    private static Guid? GuidN(object? v) =>
+        EhNulo(v) ? null : (Guid)v!;
+    private static bool? BoolN(object? v) =>
+        EhNulo(v) ? null : Convert.ToBoolean(v, CultureInfo.InvariantCulture);
+    private static DateTime? DateN(object? v) => v switch
+    {
+        null or DBNull => null,
+        DateTime dt => dt,
+        DateOnly d => d.ToDateTime(TimeOnly.MinValue),
+        _ => Convert.ToDateTime(v, CultureInfo.InvariantCulture),
+    };
+
+    private static ReguaSugestaoResult MapRegua(dynamic r) => new(
+        Periodicidade: (string)r.Periodicidade,
+        DiasCarencia: Convert.ToInt32((object)r.DiasCarencia, CultureInfo.InvariantCulture),
+        DiasAteRestrito: Convert.ToInt32((object)r.DiasAteRestrito, CultureInfo.InvariantCulture),
+        DiasAteSuspensao: Convert.ToInt32((object)r.DiasAteSuspensao, CultureInfo.InvariantCulture),
+        PrazoXDias: Convert.ToInt32((object)r.PrazoXDias, CultureInfo.InvariantCulture));
+
+    private static LicencaDisponivelResult MapLicenca(dynamic r) => new(
+        Id: (Guid)r.Id,
+        AplicativoTitulo: (string)r.AplicativoTitulo,
+        ClienteFinalId: (Guid)r.ClienteFinalId,
+        ClienteFinalRazaoSocial: (string)r.ClienteFinalRazaoSocial,
+        ClienteFinalDocumento: (string)r.ClienteFinalDocumento,
+        ClienteFinalEmail: (string)r.ClienteFinalEmail,
+        Ativo: Convert.ToBoolean((object)r.Ativo, CultureInfo.InvariantCulture),
+        TipoContagemSugerido: Str((object?)r.TipoContagemSugerido),
+        QuantidadeSugerida: IntN((object?)r.QuantidadeSugerida),
+        VigenciaFim: DateN((object?)r.VigenciaFim));
+
+    private static ContratoResult MapContrato(dynamic r) => new(
+        Id: (Guid)r.Id,
+        LicencaId: (Guid)r.LicencaId,
+        ClienteFinalId: GuidN((object?)r.ClienteFinalId),
+        ClienteNome: (string)r.ClienteNome,
+        AplicativoTitulo: Str((object?)r.AplicativoTitulo),
+        Tipo: (string)r.Tipo,
+        Periodicidade: Str((object?)r.Periodicidade),
+        CicloPorExtenso: string.Empty,
+        TipoContagem: Str((object?)r.TipoContagem),
+        QuantidadeContratada: Convert.ToInt32((object)r.QuantidadeContratada, CultureInfo.InvariantCulture),
+        PrecoUnitarioCentavos: LongN((object?)r.PrecoUnitarioCentavos),
+        DescontoPercentual: Convert.ToDecimal((object)r.DescontoPercentual, CultureInfo.InvariantCulture),
+        ValorPeriodoCentavos: Convert.ToInt64((object)r.ValorPeriodoCentavos, CultureInfo.InvariantCulture),
+        EquivalenteMensalCentavos: 0,
+        DataInicio: DateN((object?)r.DataInicio),
+        DiaVencimento: IntN((object?)r.DiaVencimento),
+        PeriodoTesteDias: Convert.ToInt32((object)r.PeriodoTesteDias, CultureInfo.InvariantCulture),
+        NumeroParcelas: IntN((object?)r.NumeroParcelas),
+        Status: (string)r.Status,
+        CriadoEm: DateN((object?)r.CriadoEm)!.Value);
+
+    private static ContratoDetalheResult MapContratoDetalhe(dynamic r) => new(
+        Id: (Guid)r.Id,
+        LicencaId: (Guid)r.LicencaId,
+        ClienteFinalId: GuidN((object?)r.ClienteFinalId),
+        ClienteNome: (string)r.ClienteNome,
+        ClienteDocumento: Str((object?)r.ClienteDocumento),
+        ClienteContato: Str((object?)r.ClienteContato),
+        AplicativoTitulo: Str((object?)r.AplicativoTitulo),
+        LicencaAtivo: BoolN((object?)r.LicencaAtivo),
+        LicencaVigenciaFim: DateN((object?)r.LicencaVigenciaFim),
+        Tipo: (string)r.Tipo,
+        Periodicidade: Str((object?)r.Periodicidade),
+        CicloPorExtenso: string.Empty,
+        TipoContagem: Str((object?)r.TipoContagem),
+        QuantidadeContratada: Convert.ToInt32((object)r.QuantidadeContratada, CultureInfo.InvariantCulture),
+        PrecoUnitarioCentavos: LongN((object?)r.PrecoUnitarioCentavos),
+        DescontoPercentual: Convert.ToDecimal((object)r.DescontoPercentual, CultureInfo.InvariantCulture),
+        ValorPeriodoCentavos: Convert.ToInt64((object)r.ValorPeriodoCentavos, CultureInfo.InvariantCulture),
+        EquivalenteMensalCentavos: 0,
+        DataInicio: DateN((object?)r.DataInicio),
+        DiaVencimento: IntN((object?)r.DiaVencimento),
+        PeriodoTesteDias: Convert.ToInt32((object)r.PeriodoTesteDias, CultureInfo.InvariantCulture),
+        NumeroParcelas: IntN((object?)r.NumeroParcelas),
+        GerarPrimeiroTituloAutomatico: Convert.ToBoolean((object)r.GerarPrimeiroTituloAutomatico, CultureInfo.InvariantCulture),
+        PoliticaPosQuitacao: Str((object?)r.PoliticaPosQuitacao),
+        RegraAmpliacao: Str((object?)r.RegraAmpliacao),
+        RegraTransferencia: Str((object?)r.RegraTransferencia),
+        PoliticaDevolucao: Str((object?)r.PoliticaDevolucao),
+        ReferenciaFiscal: Str((object?)r.ReferenciaFiscal),
+        Status: (string)r.Status,
+        ReguaDiasCarencia: IntN((object?)r.ReguaDiasCarencia),
+        ReguaDiasAteRestrito: IntN((object?)r.ReguaDiasAteRestrito),
+        ReguaDiasAteSuspensao: IntN((object?)r.ReguaDiasAteSuspensao),
+        ReguaPrazoXDias: IntN((object?)r.ReguaPrazoXDias),
+        CriadoEm: DateN((object?)r.CriadoEm)!.Value);
+
+    private static EventoTrilhaResult MapEvento(dynamic r) => new(
+        Id: (Guid)r.Id,
+        TipoEvento: (string)r.TipoEvento,
+        Descricao: Str((object?)r.Descricao),
+        Ator: (string)r.Ator,
+        CriadoEm: DateN((object?)r.CriadoEm)!.Value);
 
     private static ContratoResult Enriquecer(ContratoResult r) => r with
     {
