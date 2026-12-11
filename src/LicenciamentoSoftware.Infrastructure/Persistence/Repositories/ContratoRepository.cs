@@ -50,7 +50,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         using var conn = _factory.CreateConnection();
         var rows = await conn.QueryAsync<dynamic>(
             new CommandDefinition(sql, cancellationToken: ct));
-        return rows.Select(r => MapRegua(r)).ToList();
+        return rows.Select(MapRegua).ToList();
     }
 
     public async Task<ReguaSugestaoResult?> BuscarReguaGlobalAsync(
@@ -130,7 +130,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         var rows = await conn.QueryAsync<dynamic>(
             new CommandDefinition(sql,
                 new { IdCliente = idCliente }, cancellationToken: ct));
-        return rows.Select(r => MapLicenca(r)).ToList();
+        return rows.Select(MapLicenca).ToList();
     }
 
     public async Task<bool> LicencaJaTemContratoAsync(
@@ -200,7 +200,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         var rows = await conn.QueryAsync<dynamic>(
             new CommandDefinition(sqlItens, param, cancellationToken: ct));
         var itens = rows
-            .Select(r => Enriquecer(MapContrato(r)))
+            .Select(MapContrato)
+            .Select(r => Enriquecer(r))
             .ToList();
         return new PagedResult<ContratoResult>(itens, total, pagina, tamanhoPagina);
     }
@@ -288,7 +289,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             new CommandDefinition(sql,
                 new { IdCliente = idCliente, ContratoId = contratoId },
                 cancellationToken: ct));
-        return rows.Select(r => MapEvento(r)).ToList();
+        return rows.Select(MapEvento).ToList();
     }
 
     public async Task InserirContratoAsync(
