@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using LicenciamentoSoftware.Application.Abstractions;
 using LicenciamentoSoftware.Application.Common;
@@ -143,9 +144,12 @@ public static class GeracaoTitulos
                 titulo.Numero,
                 titulo.Tipo,
                 titulo.ValorCentavos,
-                Vencimento = titulo.Vencimento.ToString("yyyy-MM-dd"),
-                PeriodoInicio = titulo.PeriodoInicio?.ToString("yyyy-MM-dd"),
-                PeriodoFim = titulo.PeriodoFim?.ToString("yyyy-MM-dd"),
+                Vencimento = titulo.Vencimento.ToString(
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                PeriodoInicio = titulo.PeriodoInicio?.ToString(
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                PeriodoFim = titulo.PeriodoFim?.ToString(
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture),
                 titulo.QuantidadeFotografada,
                 titulo.PrecoUnitarioCentavos,
                 titulo.MesesFotografados,
