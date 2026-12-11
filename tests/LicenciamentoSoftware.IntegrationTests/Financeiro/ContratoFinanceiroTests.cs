@@ -73,7 +73,11 @@ public class ContratoFinanceiroTests : IDisposable
         var licenca = SemearLicenca(conn, vendedor);
         var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
         (await repo.ModuloFinanceiroAtivoAsync(vendedor.Cliente)).Should().BeTrue();
-        licenca.Should().NotBeEmpty();
+        var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
+        lic.Should().NotBeNull();
+        lic!.Id.Should().Be(licenca);
+        lic.Ativo.Should().BeTrue();
+        (await repo.LicencaJaTemContratoAsync(licenca)).Should().BeFalse();
     }
 
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
