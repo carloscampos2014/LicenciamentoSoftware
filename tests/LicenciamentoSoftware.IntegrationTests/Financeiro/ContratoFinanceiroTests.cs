@@ -180,23 +180,46 @@ public class ContratoFinanceiroTests : IDisposable
 
 
     [Fact]
-    public void DiagnosticoSqlLicenca()
+    public async Task DiagnosticoQueryDinamica()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
 
-        var total = conn.QuerySingle<int>(
-            @"SELECT COUNT(*)
-              FROM licenca l
-              JOIN cliente_final cf ON cf.id = l.id_cliente_final
-              JOIN aplicacao a      ON a.id = l.id_aplicativo
-              LEFT JOIN licenca_usuarios   lu ON lu.licenca_id = l.id
-              LEFT JOIN licenca_instalacao li ON li.licenca_id = l.id
-              LEFT JOIN licenca_periodo    lp ON lp.licenca_id = l.id
-              WHERE l.id = @LicencaId AND l.id_cliente = @IdCliente",
-            new { LicencaId = licenca, IdCliente = vendedor.Cliente });
-        total.Should().Be(1);
+        const string sql = """
+            SELECT l.id                 AS "Id",
+                   a.titulo             AS "AplicativoTitulo",
+                   cf.id                AS "ClienteFinalId",
+                   cf.razao_social      AS "ClienteFinalRazaoSocial",
+                   cf.numero_inscricao  AS "ClienteFinalDocumento",
+                   cf.email             AS "ClienteFinalEmail",
+                   l.ativo              AS "Ativo",
+                   CASE WHEN lu.licenca_id IS NOT NULL THEN 'usuario'
+                        WHEN li.licenca_id IS NOT NULL THEN 'instalacao'
+                   END                  AS "TipoContagemSugerido",
+                   COALESCE(lu.quantidade_maxima, li.quantidade_maxima)
+                                        AS "QuantidadeSugerida",
+                   lp.data_fim          AS "VigenciaFim"
+            FROM licenca l
+            JOIN cliente_final cf ON cf.id = l.id_cliente_final
+            JOIN aplicacao a      ON a.id = l.id_aplicativo
+            LEFT JOIN licenca_usuarios   lu ON lu.licenca_id = l.id
+            LEFT JOIN licenca_instalacao li ON li.licenca_id = l.id
+            LEFT JOIN licenca_periodo    lp ON lp.licenca_id = l.id
+            WHERE l.id = @LicencaId AND l.id_cliente = @IdCliente
+            LIMIT 1
+            """;
+        var factory = new DbConnectionFactory(_connectionString);
+        using var conexao = factory.CreateConnection();
+        var row = await conexao.QueryFirstOrDefaultAsync<dynamic>(
+            new CommandDefinition(sql,
+                new { IdCliente = vendedor.Cliente, LicencaId = licenca }));
+        row.Should().NotBeNull();
+        var r = (IDictionary<string, object>)row!;
+        r.Keys.Should().Contain("Id");
+        ((Guid)r["Id"]).Should().Be(licenca);
+        ((string)r["AplicativoTitulo"]).Should().Be("Aplicação Teste");
+        ((bool)r["Ativo"]).Should().BeTrue();
     }
 
     [Fact(Skip = "diagnostico CI temporario")]
