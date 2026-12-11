@@ -1,4 +1,6 @@
+using System.Globalization;
 using Dapper;
+using LicenciamentoSoftware.Application.Financeiro.Results;
 using FluentAssertions;
 using LicenciamentoSoftware.Application.Financeiro.Commands;
 using LicenciamentoSoftware.Application.Financeiro.Handlers;
@@ -67,7 +69,7 @@ public class ContratoFinanceiroTests : IDisposable
     [Fact]
     public async Task T111_SeisPeriodicidades_ValorGravadoPelaFormula()
     {
-        // BISECT TEMPORARIO: replica crua, todos os campos.
+        // BISECT TEMPORARIO: replica + construcao do result igual ao repo.
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
@@ -96,22 +98,40 @@ public class ContratoFinanceiroTests : IDisposable
             """;
         var row = await conn.QueryFirstOrDefaultAsync<dynamic>(
             new CommandDefinition(sql,
-                new { IdCliente = vendedor.Cliente, LicencaId = licenca }));
+                new { IdCliente = vendedor.Cliente, LicencaId = licenca },
+                cancellationToken: default));
         ((object?)row).Should().NotBeNull();
-        ((Guid)row!.Id).Should().Be(licenca);
-        ((string)row.AplicativoTitulo).Should().Be("Aplicação Teste");
-        ((Guid)row.ClienteFinalId).Should().NotBeEmpty();
-        ((string)row.ClienteFinalRazaoSocial).Should().Be("Cliente Final Teste");
-        ((string)row.ClienteFinalDocumento).Should().NotBeNullOrEmpty();
-        ((string)row.ClienteFinalEmail).Should().Contain("@teste.local");
-        ((bool)row.Ativo).Should().BeTrue();
-        object? tipo = row.TipoContagemSugerido;
-        (tipo is null or DBNull).Should().BeTrue();
-        object? qtd = row.QuantidadeSugerida;
-        (qtd is null or DBNull).Should().BeTrue();
-        object? vig = row.VigenciaFim;
-        (vig is null or DBNull).Should().BeTrue();
+        var lic = MapLicencaReplica(row!);
+        lic.Id.Should().Be(licenca);
+        lic.Ativo.Should().BeTrue();
+        lic.TipoContagemSugerido.Should().BeNull();
+        lic.QuantidadeSugerida.Should().BeNull();
+        lic.VigenciaFim.Should().BeNull();
     }
+
+    private static bool EhNuloReplica(object? v) => v is null or DBNull;
+    private static string? StrReplica(object? v) => v as string;
+    private static int? IntNReplica(object? v) =>
+        EhNuloReplica(v) ? null : Convert.ToInt32(v, CultureInfo.InvariantCulture);
+    private static DateTime? DateNReplica(object? v) => v switch
+    {
+        null or DBNull => null,
+        DateTime dt => dt,
+        DateOnly d => d.ToDateTime(TimeOnly.MinValue),
+        _ => Convert.ToDateTime(v, CultureInfo.InvariantCulture),
+    };
+
+    private static LicencaDisponivelResult MapLicencaReplica(dynamic r) => new(
+        Id: (Guid)r.Id,
+        AplicativoTitulo: (string)r.AplicativoTitulo,
+        ClienteFinalId: (Guid)r.ClienteFinalId,
+        ClienteFinalRazaoSocial: (string)r.ClienteFinalRazaoSocial,
+        ClienteFinalDocumento: (string)r.ClienteFinalDocumento,
+        ClienteFinalEmail: (string)r.ClienteFinalEmail,
+        Ativo: Convert.ToBoolean(r.Ativo, CultureInfo.InvariantCulture),
+        TipoContagemSugerido: StrReplica(r.TipoContagemSugerido),
+        QuantidadeSugerida: IntNReplica(r.QuantidadeSugerida),
+        VigenciaFim: DateNReplica(r.VigenciaFim));
 
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
     // gravados; segundo contrato na mesma licença rejeitado mesmo
