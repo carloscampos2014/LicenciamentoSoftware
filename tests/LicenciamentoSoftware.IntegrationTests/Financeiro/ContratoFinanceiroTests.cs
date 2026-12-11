@@ -64,7 +64,7 @@ public class ContratoFinanceiroTests : IDisposable
 
     // T1.1.1 + T1.2.1 — As seis periodicidades cadastram e o valor
     // gravado é quantidade x unitário x meses (sem desconto aqui).
-    [Fact(Skip = "diagnostico CI temporario")]
+    [Fact]
     public async Task T111_SeisPeriodicidades_ValorGravadoPelaFormula()
     {
         using var conn = Abrir();
@@ -115,7 +115,7 @@ public class ContratoFinanceiroTests : IDisposable
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
     // gravados; segundo contrato na mesma licença rejeitado mesmo
     // após cancelamento; licença de outro vendedor invisível.
-    [Fact(Skip = "diagnostico CI temporario")]
+    [Fact]
     public async Task T113_ReguaEscolhasTrilhaEUmContratoPorLicenca()
     {
         using var conn = Abrir();
@@ -133,7 +133,6 @@ public class ContratoFinanceiroTests : IDisposable
         contrato.ValorPeriodoCentavos.Should().Be(270_000);
         contrato.PrecoUnitarioCentavos.Should().Be(5_000);
         contrato.DescontoPercentual.Should().Be(10m);
-        return; // diagnostico CI temporario
 
         // Régua do contrato gravada a partir da sugestão anual (0.1).
         conn.QuerySingle<int>(
@@ -178,20 +177,6 @@ public class ContratoFinanceiroTests : IDisposable
             .Should().BeOfType<CriarContratoResult.LicencaNaoEncontrada>();
     }
 
-
-    [Fact]
-    public async Task DiagnosticoLeiturasCriacao()
-    {
-        using var conn = Abrir();
-        var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
-        var licenca = SemearLicenca(conn, vendedor);
-        var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
-
-        (await repo.ModuloFinanceiroAtivoAsync(vendedor.Cliente)).Should().BeTrue();
-        var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
-        lic.Should().NotBeNull();
-        lic!.Ativo.Should().BeTrue();
-    }
 
     [Fact]
     public async Task FlagDesligada_ModuloInativoENadaGravado()
