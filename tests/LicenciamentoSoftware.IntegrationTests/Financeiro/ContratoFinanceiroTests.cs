@@ -129,9 +129,9 @@ public class ContratoFinanceiroTests : IDisposable
         ClienteFinalDocumento: (string)r.ClienteFinalDocumento,
         ClienteFinalEmail: (string)r.ClienteFinalEmail,
         Ativo: Convert.ToBoolean(r.Ativo, CultureInfo.InvariantCulture),
-        TipoContagemSugerido: StrReplica(r.TipoContagemSugerido),
-        QuantidadeSugerida: IntNReplica(r.QuantidadeSugerida),
-        VigenciaFim: DateNReplica(r.VigenciaFim));
+        TipoContagemSugerido: null,
+        QuantidadeSugerida: null,
+        VigenciaFim: null);
 
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
     // gravados; segundo contrato na mesma licença rejeitado mesmo
