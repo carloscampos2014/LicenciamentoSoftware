@@ -177,7 +177,7 @@ public class ContratoFinanceiroTests : IDisposable
             .Should().BeOfType<CriarContratoResult.LicencaNaoEncontrada>();
     }
 
-    [Fact(Skip = "diagnostico CI temporario")]
+    [Fact]
     public async Task FlagDesligada_ModuloInativoENadaGravado()
     {
         using var conn = Abrir();
