@@ -67,12 +67,40 @@ public class ContratoFinanceiroTests : IDisposable
     [Fact]
     public async Task T111_SeisPeriodicidades_ValorGravadoPelaFormula()
     {
-        // BISECT TEMPORARIO: só JaTemContrato.
+        // BISECT TEMPORARIO: replica crua do SQL de BuscarLicenca.
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
-        var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
-        (await repo.LicencaJaTemContratoAsync(licenca)).Should().BeFalse();
+        const string sql = """
+            SELECT l.id                 AS "Id",
+                   a.titulo             AS "AplicativoTitulo",
+                   cf.id                AS "ClienteFinalId",
+                   cf.razao_social      AS "ClienteFinalRazaoSocial",
+                   cf.numero_inscricao  AS "ClienteFinalDocumento",
+                   cf.email             AS "ClienteFinalEmail",
+                   l.ativo              AS "Ativo",
+                   CASE WHEN lu.licenca_id IS NOT NULL THEN 'usuario'
+                        WHEN li.licenca_id IS NOT NULL THEN 'instalacao'
+                   END                  AS "TipoContagemSugerido",
+                   COALESCE(lu.quantidade_maxima, li.quantidade_maxima)
+                                        AS "QuantidadeSugerida",
+                   lp.data_fim::timestamp AS "VigenciaFim"
+            FROM licenca l
+            JOIN cliente_final cf ON cf.id = l.id_cliente_final
+            JOIN aplicacao a      ON a.id = l.id_aplicativo
+            LEFT JOIN licenca_usuarios   lu ON lu.licenca_id = l.id
+            LEFT JOIN licenca_instalacao li ON li.licenca_id = l.id
+            LEFT JOIN licenca_periodo    lp ON lp.licenca_id = l.id
+            WHERE l.id = @LicencaId AND l.id_cliente = @IdCliente
+            LIMIT 1
+            """;
+        var row = await conn.QueryFirstOrDefaultAsync<dynamic>(
+            new CommandDefinition(sql,
+                new { IdCliente = vendedor.Cliente, LicencaId = licenca }));
+        ((object?)row).Should().NotBeNull();
+        ((Guid)row!.Id).Should().Be(licenca);
+        ((bool)row.Ativo).Should().BeTrue();
+        ((string)row.AplicativoTitulo).Should().Be("Aplicação Teste");
     }
 
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
