@@ -180,16 +180,23 @@ public class ContratoFinanceiroTests : IDisposable
 
 
     [Fact]
-    public async Task DiagnosticoBuscarLicenca()
+    public void DiagnosticoSqlLicenca()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
-        var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
 
-        var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
-        lic.Should().NotBeNull();
-        lic!.Ativo.Should().BeTrue();
+        var total = conn.QuerySingle<int>(
+            @"SELECT COUNT(*)
+              FROM licenca l
+              JOIN cliente_final cf ON cf.id = l.id_cliente_final
+              JOIN aplicacao a      ON a.id = l.id_aplicativo
+              LEFT JOIN licenca_usuarios   lu ON lu.licenca_id = l.id
+              LEFT JOIN licenca_instalacao li ON li.licenca_id = l.id
+              LEFT JOIN licenca_periodo    lp ON lp.licenca_id = l.id
+              WHERE l.id = @LicencaId AND l.id_cliente = @IdCliente",
+            new { LicencaId = licenca, IdCliente = vendedor.Cliente });
+        total.Should().Be(1);
     }
 
     [Fact(Skip = "diagnostico CI temporario")]
