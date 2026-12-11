@@ -191,7 +191,7 @@ public class ContratoFinanceiroTests : IDisposable
             var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
             Console.WriteLine($"::error::licenca={(lic is null ? "null" : lic.AplicativoTitulo + "/" + lic.Ativo)}");
             var regua = await repo.BuscarReguaGlobalAsync("anual");
-            Console.WriteLine($"::error::regua={(regua is null ? "null" : regua.DiasAteSuspensao.ToString())}");
+            Console.WriteLine($"::error::regua={(regua is null ? "null" : regua.DiasAteSuspensao.ToString(System.Globalization.CultureInfo.InvariantCulture))}");
             var resultado = await CriarContratoAsync(Comando(
                 vendedor.Cliente, licenca, "assinatura", "anual",
                 quantidade: 5, precoUnitarioCentavos: 5_000,
