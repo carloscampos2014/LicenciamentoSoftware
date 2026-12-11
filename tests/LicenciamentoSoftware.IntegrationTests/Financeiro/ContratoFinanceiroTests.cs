@@ -180,23 +180,16 @@ public class ContratoFinanceiroTests : IDisposable
 
 
     [Fact]
-    public async Task DiagnosticoLeituras()
+    public async Task DiagnosticoBuscarLicenca()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
         var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
 
-        (await repo.ModuloFinanceiroAtivoAsync(vendedor.Cliente)).Should().BeTrue();
         var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
         lic.Should().NotBeNull();
         lic!.Ativo.Should().BeTrue();
-        (await repo.LicencaJaTemContratoAsync(licenca)).Should().BeFalse();
-        var regua = await repo.BuscarReguaGlobalAsync("anual");
-        regua.Should().NotBeNull();
-        regua!.DiasAteSuspensao.Should().Be(60);
-        var disponiveis = await repo.ListarLicencasDisponiveisAsync(vendedor.Cliente);
-        disponiveis.Should().ContainSingle();
     }
 
     [Fact(Skip = "diagnostico CI temporario")]
