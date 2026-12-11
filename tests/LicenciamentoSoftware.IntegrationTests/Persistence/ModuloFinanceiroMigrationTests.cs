@@ -235,7 +235,10 @@ public class ModuloFinanceiroMigrationTests : IDisposable
             .OrderBy(n => n, StringComparer.Ordinal)
             .Where(n => somenteV012
                 ? n.Contains("V012", StringComparison.Ordinal)
-                : !excluirV012 || !n.Contains("V012", StringComparison.Ordinal))
+                    || n.Contains("V013", StringComparison.Ordinal)
+                : !excluirV012
+                    || (!n.Contains("V012", StringComparison.Ordinal)
+                        && !n.Contains("V013", StringComparison.Ordinal)))
             .ToList();
 
         scripts.Should().NotBeEmpty();

@@ -45,6 +45,8 @@ builder.Services.AddSingleton(sp =>
     sp.GetRequiredService<ApiHttpClientFactory>().Totp);
 builder.Services.AddSingleton(sp =>
     sp.GetRequiredService<ApiHttpClientFactory>().Cliente);
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<ApiHttpClientFactory>().Financeiro);
 
 // Autenticação — JwtAuthStateProvider como Singleton para ter acesso
 // à mesma ApiHttpClientFactory e atualizar os tokens

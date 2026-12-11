@@ -10,6 +10,8 @@ using LicenciamentoSoftware.Application.ClienteFinal.Handlers;
 using LicenciamentoSoftware.Application.Jobs;
 using LicenciamentoSoftware.Application.Dashboard.Abstractions;
 using LicenciamentoSoftware.Application.Dashboard.Handlers;
+using LicenciamentoSoftware.Application.Financeiro.Abstractions;
+using LicenciamentoSoftware.Application.Financeiro.Handlers;
 using LicenciamentoSoftware.Application.Licenca.Abstractions;
 using LicenciamentoSoftware.Application.Licenca.Handlers;using LicenciamentoSoftware.Application.TipoLicenca.Abstractions;
 using LicenciamentoSoftware.Application.TipoLicenca.Handlers;
@@ -181,6 +183,7 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<IClienteRepository, ClienteRepository>();
         services.AddScoped<IUsuarioGestaoRepository, UsuarioGestaoRepository>();
         services.AddScoped<IClienteFinalRepository, ClienteFinalRepository>();
+        services.AddScoped<IContratoRepository, ContratoRepository>();
         services.AddScoped<IAplicacaoRepository, AplicacaoRepository>();
         services.AddScoped<ITipoLicencaRepository, TipoLicencaRepository>();
         // Fase 6 — repositórios de licença
@@ -337,6 +340,13 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<DesativarClienteFinalHandler>();
         services.AddScoped<BuscarClienteFinalPorIdHandler>();
         services.AddScoped<ListarClientesFinaisHandler>();
+        // Financeiro (Fase 1, tarefas 1.1/1.2)
+        services.AddScoped<ObterStatusFinanceiroHandler>();
+        services.AddScoped<ListarLicencasDisponiveisHandler>();
+        services.AddScoped<ListarContratosHandler>();
+        services.AddScoped<CriarContratoHandler>();
+        services.AddScoped<BuscarContratoPorIdHandler>();
+        services.AddScoped<ListarTrilhaContratoHandler>();
         // Aplicacao
         services.AddScoped<CriarAplicacaoHandler>();
         services.AddScoped<AtualizarAplicacaoHandler>();
