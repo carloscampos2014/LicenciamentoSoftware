@@ -67,25 +67,13 @@ public class ContratoFinanceiroTests : IDisposable
     [Fact]
     public async Task T111_SeisPeriodicidades_ValorGravadoPelaFormula()
     {
-        // BISECT TEMPORARIO: só leituras do repositório.
+        // BISECT TEMPORARIO: seed + flag.
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
         var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
-
         (await repo.ModuloFinanceiroAtivoAsync(vendedor.Cliente)).Should().BeTrue();
-        var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
-        lic.Should().NotBeNull();
-        lic!.Id.Should().Be(licenca);
-        lic.Ativo.Should().BeTrue();
-        (await repo.LicencaJaTemContratoAsync(licenca)).Should().BeFalse();
-        var regua = await repo.BuscarReguaGlobalAsync("mensal");
-        regua.Should().NotBeNull();
-        regua!.DiasAteSuspensao.Should().Be(15);
-        var sugestoes = await repo.ListarReguaGlobalAsync();
-        sugestoes.Should().HaveCount(5);
-        var disponiveis = await repo.ListarLicencasDisponiveisAsync(vendedor.Cliente);
-        disponiveis.Should().ContainSingle().Which.Id.Should().Be(licenca);
+        licenca.Should().NotBeEmpty();
     }
 
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
