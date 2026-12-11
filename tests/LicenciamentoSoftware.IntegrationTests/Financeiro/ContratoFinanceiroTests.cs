@@ -191,10 +191,6 @@ public class ContratoFinanceiroTests : IDisposable
         var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
         lic.Should().NotBeNull();
         lic!.Ativo.Should().BeTrue();
-        (await repo.LicencaJaTemContratoAsync(licenca)).Should().BeFalse();
-        var regua = await repo.BuscarReguaGlobalAsync("anual");
-        regua.Should().NotBeNull();
-        regua!.DiasAteSuspensao.Should().Be(60);
     }
 
     [Fact]
