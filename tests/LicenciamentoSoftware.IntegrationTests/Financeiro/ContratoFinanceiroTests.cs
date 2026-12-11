@@ -115,7 +115,7 @@ public class ContratoFinanceiroTests : IDisposable
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
     // gravados; segundo contrato na mesma licença rejeitado mesmo
     // após cancelamento; licença de outro vendedor invisível.
-    [Fact(Skip = "diagnostico CI temporario")]
+    [Fact]
     public async Task T113_ReguaEscolhasTrilhaEUmContratoPorLicenca()
     {
         using var conn = Abrir();
