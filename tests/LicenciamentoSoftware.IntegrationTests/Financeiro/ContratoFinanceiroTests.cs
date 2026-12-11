@@ -214,8 +214,8 @@ public class ContratoFinanceiroTests : IDisposable
         var row = await conexao.QueryFirstOrDefaultAsync<dynamic>(
             new CommandDefinition(sql,
                 new { IdCliente = vendedor.Cliente, LicencaId = licenca }));
-        row.Should().NotBeNull();
         var r = (IDictionary<string, object>)row!;
+        r.Should().NotBeNull();
         r.Keys.Should().Contain("Id");
         ((Guid)r["Id"]).Should().Be(licenca);
         ((string)r["AplicativoTitulo"]).Should().Be("Aplicação Teste");
