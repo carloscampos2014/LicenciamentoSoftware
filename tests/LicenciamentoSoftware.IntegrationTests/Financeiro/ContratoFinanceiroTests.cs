@@ -180,35 +180,23 @@ public class ContratoFinanceiroTests : IDisposable
 
 
     [Fact]
-    public async Task DiagnosticoCriacaoCompleta()
+    public async Task DiagnosticoLeituras()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
-        try
-        {
-            var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
-            var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
-            Console.WriteLine($"::error::licenca={(lic is null ? "null" : lic.AplicativoTitulo + "/" + lic.Ativo)}");
-            var regua = await repo.BuscarReguaGlobalAsync("anual");
-            Console.WriteLine($"::error::regua={(regua is null ? "null" : regua.DiasAteSuspensao.ToString(System.Globalization.CultureInfo.InvariantCulture))}");
-            var resultado = await CriarContratoAsync(Comando(
-                vendedor.Cliente, licenca, "assinatura", "anual",
-                quantidade: 5, precoUnitarioCentavos: 5_000,
-                descontoPercentual: 10m));
-            Console.WriteLine($"::error::resultado={resultado.GetType().Name}");
-            if (resultado is CriarContratoResult.Invalido invalido)
-                Console.WriteLine($"::error::erros={string.Join(" | ", invalido.Erros)}");
-            if (resultado is CriarContratoResult.Sucesso sucesso)
-                Console.WriteLine($"::error::valor={sucesso.Contrato.ValorPeriodoCentavos}");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"::error::excecao={ex.GetType().FullName}: {ex.Message.Replace("\n", " ")}");
-            if (ex.InnerException is not null)
-                Console.WriteLine($"::error::inner={ex.InnerException.GetType().FullName}: {ex.InnerException.Message.Replace("\n", " ")}");
-            throw;
-        }
+        var repo = new ContratoRepository(new DbConnectionFactory(_connectionString));
+
+        (await repo.ModuloFinanceiroAtivoAsync(vendedor.Cliente)).Should().BeTrue();
+        var lic = await repo.BuscarLicencaDoVendedorAsync(vendedor.Cliente, licenca);
+        lic.Should().NotBeNull();
+        lic!.Ativo.Should().BeTrue();
+        (await repo.LicencaJaTemContratoAsync(licenca)).Should().BeFalse();
+        var regua = await repo.BuscarReguaGlobalAsync("anual");
+        regua.Should().NotBeNull();
+        regua!.DiasAteSuspensao.Should().Be(60);
+        var disponiveis = await repo.ListarLicencasDisponiveisAsync(vendedor.Cliente);
+        disponiveis.Should().ContainSingle();
     }
 
     [Fact(Skip = "diagnostico CI temporario")]
