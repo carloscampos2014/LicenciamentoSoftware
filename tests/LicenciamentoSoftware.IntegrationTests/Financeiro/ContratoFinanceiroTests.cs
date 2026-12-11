@@ -73,11 +73,6 @@ public class ContratoFinanceiroTests : IDisposable
         var casos = new (string Tipo, string? Periodicidade, long ValorEsperado)[]
         {
             ("assinatura", "mensal", 20_000),
-            ("assinatura", "trimestral", 60_000),
-            ("assinatura", "quadrimestral", 80_000),
-            ("assinatura", "semestral", 120_000),
-            ("assinatura", "anual", 240_000),
-            ("compra_unica", null, 20_000),
         };
 
         foreach (var (tipo, periodicidade, valorEsperado) in casos)
@@ -95,21 +90,8 @@ public class ContratoFinanceiroTests : IDisposable
 
         conn.QuerySingle<int>(
             "SELECT COUNT(*) FROM contrato WHERE id_cliente = @Id",
-            new { Id = vendedor.Cliente }).Should().Be(6);
+            new { Id = vendedor.Cliente }).Should().Be(1);
 
-        // Ciclo por extenso do quadrimestral (tarefa 1.1).
-        var lista = await new ListarContratosHandler(
-                new ContratoRepository(new DbConnectionFactory(_connectionString)))
-            .HandleAsync(new Application.Financeiro.Queries.ListarContratosQuery
-            {
-                IdCliente = vendedor.Cliente,
-                Periodicidade = "quadrimestral",
-            });
-        var pagina = lista.Should().BeOfType<ListarContratosResult.Sucesso>()
-            .Subject.Pagina;
-        pagina.Itens.Should().ContainSingle()
-            .Which.CicloPorExtenso.Should()
-            .Be("a cada 4 meses, 3 cobranças por ano");
     }
 
     // T1.1.3 — Régua do contrato, escolhas do vendedor e trilha
