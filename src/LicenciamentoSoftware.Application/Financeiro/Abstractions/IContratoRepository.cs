@@ -28,6 +28,18 @@ public sealed class TituloJaGeradoException : Exception
         : base("Título deste período já foi gerado.") { }
 }
 
+/// <summary>
+/// Lançada quando a trigger de saldo da V012 rejeita a baixa
+/// (acima do saldo do título, estorno acima do total baixado ou
+/// título cancelado). O handler traduz para erro de domínio
+/// limpo — nunca 500 (decisão D5: excedente é conciliação da
+/// Fase 4, não baixa).
+/// </summary>
+public sealed class BaixaRejeitadaException : Exception
+{
+    public BaixaRejeitadaException(string mensagem) : base(mensagem) { }
+}
+
 public interface IContratoRepository
 {
     /// <summary>Flag do módulo financeiro do vendedor (cliente).</summary>
@@ -123,4 +135,75 @@ public interface IContratoRepository
         Guid contratoId, Guid tituloId, string tipoEvento, string descricao,
         Guid? atorUsuarioId, string? dadosDepoisJson,
         CancellationToken ct = default);
+
+    // -----------------------------------------------------------------
+    // Baixas e estorno (tarefa 1.4, decisão D5). Leitura sempre
+    // tenant-scoped: título/baixa de outro vendedor é null.
+    // -----------------------------------------------------------------
+
+    /// <summary>Título do vendedor com saldo e situação exibida.</summary>
+    Task<TituloResult?> BuscarTituloDoVendedorAsync(
+        Guid idCliente, Guid tituloId, CancellationToken ct = default);
+
+    /// <summary>Baixa/estorno do vendedor, com o contrato do título.</summary>
+    Task<BaixaResult?> BuscarBaixaDoVendedorAsync(
+        Guid idCliente, Guid baixaId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Histórico de baixas e estornos de um título do vendedor, em
+    /// ordem de lançamento. Título de outro vendedor: lista vazia.
+    /// </summary>
+    Task<IReadOnlyList<BaixaResult>> ListarBaixasDoTituloAsync(
+        Guid idCliente, Guid tituloId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Grava o lançamento (baixa positiva ou estorno negativo) na
+    /// transação da unidade de trabalho e devolve o id. A trigger
+    /// da V012 mantém o status do título e rejeita excesso.
+    /// </summary>
+    /// <exception cref="BaixaRejeitadaException">
+    /// Saldo excedido, estorno acima do baixado ou título cancelado.
+    /// </exception>
+    Task<Guid> InserirBaixaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, string tipo, long valorCentavos,
+        DateTime dataBaixa, string? formaRecebimento, string origem,
+        string? observacao, Guid? registradoPor, Guid? estornoDeId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Títulos de período quitados do contrato, em ordem de número,
+    /// lidos na transação (depois do lançamento) para o recálculo
+    /// da vigência derivada (seção 4.3). DataQuitacao é a data da
+    /// baixa que completou o valor do título.
+    /// </summary>
+    Task<IReadOnlyList<Domain.ValueObjects.TituloQuitado>>
+        ListarTitulosQuitadosAsync(
+            IDbConnection connection, IDbTransaction transaction,
+            Guid contratoId, CancellationToken ct = default);
+
+    /// <summary>
+    /// True se todos os títulos da compra única estão quitados
+    /// (e existe ao menos um), lido na transação — última quitação
+    /// torna a licença definitiva e encerra o contrato (1.4).
+    /// </summary>
+    Task<bool> CompraUnicaQuitadaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Move a vigência técnica da licença (licenca_periodo) para o
+    /// fim derivado dos títulos quitados, na transação. Cria a
+    /// linha se a licença ainda não tem período; se tem, só o
+    /// data_fim muda — o financeiro é quem move a vigência (4.3).
+    /// </summary>
+    Task AtualizarVigenciaLicencaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid licencaId, DateTime dataInicio, DateTime dataFim,
+        CancellationToken ct = default);
+
+    /// <summary>Status do contrato (encerrar na compra única quitada; reabrir no estorno).</summary>
+    Task AtualizarStatusContratoAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string status, CancellationToken ct = default);
 }

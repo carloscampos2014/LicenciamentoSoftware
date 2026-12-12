@@ -537,6 +537,202 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             transaction: transaction, cancellationToken: ct));
     }
 
+    // -----------------------------------------------------------------
+    // Baixas e estorno (tarefa 1.4, decisão D5). Baixa imutável;
+    // correção é lançamento de estorno. A trigger da V012 mantém o
+    // status do título e rejeita excesso — aqui a rejeição vira
+    // BaixaRejeitadaException para o handler responder limpo.
+    // -----------------------------------------------------------------
+    private const string SqlBaixa = """
+        SELECT b.id                  AS "Id",
+               b.titulo_id           AS "TituloId",
+               t.contrato_id         AS "ContratoId",
+               b.tipo                AS "Tipo",
+               b.valor_centavos      AS "ValorCentavos",
+               b.data_baixa::timestamp AS "DataBaixa",
+               b.forma_recebimento   AS "FormaRecebimento",
+               b.origem              AS "Origem",
+               b.observacao          AS "Observacao",
+               b.registrado_por      AS "RegistradoPor",
+               b.estorno_de_id       AS "EstornoDeId",
+               b.criado_em           AS "CriadoEm"
+        FROM baixa b
+        JOIN titulo t   ON t.id = b.titulo_id
+        JOIN contrato c ON c.id = t.contrato_id
+        """;
+
+    public async Task<TituloResult?> BuscarTituloDoVendedorAsync(
+        Guid idCliente, Guid tituloId, CancellationToken ct = default)
+    {
+        var sql = SqlTitulo + "\n"
+            + "WHERE c.id_cliente = @IdCliente AND t.id = @TituloId\n"
+            + "LIMIT 1";
+        using var conn = _factory.CreateConnection();
+        return await conn.QueryFirstOrDefaultAsync<TituloResult>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, TituloId = tituloId },
+                cancellationToken: ct));
+    }
+
+    public async Task<BaixaResult?> BuscarBaixaDoVendedorAsync(
+        Guid idCliente, Guid baixaId, CancellationToken ct = default)
+    {
+        var sql = SqlBaixa + "\n"
+            + "WHERE c.id_cliente = @IdCliente AND b.id = @BaixaId\n"
+            + "LIMIT 1";
+        using var conn = _factory.CreateConnection();
+        return await conn.QueryFirstOrDefaultAsync<BaixaResult>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, BaixaId = baixaId },
+                cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<BaixaResult>> ListarBaixasDoTituloAsync(
+        Guid idCliente, Guid tituloId, CancellationToken ct = default)
+    {
+        var sql = SqlBaixa + "\n"
+            + "WHERE c.id_cliente = @IdCliente AND b.titulo_id = @TituloId\n"
+            + "ORDER BY b.criado_em, b.id";
+        using var conn = _factory.CreateConnection();
+        var itens = await conn.QueryAsync<BaixaResult>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, TituloId = tituloId },
+                cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    public async Task<Guid> InserirBaixaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, string tipo, long valorCentavos,
+        DateTime dataBaixa, string? formaRecebimento, string origem,
+        string? observacao, Guid? registradoPor, Guid? estornoDeId,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            INSERT INTO baixa
+                (titulo_id, tipo, valor_centavos, data_baixa, origem,
+                 forma_recebimento, observacao, registrado_por,
+                 estorno_de_id)
+            VALUES
+                (@TituloId, @Tipo, @ValorCentavos, @DataBaixa, @Origem,
+                 @FormaRecebimento, @Observacao, @RegistradoPor,
+                 @EstornoDeId)
+            RETURNING id
+            """;
+        try
+        {
+            return await connection.ExecuteScalarAsync<Guid>(
+                new CommandDefinition(sql,
+                    new
+                    {
+                        TituloId = tituloId, Tipo = tipo,
+                        ValorCentavos = valorCentavos,
+                        DataBaixa = dataBaixa.Date, Origem = origem,
+                        FormaRecebimento = formaRecebimento,
+                        Observacao = observacao,
+                        RegistradoPor = registradoPor,
+                        EstornoDeId = estornoDeId,
+                    },
+                    transaction: transaction, cancellationToken: ct));
+        }
+        catch (PostgresException ex) when (ex.SqlState == "P0001")
+        {
+            // Trigger de saldo da V012: excesso, estorno acima do
+            // baixado ou título cancelado (decisão D5).
+            throw new BaixaRejeitadaException(TraduzirRejeicaoBaixa(ex.MessageText));
+        }
+    }
+
+    private static string TraduzirRejeicaoBaixa(string mensagemBanco)
+    {
+        if (mensagemBanco.Contains("cancelado", StringComparison.OrdinalIgnoreCase))
+            return "Título cancelado não aceita baixa.";
+        if (mensagemBanco.Contains("Estorno", StringComparison.OrdinalIgnoreCase))
+            return "Estorno acima do total baixado do título.";
+        return "Valor acima do saldo do título. Excedente não vira baixa.";
+    }
+
+    public async Task<IReadOnlyList<Domain.ValueObjects.TituloQuitado>>
+        ListarTitulosQuitadosAsync(
+            IDbConnection connection, IDbTransaction transaction,
+            Guid contratoId, CancellationToken ct = default)
+    {
+        // Quitado = status baixado mantido pela trigger. A data da
+        // quitação é a data da baixa que completou o valor: a
+        // maior data_baixa entre as baixas do título (estorno que
+        // reabre tira o título da lista pelo status).
+        const string sql = """
+            SELECT COALESCE(t.meses_fotografados, 1) AS "MesesFotografados",
+                   (SELECT MAX(b.data_baixa)::timestamp
+                      FROM baixa b
+                     WHERE b.titulo_id = t.id AND b.tipo = 'baixa')
+                       AS "DataQuitacao"
+            FROM titulo t
+            WHERE t.contrato_id = @ContratoId
+              AND t.tipo = 'periodo'
+              AND t.status = 'baixado'
+            ORDER BY t.numero
+            """;
+        var itens = await connection.QueryAsync<Domain.ValueObjects.TituloQuitado>(
+            new CommandDefinition(sql,
+                new { ContratoId = contratoId },
+                transaction: transaction, cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    public async Task<bool> CompraUnicaQuitadaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT EXISTS (SELECT 1 FROM titulo WHERE contrato_id = @ContratoId)
+               AND NOT EXISTS (SELECT 1 FROM titulo
+                                WHERE contrato_id = @ContratoId
+                                  AND status <> 'baixado')
+            """;
+        return await connection.ExecuteScalarAsync<bool>(
+            new CommandDefinition(sql,
+                new { ContratoId = contratoId },
+                transaction: transaction, cancellationToken: ct));
+    }
+
+    public async Task AtualizarVigenciaLicencaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid licencaId, DateTime dataInicio, DateTime dataFim,
+        CancellationToken ct = default)
+    {
+        // Vigência técnica que a validação lê (spec 4.3): cria o
+        // período se a licença ainda não tem; se tem, só o fim
+        // muda. renovacao_automatica fica como está.
+        const string sql = """
+            INSERT INTO licenca_periodo
+                (licenca_id, data_inicio, data_fim, renovacao_automatica)
+            VALUES (@LicencaId, @DataInicio, @DataFim, FALSE)
+            ON CONFLICT (licenca_id)
+            DO UPDATE SET data_fim = EXCLUDED.data_fim
+            """;
+        await connection.ExecuteAsync(new CommandDefinition(sql,
+            new
+            {
+                LicencaId = licencaId,
+                DataInicio = dataInicio.Date,
+                DataFim = dataFim.Date,
+            },
+            transaction: transaction, cancellationToken: ct));
+    }
+
+    public async Task AtualizarStatusContratoAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string status, CancellationToken ct = default)
+    {
+        const string sql = """
+            UPDATE contrato SET status = @Status WHERE id = @ContratoId
+            """;
+        await connection.ExecuteAsync(new CommandDefinition(sql,
+            new { ContratoId = contratoId, Status = status },
+            transaction: transaction, cancellationToken: ct));
+    }
+
     private static ContratoResult Enriquecer(ContratoResult r) => r with
     {
         CicloPorExtenso = CalculoFinanceiro.CicloPorExtenso(r.Tipo, r.Periodicidade),

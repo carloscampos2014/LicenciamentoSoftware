@@ -88,6 +88,7 @@ else
                             </small>
                         </div>
                     }
+                    <BaixasTitulo Titulo="titulo" OnChanged="Recarregar" />
                     <button class="btn btn-outline-secondary btn-sm mt-2"
                             @onclick='() => Nav.NavigateTo($"/financeiro/contratos/{titulo.ContratoId}")'>
                         Ver contrato

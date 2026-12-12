@@ -136,3 +136,36 @@ public sealed record TituloResult(
     int? MesesFotografados,
     decimal? DescontoPercentual,
     DateTime CriadoEm);
+
+/// <summary>
+/// Lançamento de baixa ou estorno de um título (tarefa 1.4,
+/// decisão D5). Imutável: correção é um novo lançamento de
+/// estorno (valor negativo, EstornoDeId apontando a baixa
+/// original), nunca edição. Origem "manual" nesta fase — webhook
+/// é a Fase 4.
+/// </summary>
+public sealed record BaixaResult(
+    Guid Id,
+    Guid TituloId,
+    Guid ContratoId,
+    string Tipo,
+    long ValorCentavos,
+    DateTime DataBaixa,
+    string? FormaRecebimento,
+    string Origem,
+    string? Observacao,
+    Guid? RegistradoPor,
+    Guid? EstornoDeId,
+    DateTime CriadoEm);
+
+/// <summary>
+/// Resultado de registrar baixa ou estorno: o lançamento gravado,
+/// o título já atualizado (saldo/situação), a vigência da licença
+/// recalculada dos títulos quitados (seção 4.3) e se este
+/// lançamento quitou o título.
+/// </summary>
+public sealed record BaixaRegistradaResult(
+    BaixaResult Baixa,
+    TituloResult Titulo,
+    DateTime VigenciaFim,
+    bool QuitouTitulo);

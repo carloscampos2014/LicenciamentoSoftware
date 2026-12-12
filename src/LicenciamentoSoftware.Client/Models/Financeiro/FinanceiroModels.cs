@@ -152,3 +152,45 @@ public sealed record TituloResult(
 /// vendedor; nulo usa a sugestão do sistema.
 /// </summary>
 public sealed record GerarProximoTituloRequest(DateTime? Vencimento = null);
+
+/// <summary>
+/// Lançamento de baixa ou estorno (tarefa 1.4, decisão D5).
+/// Estorno tem valor negativo e aponta a baixa original.
+/// </summary>
+public sealed record BaixaResult(
+    Guid Id,
+    Guid TituloId,
+    Guid ContratoId,
+    string Tipo,
+    long ValorCentavos,
+    DateTime DataBaixa,
+    string? FormaRecebimento,
+    string Origem,
+    string? Observacao,
+    Guid? RegistradoPor,
+    Guid? EstornoDeId,
+    DateTime CriadoEm);
+
+/// <summary>
+/// Baixa manual (D5): valor em centavos, forma da lista fechada
+/// (pix_manual, transferencia, boleto, cartao, dinheiro, outro),
+/// data retroativa pode, futura não.
+/// </summary>
+public sealed record RegistrarBaixaRequest(
+    DateTime DataBaixa,
+    long ValorCentavos,
+    string FormaRecebimento,
+    string? Observacao = null);
+
+/// <summary>Estorno de baixa: motivo obrigatório (D5).</summary>
+public sealed record EstornarBaixaRequest(string Motivo);
+
+/// <summary>
+/// Resultado da baixa/estorno: lançamento, título atualizado,
+/// vigência recalculada e se o lançamento quitou o título.
+/// </summary>
+public sealed record BaixaRegistradaResult(
+    BaixaResult Baixa,
+    TituloResult Titulo,
+    DateTime VigenciaFim,
+    bool QuitouTitulo);

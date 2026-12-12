@@ -1,0 +1,278 @@
+@inject FinanceiroApiService Service
+
+@* Baixas de um título (tarefa 1.4, decisão D5): histórico de
+   lançamentos, registrar baixa manual (Operador/Administrador) e
+   estornar com motivo (só Administrador). Parcial só abate o
+   saldo; quitação estende a vigência — a tela mostra o resultado
+   devolvido pelo servidor, sem recalcular nada aqui. *@
+
+<div class="mt-2">
+    <button class="btn btn-outline-secondary btn-sm" @onclick="AlternarHistorico">
+        @(_mostrarHistorico ? "Ocultar baixas" : "Ver baixas")
+    </button>
+    @if (PodeBaixar)
+    {
+        <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+            <button class="btn btn-primary btn-sm" @onclick="AlternarFormulario">
+                Registrar baixa
+            </button>
+        </AuthorizeView>
+    }
+</div>
+
+@if (_mostrarFormulario && PodeBaixar)
+{
+    <div class="mt-2" style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:end">
+        <div>
+            <label class="form-label">Valor recebido (R$)</label>
+            <input type="number" step="0.01" min="0.01" class="form-control"
+                   style="max-width:160px" @bind="_valorReais" />
+        </div>
+        <div>
+            <label class="form-label">Data do recebimento</label>
+            <input type="date" class="form-control" @bind="_dataBaixa" />
+        </div>
+        <div>
+            <label class="form-label">Forma</label>
+            <select class="form-select" @bind="_forma">
+                <option value="pix_manual">Pix manual</option>
+                <option value="transferencia">Transferência</option>
+                <option value="boleto">Boleto</option>
+                <option value="cartao">Cartão</option>
+                <option value="dinheiro">Dinheiro</option>
+                <option value="outro">Outro</option>
+            </select>
+        </div>
+        <div>
+            <label class="form-label">Observação (opcional)</label>
+            <input class="form-control" maxlength="500" @bind="_observacao" />
+        </div>
+        <button class="btn btn-success" @onclick="RegistrarBaixa"
+                disabled="@_salvando">
+            @(_salvando ? "Registrando..." : "Confirmar baixa")
+        </button>
+    </div>
+    <small class="text-muted">
+        Saldo em aberto: @FormatarReais(Titulo.SaldoCentavos).
+        Baixa parcial não estende a vigência; quitar estende um período.
+    </small>
+}
+
+@if (_erro is not null)
+{
+    <div class="alert alert-danger mt-2">@_erro</div>
+}
+@if (_sucesso is not null)
+{
+    <div class="alert alert-success mt-2">@_sucesso</div>
+}
+
+@if (_mostrarHistorico)
+{
+    @if (_carregandoBaixas)
+    {
+        <p class="text-muted mt-2">Carregando baixas...</p>
+    }
+    else if (_baixas.Count == 0)
+    {
+        <p class="text-muted mt-2">Nenhuma baixa registrada neste título.</p>
+    }
+    else
+    {
+        <div class="mt-2">
+            @foreach (var baixa in _baixas)
+            {
+                <div class="item-card-row">
+                    <span class="badge @(baixa.Tipo == "estorno" ? "bg-danger" : "bg-success")">
+                        @(baixa.Tipo == "estorno" ? "Estorno" : "Baixa")
+                    </span>
+                    @FormatarReais(baixa.ValorCentavos) ·
+                    @baixa.DataBaixa.ToString("dd/MM/yyyy") ·
+                    @FormaTexto(baixa.FormaRecebimento)
+                    @if (!string.IsNullOrEmpty(baixa.Observacao))
+                    {
+                        <span>· @baixa.Observacao</span>
+                    }
+                    @if (baixa.Tipo == "baixa" && !JaEstornada(baixa))
+                    {
+                        <AuthorizeView Roles="AdministradorCliente">
+                            <button class="btn btn-outline-danger btn-sm ms-2"
+                                    @onclick="() => AbrirEstorno(baixa)">
+                                Estornar
+                            </button>
+                        </AuthorizeView>
+                    }
+                </div>
+                @if (_estornandoId == baixa.Id)
+                {
+                    <div class="mt-1" style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:end">
+                        <div>
+                            <label class="form-label">Motivo do estorno (obrigatório)</label>
+                            <input class="form-control" maxlength="500"
+                                   @bind="_motivoEstorno" />
+                        </div>
+                        <button class="btn btn-danger" @onclick="ConfirmarEstorno"
+                                disabled="@_salvando">
+                            @(_salvando ? "Estornando..." : "Confirmar estorno")
+                        </button>
+                        <button class="btn btn-outline-secondary"
+                                @onclick="() => _estornandoId = null">
+                            Cancelar
+                        </button>
+                    </div>
+                }
+            }
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public TituloResult Titulo { get; set; } = default!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool _mostrarHistorico;
+    private bool _mostrarFormulario;
+    private bool _carregandoBaixas;
+    private bool _salvando;
+    private List<BaixaResult> _baixas = [];
+    private decimal _valorReais;
+    private DateTime _dataBaixa = DateTime.Today;
+    private string _forma = "pix_manual";
+    private string? _observacao;
+    private Guid? _estornandoId;
+    private string _motivoEstorno = string.Empty;
+    private string? _erro;
+    private string? _sucesso;
+
+    private bool PodeBaixar =>
+        Titulo.Status == "aberto" && Titulo.SaldoCentavos > 0;
+
+    protected override void OnParametersSet()
+    {
+        if (!_mostrarFormulario)
+            _valorReais = Titulo.SaldoCentavos / 100m;
+    }
+
+    private async Task AlternarHistorico()
+    {
+        _mostrarHistorico = !_mostrarHistorico;
+        if (_mostrarHistorico) await RecarregarBaixas();
+    }
+
+    private void AlternarFormulario()
+    {
+        _mostrarFormulario = !_mostrarFormulario;
+        _erro = null;
+        _sucesso = null;
+        _valorReais = Titulo.SaldoCentavos / 100m;
+        _dataBaixa = DateTime.Today;
+    }
+
+    private async Task RecarregarBaixas()
+    {
+        _carregandoBaixas = true;
+        try
+        {
+            var baixas = await Service.BaixasDoTituloAsync(Titulo.Id);
+            _baixas = baixas?.ToList() ?? [];
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregandoBaixas = false; }
+    }
+
+    private async Task RegistrarBaixa()
+    {
+        _salvando = true;
+        _erro = null;
+        _sucesso = null;
+        try
+        {
+            var centavos = (long)Math.Round(
+                _valorReais * 100m, MidpointRounding.AwayFromZero);
+            var (sucesso, resultado, erro) = await Service.RegistrarBaixaAsync(
+                Titulo.Id,
+                new RegistrarBaixaRequest(
+                    _dataBaixa, centavos, _forma,
+                    string.IsNullOrWhiteSpace(_observacao)
+                        ? null : _observacao.Trim()));
+            if (!sucesso || resultado is null)
+            {
+                _erro = erro ?? "Não foi possível registrar a baixa.";
+                return;
+            }
+            _sucesso = resultado.QuitouTitulo
+                ? $"Título quitado. Vigência válida até " +
+                  $"{resultado.VigenciaFim:dd/MM/yyyy}."
+                : $"Baixa registrada. Saldo em aberto: " +
+                  $"{FormatarReais(resultado.Titulo.SaldoCentavos)}.";
+            _mostrarFormulario = false;
+            _mostrarHistorico = true;
+            await RecarregarBaixas();
+            await OnChanged.InvokeAsync();
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _salvando = false; }
+    }
+
+    private void AbrirEstorno(BaixaResult baixa)
+    {
+        _estornandoId = baixa.Id;
+        _motivoEstorno = string.Empty;
+        _erro = null;
+        _sucesso = null;
+    }
+
+    private async Task ConfirmarEstorno()
+    {
+        if (_estornandoId is null) return;
+        if (string.IsNullOrWhiteSpace(_motivoEstorno))
+        {
+            _erro = "Motivo do estorno é obrigatório.";
+            return;
+        }
+        _salvando = true;
+        _erro = null;
+        _sucesso = null;
+        try
+        {
+            var (sucesso, resultado, erro) = await Service.EstornarBaixaAsync(
+                _estornandoId.Value, _motivoEstorno.Trim());
+            if (!sucesso || resultado is null)
+            {
+                _erro = erro ?? "Não foi possível estornar a baixa.";
+                return;
+            }
+            _sucesso = $"Estorno registrado. Saldo em aberto: " +
+                       $"{FormatarReais(resultado.Titulo.SaldoCentavos)}; " +
+                       $"vigência válida até {resultado.VigenciaFim:dd/MM/yyyy}.";
+            _estornandoId = null;
+            await RecarregarBaixas();
+            await OnChanged.InvokeAsync();
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _salvando = false; }
+    }
+
+    private bool JaEstornada(BaixaResult baixa) => _baixas.Any(
+        b => b.Tipo == "estorno" && b.EstornoDeId == baixa.Id);
+
+    private static string FormaTexto(string? forma) => forma switch
+    {
+        "pix_manual" => "Pix manual",
+        "transferencia" => "Transferência",
+        "boleto" => "Boleto",
+        "cartao" => "Cartão",
+        "dinheiro" => "Dinheiro",
+        "outro" => "Outro",
+        _ => forma ?? string.Empty,
+    };
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

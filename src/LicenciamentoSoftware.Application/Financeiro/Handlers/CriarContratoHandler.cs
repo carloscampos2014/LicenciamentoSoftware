@@ -160,6 +160,18 @@ public sealed class CriarContratoHandler
                     _repo, _uow, titulos, command.IdUsuario, ct);
             }
 
+            // Vigência inicial derivada (spec 4.1/4.3, T1.4.4): sem
+            // baixa, a licença vale pelo teste declarado (início +
+            // dias de teste; zero = sem dias extras). A partir do
+            // vínculo, quem move a vigência é o financeiro, sempre
+            // recalculando dos títulos quitados (tarefa 1.4).
+            await RecalculoVigencia.RecalcularAsync(
+                _repo, _uow, contrato.Id, contrato.LicencaId,
+                contrato.Tipo, contrato.DataInicio,
+                contrato.PeriodoTesteDias, contrato.PoliticaPosQuitacao,
+                contrato.Status, licenca.VigenciaFim,
+                command.IdUsuario, ct);
+
             await _uow.CommitAsync(ct);
         }
         catch (LicencaJaVinculadaException)

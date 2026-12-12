@@ -39,6 +39,9 @@ public class FinanceiroControllerTests
             new GerarProximoTituloHandler(_repo, _uow),
             new ListarTitulosHandler(_repo),
             new ListarTitulosContratoHandler(_repo),
+            new RegistrarBaixaHandler(_repo, _uow),
+            new EstornarBaixaHandler(_repo, _uow),
+            new ListarBaixasTituloHandler(_repo),
             _currentUser);
     }
 
@@ -104,6 +107,33 @@ public class FinanceiroControllerTests
     }
 
     [Fact]
+    public async Task RegistrarBaixa_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.RegistrarBaixa(
+            Guid.NewGuid(),
+            new RegistrarBaixaRequest(
+                DateTime.UtcNow.Date, 20_000, "pix_manual"),
+            default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task EstornarBaixa_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.EstornarBaixa(
+            Guid.NewGuid(), new EstornarBaixaRequest("motivo"), default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
     public void Papeis_ClasseLeitorECadastroOperador()
     {
         var classe = typeof(FinanceiroController)
@@ -129,6 +159,19 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         listar.Policy.Should().Be("Leitor");
+
+        // D5/D7: baixa é OperadorCliente; estorno, só Administrador.
+        var baixar = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.RegistrarBaixa))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        baixar.Policy.Should().Be("OperadorCliente");
+
+        var estornar = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.EstornarBaixa))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        estornar.Policy.Should().Be("AdministradorCliente");
     }
 
     private static CriarContratoRequest Requisicao() => new(

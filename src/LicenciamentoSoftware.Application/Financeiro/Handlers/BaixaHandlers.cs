@@ -1,0 +1,405 @@
+using System.Globalization;
+using System.Text.Json;
+using LicenciamentoSoftware.Application.Abstractions;
+using LicenciamentoSoftware.Application.Financeiro.Abstractions;
+using LicenciamentoSoftware.Application.Financeiro.Commands;
+using LicenciamentoSoftware.Application.Financeiro.Results;
+using LicenciamentoSoftware.Application.Financeiro.Validators;
+using LicenciamentoSoftware.Domain.ValueObjects;
+
+namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
+
+/// <summary>
+/// Recálculo da vigência derivada (spec 4.3), compartilhado por
+/// baixa, estorno e cadastro do contrato: lê os títulos quitados
+/// na transação, deriva o fim da vigência (início + teste +
+/// períodos quitados, política do contrato) e move a vigência
+/// técnica da licença. Compra única totalmente quitada encerra o
+/// contrato; estorno que reabre parcela volta o contrato a ativo.
+/// Todo efeito grava trilha na mesma transação.
+/// </summary>
+public static class RecalculoVigencia
+{
+    public static Task<DateTime> RecalcularAsync(
+        IContratoRepository repo, IUnitOfWork uow,
+        ContratoDetalheResult contrato, Guid? atorUsuarioId,
+        CancellationToken ct)
+        => RecalcularAsync(
+            repo, uow, contrato.Id, contrato.LicencaId, contrato.Tipo,
+            contrato.DataInicio ?? DateTime.MinValue,
+            contrato.PeriodoTesteDias, contrato.PoliticaPosQuitacao,
+            contrato.Status, contrato.LicencaVigenciaFim,
+            atorUsuarioId, ct);
+
+    public static async Task<DateTime> RecalcularAsync(
+        IContratoRepository repo, IUnitOfWork uow,
+        Guid contratoId, Guid licencaId, string tipoContrato,
+        DateTime dataInicio, int periodoTesteDias,
+        string? politicaPosQuitacao, string statusContrato,
+        DateTime? vigenciaFimAntes, Guid? atorUsuarioId,
+        CancellationToken ct)
+    {
+        var quitados = tipoContrato == "compra_unica"
+            ? []
+            : await repo.ListarTitulosQuitadosAsync(
+                uow.Connection, uow.Transaction, contratoId, ct);
+        var compraUnicaQuitada = tipoContrato == "compra_unica"
+            && await repo.CompraUnicaQuitadaAsync(
+                uow.Connection, uow.Transaction, contratoId, ct);
+
+        var fim = VigenciaFinanceira.CalcularFim(
+            tipoContrato, dataInicio, periodoTesteDias,
+            politicaPosQuitacao, quitados, compraUnicaQuitada);
+
+        await repo.AtualizarVigenciaLicencaAsync(
+            uow.Connection, uow.Transaction, licencaId,
+            dataInicio, fim, ct);
+
+        if (vigenciaFimAntes?.Date != fim.Date)
+        {
+            var dadosDepois = JsonSerializer.Serialize(new
+            {
+                VigenciaFimAntes = vigenciaFimAntes?.ToString(
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                VigenciaFim = fim.ToString(
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                TitulosQuitados = quitados.Count,
+                CompraUnicaQuitada = compraUnicaQuitada,
+            });
+            await repo.InserirEventoTrilhaAsync(
+                uow.Connection, uow.Transaction, contratoId,
+                "vigencia",
+                compraUnicaQuitada
+                    ? "Compra única quitada: licença definitiva."
+                    : $"Vigência recalculada dos títulos quitados: " +
+                      $"válida até {fim:dd/MM/yyyy}.",
+                atorUsuarioId, dadosDepois, ct);
+        }
+
+        if (compraUnicaQuitada && statusContrato == "ativo")
+        {
+            await repo.AtualizarStatusContratoAsync(
+                uow.Connection, uow.Transaction, contratoId,
+                "encerrado", ct);
+            await repo.InserirEventoTrilhaAsync(
+                uow.Connection, uow.Transaction, contratoId,
+                "encerramento",
+                "Contrato encerrado: compra única quitada por completo.",
+                atorUsuarioId, null, ct);
+        }
+        else if (!compraUnicaQuitada
+                 && tipoContrato == "compra_unica"
+                 && statusContrato == "encerrado")
+        {
+            await repo.AtualizarStatusContratoAsync(
+                uow.Connection, uow.Transaction, contratoId,
+                "ativo", ct);
+            await repo.InserirEventoTrilhaAsync(
+                uow.Connection, uow.Transaction, contratoId,
+                "edicao",
+                "Contrato reaberto: estorno desfez a quitação da compra única.",
+                atorUsuarioId, null, ct);
+        }
+
+        return fim;
+    }
+
+    internal static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString(
+                "N0", CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+
+    internal static string FormaTexto(string? forma) => forma switch
+    {
+        "pix_manual" => "Pix manual",
+        "transferencia" => "transferência",
+        "boleto" => "boleto",
+        "cartao" => "cartão",
+        "dinheiro" => "dinheiro",
+        "outro" => "outro",
+        _ => forma ?? string.Empty,
+    };
+}
+
+/// <summary>
+/// Baixa manual (tarefa 1.4, decisão D5): parcial só abate o
+/// saldo; quitação estende a vigência em exatamente um período
+/// conforme a política do contrato (sugestão 0.2-A: do fim da
+/// vigência atual — adiantado acumula, nunca encurta). Valor
+/// acima do saldo é rejeitado limpo, sem 500: excedente é
+/// conciliação da Fase 4. Quitar título vencido além da suspensão
+/// reverte a suspensão na consulta seguinte (T1.4.6), porque a
+/// validação lê o saldo aberto do título.
+/// </summary>
+public sealed class RegistrarBaixaHandler
+{
+    private readonly IContratoRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly RegistrarBaixaValidator _validator = new();
+
+    public RegistrarBaixaHandler(IContratoRepository repo, IUnitOfWork uow)
+    {
+        _repo = repo;
+        _uow = uow;
+    }
+
+    public async Task<RegistrarBaixaResult> HandleAsync(
+        RegistrarBaixaCommand command, CancellationToken ct = default)
+    {
+        var validacao = await _validator.ValidateAsync(command, ct);
+        if (!validacao.IsValid)
+            return new RegistrarBaixaResult.Invalido(
+                validacao.Errors.Select(e => e.ErrorMessage).ToList());
+
+        if (!await _repo.ModuloFinanceiroAtivoAsync(command.IdCliente, ct))
+            return new RegistrarBaixaResult.ModuloInativo();
+
+        var titulo = await _repo.BuscarTituloDoVendedorAsync(
+            command.IdCliente, command.TituloId, ct);
+        if (titulo is null)
+            return new RegistrarBaixaResult.NaoEncontrado();
+        if (titulo.Status == "cancelado")
+            return new RegistrarBaixaResult.Invalido(
+                ["Título cancelado não aceita baixa."]);
+        if (command.ValorCentavos > titulo.SaldoCentavos)
+            return new RegistrarBaixaResult.Invalido(
+                [$"Valor acima do saldo do título " +
+                 $"({RecalculoVigencia.FormatarReais(titulo.SaldoCentavos)}). " +
+                 "Excedente não vira baixa."]);
+
+        var contrato = await _repo.BuscarPorIdAsync(
+            command.IdCliente, titulo.ContratoId, ct);
+        if (contrato is null)
+            return new RegistrarBaixaResult.NaoEncontrado();
+
+        var quitou = command.ValorCentavos == titulo.SaldoCentavos;
+        Guid baixaId;
+        DateTime vigenciaFim;
+        await _uow.BeginAsync(cancellationToken: ct);
+        try
+        {
+            baixaId = await _repo.InserirBaixaAsync(
+                _uow.Connection, _uow.Transaction,
+                titulo.Id, "baixa", command.ValorCentavos,
+                command.DataBaixa.Date, command.FormaRecebimento,
+                "manual", command.Observacao, command.IdUsuario,
+                estornoDeId: null, ct);
+
+            var dadosDepois = JsonSerializer.Serialize(new
+            {
+                BaixaId = baixaId,
+                titulo.Numero,
+                command.ValorCentavos,
+                DataBaixa = command.DataBaixa.ToString(
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                command.FormaRecebimento,
+                SaldoAntesCentavos = titulo.SaldoCentavos,
+                Quitou = quitou,
+            });
+            await _repo.InserirEventoTrilhaTituloAsync(
+                _uow.Connection, _uow.Transaction, contrato.Id, titulo.Id,
+                "baixa",
+                $"Baixa de {RecalculoVigencia.FormatarReais(command.ValorCentavos)} " +
+                $"registrada no título {titulo.Numero} " +
+                $"({RecalculoVigencia.FormaTexto(command.FormaRecebimento)}, " +
+                $"recebido em {command.DataBaixa:dd/MM/yyyy}).",
+                command.IdUsuario, dadosDepois, ct);
+
+            if (quitou)
+            {
+                await _repo.InserirEventoTrilhaTituloAsync(
+                    _uow.Connection, _uow.Transaction, contrato.Id, titulo.Id,
+                    "quitacao",
+                    $"Título {titulo.Numero} quitado.",
+                    command.IdUsuario, dadosDepois, ct);
+            }
+
+            vigenciaFim = await RecalculoVigencia.RecalcularAsync(
+                _repo, _uow, contrato, command.IdUsuario, ct);
+            await _uow.CommitAsync(ct);
+        }
+        catch (BaixaRejeitadaException ex)
+        {
+            await _uow.RollbackAsync(ct);
+            return new RegistrarBaixaResult.Invalido([ex.Message]);
+        }
+        catch
+        {
+            await _uow.RollbackAsync(ct);
+            throw;
+        }
+
+        var baixa = await _repo.BuscarBaixaDoVendedorAsync(
+            command.IdCliente, baixaId, ct);
+        var tituloAtualizado = await _repo.BuscarTituloDoVendedorAsync(
+            command.IdCliente, titulo.Id, ct);
+        return new RegistrarBaixaResult.Sucesso(new BaixaRegistradaResult(
+            baixa!, tituloAtualizado!, vigenciaFim, quitou));
+    }
+}
+
+public abstract record RegistrarBaixaResult
+{
+    private RegistrarBaixaResult() { }
+    public sealed record Sucesso(BaixaRegistradaResult Resultado)
+        : RegistrarBaixaResult;
+    public sealed record Invalido(IReadOnlyList<string> Erros)
+        : RegistrarBaixaResult;
+    public sealed record NaoEncontrado : RegistrarBaixaResult;
+    public sealed record ModuloInativo : RegistrarBaixaResult;
+}
+
+/// <summary>
+/// Estorno de baixa (tarefa 1.4, decisão D5): AdministradorCliente
+/// (papel no endpoint), motivo obrigatório, lançamento negativo do
+/// valor integral da baixa original — que permanece imutável.
+/// Reabre o título e recalcula a vigência dos títulos quitados,
+/// desfazendo exatamente o que a baixa fez (T1.4.5).
+/// </summary>
+public sealed class EstornarBaixaHandler
+{
+    private readonly IContratoRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly EstornarBaixaValidator _validator = new();
+
+    public EstornarBaixaHandler(IContratoRepository repo, IUnitOfWork uow)
+    {
+        _repo = repo;
+        _uow = uow;
+    }
+
+    public async Task<EstornarBaixaResult> HandleAsync(
+        EstornarBaixaCommand command, CancellationToken ct = default)
+    {
+        var validacao = await _validator.ValidateAsync(command, ct);
+        if (!validacao.IsValid)
+            return new EstornarBaixaResult.Invalido(
+                validacao.Errors.Select(e => e.ErrorMessage).ToList());
+
+        if (!await _repo.ModuloFinanceiroAtivoAsync(command.IdCliente, ct))
+            return new EstornarBaixaResult.ModuloInativo();
+
+        var baixa = await _repo.BuscarBaixaDoVendedorAsync(
+            command.IdCliente, command.BaixaId, ct);
+        if (baixa is null)
+            return new EstornarBaixaResult.NaoEncontrado();
+        if (baixa.Tipo != "baixa")
+            return new EstornarBaixaResult.Invalido(
+                ["Só uma baixa pode ser estornada."]);
+
+        var lancamentos = await _repo.ListarBaixasDoTituloAsync(
+            command.IdCliente, baixa.TituloId, ct);
+        var jaEstornado = lancamentos
+            .Where(l => l.Tipo == "estorno" && l.EstornoDeId == baixa.Id)
+            .Sum(l => -l.ValorCentavos);
+        if (jaEstornado >= baixa.ValorCentavos)
+            return new EstornarBaixaResult.Invalido(
+                ["Esta baixa já foi estornada."]);
+
+        var titulo = await _repo.BuscarTituloDoVendedorAsync(
+            command.IdCliente, baixa.TituloId, ct);
+        var contrato = await _repo.BuscarPorIdAsync(
+            command.IdCliente, baixa.ContratoId, ct);
+        if (titulo is null || contrato is null)
+            return new EstornarBaixaResult.NaoEncontrado();
+
+        Guid estornoId;
+        DateTime vigenciaFim;
+        await _uow.BeginAsync(cancellationToken: ct);
+        try
+        {
+            estornoId = await _repo.InserirBaixaAsync(
+                _uow.Connection, _uow.Transaction,
+                baixa.TituloId, "estorno", -baixa.ValorCentavos,
+                DateTime.UtcNow.Date, baixa.FormaRecebimento,
+                "manual", command.Motivo.Trim(), command.IdUsuario,
+                estornoDeId: baixa.Id, ct);
+
+            var dadosDepois = JsonSerializer.Serialize(new
+            {
+                EstornoId = estornoId,
+                BaixaOriginalId = baixa.Id,
+                titulo.Numero,
+                ValorCentavos = -baixa.ValorCentavos,
+                Motivo = command.Motivo.Trim(),
+            });
+            await _repo.InserirEventoTrilhaTituloAsync(
+                _uow.Connection, _uow.Transaction, contrato.Id, titulo.Id,
+                "estorno",
+                $"Estorno de {RecalculoVigencia.FormatarReais(baixa.ValorCentavos)} " +
+                $"no título {titulo.Numero}. Motivo: {command.Motivo.Trim()}",
+                command.IdUsuario, dadosDepois, ct);
+
+            vigenciaFim = await RecalculoVigencia.RecalcularAsync(
+                _repo, _uow, contrato, command.IdUsuario, ct);
+            await _uow.CommitAsync(ct);
+        }
+        catch (BaixaRejeitadaException ex)
+        {
+            await _uow.RollbackAsync(ct);
+            return new EstornarBaixaResult.Invalido([ex.Message]);
+        }
+        catch
+        {
+            await _uow.RollbackAsync(ct);
+            throw;
+        }
+
+        var estorno = await _repo.BuscarBaixaDoVendedorAsync(
+            command.IdCliente, estornoId, ct);
+        var tituloAtualizado = await _repo.BuscarTituloDoVendedorAsync(
+            command.IdCliente, titulo.Id, ct);
+        return new EstornarBaixaResult.Sucesso(new BaixaRegistradaResult(
+            estorno!, tituloAtualizado!, vigenciaFim,
+            QuitouTitulo: tituloAtualizado!.Status == "baixado"));
+    }
+}
+
+public abstract record EstornarBaixaResult
+{
+    private EstornarBaixaResult() { }
+    public sealed record Sucesso(BaixaRegistradaResult Resultado)
+        : EstornarBaixaResult;
+    public sealed record Invalido(IReadOnlyList<string> Erros)
+        : EstornarBaixaResult;
+    public sealed record NaoEncontrado : EstornarBaixaResult;
+    public sealed record ModuloInativo : EstornarBaixaResult;
+}
+
+/// <summary>Histórico de baixas/estornos de um título (1.4).</summary>
+public sealed class ListarBaixasTituloHandler
+{
+    private readonly IContratoRepository _repo;
+
+    public ListarBaixasTituloHandler(IContratoRepository repo) => _repo = repo;
+
+    public async Task<ListarBaixasTituloResult> HandleAsync(
+        Guid idCliente, Guid tituloId, CancellationToken ct = default)
+    {
+        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
+            return new ListarBaixasTituloResult.ModuloInativo();
+
+        var titulo = await _repo.BuscarTituloDoVendedorAsync(
+            idCliente, tituloId, ct);
+        if (titulo is null)
+            return new ListarBaixasTituloResult.NaoEncontrado();
+
+        var baixas = await _repo.ListarBaixasDoTituloAsync(
+            idCliente, tituloId, ct);
+        return new ListarBaixasTituloResult.Sucesso(baixas);
+    }
+}
+
+public abstract record ListarBaixasTituloResult
+{
+    private ListarBaixasTituloResult() { }
+    public sealed record Sucesso(IReadOnlyList<BaixaResult> Baixas)
+        : ListarBaixasTituloResult;
+    public sealed record NaoEncontrado : ListarBaixasTituloResult;
+    public sealed record ModuloInativo : ListarBaixasTituloResult;
+}
