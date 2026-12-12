@@ -74,7 +74,7 @@ public class QuantidadeHandlerTests
     public async Task T151_AmpliacaoA2_SemTituloUsoImediato()
     {
         var resultado = await _handler.HandleAsync(
-            Comando(8) with { Data = new DateTime(2026, 12, 26) });
+            Comando(8) with { Data = Inicio.AddDays(1) });
 
         var sucesso = resultado.Should()
             .BeOfType<AlterarQuantidadeResult.Sucesso>().Subject.Resultado;
@@ -104,7 +104,7 @@ public class QuantidadeHandlerTests
 
     // T1.5.1 (A1): pro-rata dos dias restantes do período
     // corrente. Período 11/12 a 10/01 (31 dias); ampliando em
-    // 26/12 restam 16 dias: 3 x R$ 100 x 16/31 = R$ 154,84.
+    // 12/12 restam 30 dias: 3 x R$ 100 x 30/31 = R$ 290,32.
     [Fact]
     public async Task T151_AmpliacaoA1_GeraProRataDiasRestantes()
     {
@@ -117,7 +117,7 @@ public class QuantidadeHandlerTests
             .Do(call => gravado = call.Arg<Titulo>());
 
         var resultado = await _handler.HandleAsync(
-            Comando(8) with { Data = new DateTime(2026, 12, 26) });
+            Comando(8) with { Data = Inicio.AddDays(1) });
 
         var sucesso = resultado.Should()
             .BeOfType<AlterarQuantidadeResult.Sucesso>().Subject.Resultado;
@@ -125,11 +125,11 @@ public class QuantidadeHandlerTests
         gravado.Should().NotBeNull();
         gravado!.Tipo.Should().Be("pro_rata");
         gravado.Numero.Should().Be(1);
-        gravado.ValorCentavos.Should().Be(15_484);
+        gravado.ValorCentavos.Should().Be(29_032);
         gravado.QuantidadeFotografada.Should().Be(3);
         gravado.PeriodoInicio.Should().Be(Inicio);
         gravado.PeriodoFim.Should().Be(new DateTime(2027, 1, 10));
-        gravado.Vencimento.Should().Be(new DateTime(2026, 12, 26));
+        gravado.Vencimento.Should().Be(Inicio.AddDays(1));
     }
 
     // A1 sem título do período corrente: o título do período
@@ -145,7 +145,7 @@ public class QuantidadeHandlerTests
             .Returns(new List<TituloResult>());
 
         var resultado = await _handler.HandleAsync(
-            Comando(8) with { Data = new DateTime(2026, 12, 26) });
+            Comando(8) with { Data = Inicio.AddDays(1) });
 
         var sucesso = resultado.Should()
             .BeOfType<AlterarQuantidadeResult.Sucesso>().Subject.Resultado;
@@ -162,7 +162,7 @@ public class QuantidadeHandlerTests
     public async Task T152_Reducao_FicaPendenteSemTocarLicenca()
     {
         var resultado = await _handler.HandleAsync(
-            Comando(3) with { Data = new DateTime(2026, 12, 26) });
+            Comando(3) with { Data = Inicio.AddDays(1) });
 
         var sucesso = resultado.Should()
             .BeOfType<AlterarQuantidadeResult.Sucesso>().Subject.Resultado;
@@ -248,7 +248,7 @@ public class QuantidadeHandlerTests
             .Do(call => gravado = call.Arg<Titulo>());
 
         var ampliacao = await _handler.HandleAsync(
-            Comando(5) with { Data = new DateTime(2026, 12, 26) });
+            Comando(5) with { Data = Inicio.AddDays(1) });
         var sucesso = ampliacao.Should()
             .BeOfType<AlterarQuantidadeResult.Sucesso>().Subject.Resultado;
         sucesso.Efeito.Should().Be("imediata_compra_unica");
