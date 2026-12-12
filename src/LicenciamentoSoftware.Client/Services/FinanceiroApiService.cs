@@ -97,6 +97,65 @@ public sealed class FinanceiroApiService(HttpClient http)
         return (false, null, "Erro inesperado.", null);
     }
 
+    public async Task<IReadOnlyList<TituloResult>?> TitulosDoContratoAsync(
+        Guid contratoId, CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            $"financeiro/contratos/{contratoId}/titulos", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<List<TituloResult>>(ct);
+    }
+
+    public async Task<PagedResult<TituloResult>?> ListarTitulosAsync(
+        string? situacao = null,
+        string? clienteFinal = null,
+        int pagina = 1,
+        int tamanhoPagina = 20,
+        CancellationToken ct = default)
+    {
+        var query = HttpUtility.ParseQueryString(string.Empty);
+        if (situacao is not null) query["situacao"] = situacao;
+        if (clienteFinal is not null) query["clienteFinal"] = clienteFinal;
+        query["pagina"] = pagina.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        query["tamanhoPagina"] = tamanhoPagina.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var response = await http.GetAsync($"financeiro/titulos?{query}", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<PagedResult<TituloResult>>(ct);
+    }
+
+    public async Task<(bool Sucesso, IReadOnlyList<TituloResult>? Titulos, string? Erro)>
+        GerarProximoTituloAsync(
+            Guid contratoId, DateTime? vencimento,
+            CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"financeiro/contratos/{contratoId}/titulos/gerar-proximo",
+            new GerarProximoTituloRequest(vencimento), ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var titulos = await response.Content
+                .ReadFromJsonAsync<List<TituloResult>>(ct);
+            return (true, titulos, null);
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            var body = await response.Content.ReadFromJsonAsync<ErroResponse>(ct);
+            return (false, null, body?.Erro ?? "Título deste período já foi gerado.");
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            var body = await response.Content.ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                body?.Erros is { Count: > 0 } ? string.Join(" ", body.Erros) : "Dados inválidos.");
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            return (false, null, "Seu papel não permite gerar título.");
+        return (false, null, "Módulo financeiro indisponível ou contrato não encontrado.");
+    }
+
     private sealed record ErroResponse(string Erro);
     private sealed record ErrosResponse(IReadOnlyList<string> Erros);
 }

@@ -16,6 +16,18 @@ public sealed class LicencaJaVinculadaException : Exception
         : base("Licença já possui contrato vinculado.") { }
 }
 
+/// <summary>
+/// Lançada quando a unicidade (contrato, período) ou
+/// (contrato, tipo, número) rejeita a inserção do título — clique
+/// duplo ou corrida na geração (decisão D3: gerar duas vezes não
+/// duplica o período).
+/// </summary>
+public sealed class TituloJaGeradoException : Exception
+{
+    public TituloJaGeradoException()
+        : base("Título deste período já foi gerado.") { }
+}
+
 public interface IContratoRepository
 {
     /// <summary>Flag do módulo financeiro do vendedor (cliente).</summary>
@@ -56,6 +68,23 @@ public interface IContratoRepository
     Task<IReadOnlyList<EventoTrilhaResult>> ListarTrilhaAsync(
         Guid idCliente, Guid contratoId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Títulos do vendedor com situação exibida e saldo (1.3).
+    /// Situacao filtra pela situação exibida (aberto, a_vencer,
+    /// vencido, baixado, cancelado).
+    /// </summary>
+    Task<PagedResult<TituloResult>> ListarTitulosAsync(
+        Guid idCliente, string? situacao, string? clienteFinal,
+        Guid? contratoId, int pagina, int tamanhoPagina,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Todos os títulos de um contrato do vendedor, em ordem de
+    /// número. Contrato de outro vendedor devolve lista vazia.
+    /// </summary>
+    Task<IReadOnlyList<TituloResult>> ListarTitulosDoContratoAsync(
+        Guid idCliente, Guid contratoId, CancellationToken ct = default);
+
     // -----------------------------------------------------------------
     // Escrita: sempre na conexão/transação da unidade de trabalho,
     // para contrato + régua + trilha gravarem na mesma transação.
@@ -77,6 +106,21 @@ public interface IContratoRepository
     Task InserirEventoTrilhaAsync(
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, string tipoEvento, string descricao,
+        Guid? atorUsuarioId, string? dadosDepoisJson,
+        CancellationToken ct = default);
+
+    /// <exception cref="TituloJaGeradoException">
+    /// Unicidade (contrato, período) ou (contrato, tipo, número)
+    /// violada (decisão D3).
+    /// </exception>
+    Task InserirTituloAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Titulo titulo, CancellationToken ct = default);
+
+    /// <summary>Evento de trilha ligado ao título (ex.: titulo_gerado).</summary>
+    Task InserirEventoTrilhaTituloAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, Guid tituloId, string tipoEvento, string descricao,
         Guid? atorUsuarioId, string? dadosDepoisJson,
         CancellationToken ct = default);
 }

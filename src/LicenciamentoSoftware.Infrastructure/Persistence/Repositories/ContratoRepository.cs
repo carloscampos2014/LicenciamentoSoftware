@@ -10,7 +10,8 @@ using Npgsql;
 namespace LicenciamentoSoftware.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Contratos do módulo financeiro (Fase 1, tarefas 1.1/1.2).
+/// Contratos e títulos do módulo financeiro (Fase 1, tarefas
+/// 1.1/1.2/1.3).
 /// Leituras abrem conexão própria (padrão do projeto); escritas
 /// participam da conexão/transação da unidade de trabalho para
 /// contrato + régua + trilha gravarem atomicamente.
@@ -239,7 +240,15 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    cr.dias_ate_restrito        AS "ReguaDiasAteRestrito",
                    cr.dias_ate_suspensao       AS "ReguaDiasAteSuspensao",
                    cr.prazo_x_dias             AS "ReguaPrazoXDias",
-                   c.criado_em                 AS "CriadoEm"
+                   c.criado_em                 AS "CriadoEm",
+                   (c.tipo = 'compra_unica' AND (
+                       (SELECT COUNT(*) FROM titulo t
+                         WHERE t.contrato_id = c.id)
+                           < COALESCE(c.numero_parcelas, 1)
+                       OR EXISTS (SELECT 1 FROM titulo t
+                                  WHERE t.contrato_id = c.id
+                                    AND t.status <> 'baixado')
+                   ))                          AS "LicencaProvisoria"
             FROM contrato c
             LEFT JOIN licenca l        ON l.id = c.licenca_id
             LEFT JOIN aplicacao a      ON a.id = l.id_aplicativo
@@ -370,6 +379,159 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             {
                 ContratoId = contratoId, TipoEvento = tipoEvento,
                 Descricao = descricao, AtorUsuarioId = atorUsuarioId,
+                DadosDepois = dadosDepoisJson,
+            },
+            transaction: transaction, cancellationToken: ct));
+    }
+
+    // -----------------------------------------------------------------
+    // Títulos (tarefa 1.3). Situação exibida calculada da data:
+    // aberto + vencimento >= hoje = a_vencer; aberto + vencido =
+    // vencido. O status gravado nunca vira "vencido" nem
+    // "renegociado" nesta fase. Saldo = valor - soma das baixas
+    // (estorno entra negativo e reabre o saldo).
+    // -----------------------------------------------------------------
+    private const string SqlTitulo = """
+        SELECT t.id                        AS "Id",
+               t.contrato_id               AS "ContratoId",
+               c.cliente_nome              AS "ClienteNome",
+               a.titulo                    AS "AplicativoTitulo",
+               t.numero                    AS "Numero",
+               t.tipo                      AS "Tipo",
+               t.valor_centavos            AS "ValorCentavos",
+               (t.valor_centavos - COALESCE((
+                   SELECT SUM(b.valor_centavos) FROM baixa b
+                   WHERE b.titulo_id = t.id), 0))::bigint
+                                           AS "SaldoCentavos",
+               t.vencimento::timestamp     AS "Vencimento",
+               t.periodo_inicio::timestamp AS "PeriodoInicio",
+               t.periodo_fim::timestamp    AS "PeriodoFim",
+               t.status                    AS "Status",
+               CASE WHEN t.status <> 'aberto' THEN t.status
+                    WHEN t.vencimento < CURRENT_DATE THEN 'vencido'
+                    ELSE 'a_vencer'
+               END                         AS "SituacaoExibida",
+               t.quantidade_fotografada    AS "QuantidadeFotografada",
+               t.preco_unitario_centavos   AS "PrecoUnitarioCentavos",
+               t.meses_fotografados        AS "MesesFotografados",
+               t.desconto_percentual       AS "DescontoPercentual",
+               t.criado_em                 AS "CriadoEm"
+        FROM titulo t
+        JOIN contrato c ON c.id = t.contrato_id
+        LEFT JOIN licenca l   ON l.id = c.licenca_id
+        LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
+        """;
+
+    private const string SqlFiltroSituacao = """
+        (@Situacao IS NULL
+         OR (@Situacao = 'aberto' AND t.status = 'aberto')
+         OR (@Situacao = 'a_vencer' AND t.status = 'aberto'
+             AND t.vencimento >= CURRENT_DATE)
+         OR (@Situacao = 'vencido' AND t.status = 'aberto'
+             AND t.vencimento < CURRENT_DATE)
+         OR (@Situacao IN ('baixado', 'cancelado') AND t.status = @Situacao))
+        """;
+
+    public async Task<PagedResult<TituloResult>> ListarTitulosAsync(
+        Guid idCliente, string? situacao, string? clienteFinal,
+        Guid? contratoId, int pagina, int tamanhoPagina,
+        CancellationToken ct = default)
+    {
+        // Concatenação de fragmentos SQL sempre com separador
+        // explícito: raw string come a quebra de linha das pontas
+        // (foi o bug "l.idWHERE" da PR #313).
+        var sqlCount = "SELECT COUNT(*) FROM titulo t\n"
+            + "JOIN contrato c ON c.id = t.contrato_id\n"
+            + "WHERE c.id_cliente = @IdCliente\n"
+            + "  AND " + SqlFiltroSituacao + "\n"
+            + "  AND (@ClienteFinal IS NULL"
+            + " OR c.cliente_nome ILIKE '%' || @ClienteFinal || '%')\n"
+            + "  AND (@ContratoId IS NULL OR t.contrato_id = @ContratoId)";
+        var sqlItens = SqlTitulo + "\n"
+            + "WHERE c.id_cliente = @IdCliente\n"
+            + "  AND " + SqlFiltroSituacao + "\n"
+            + "  AND (@ClienteFinal IS NULL"
+            + " OR c.cliente_nome ILIKE '%' || @ClienteFinal || '%')\n"
+            + "  AND (@ContratoId IS NULL OR t.contrato_id = @ContratoId)\n"
+            + "ORDER BY t.vencimento, t.numero\n"
+            + "LIMIT @Limite OFFSET @Offset";
+        var param = new
+        {
+            IdCliente = idCliente, Situacao = situacao,
+            ClienteFinal = clienteFinal, ContratoId = contratoId,
+            Limite = tamanhoPagina, Offset = (pagina - 1) * tamanhoPagina,
+        };
+        using var conn = _factory.CreateConnection();
+        var total = await conn.ExecuteScalarAsync<int>(
+            new CommandDefinition(sqlCount, param, cancellationToken: ct));
+        var itens = (await conn.QueryAsync<TituloResult>(
+            new CommandDefinition(sqlItens, param, cancellationToken: ct))).AsList();
+        return new PagedResult<TituloResult>(itens, total, pagina, tamanhoPagina);
+    }
+
+    public async Task<IReadOnlyList<TituloResult>> ListarTitulosDoContratoAsync(
+        Guid idCliente, Guid contratoId, CancellationToken ct = default)
+    {
+        var sql = SqlTitulo + "\n"
+            + "WHERE c.id_cliente = @IdCliente AND t.contrato_id = @ContratoId\n"
+            + "ORDER BY t.numero";
+        using var conn = _factory.CreateConnection();
+        var itens = await conn.QueryAsync<TituloResult>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, ContratoId = contratoId },
+                cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    public async Task InserirTituloAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Titulo titulo, CancellationToken ct = default)
+    {
+        const string sql = """
+            INSERT INTO titulo
+                (id, contrato_id, numero, tipo, valor_centavos,
+                 vencimento, status, periodo_inicio, periodo_fim,
+                 quantidade_fotografada, preco_unitario_centavos,
+                 meses_fotografados, desconto_percentual, criado_em)
+            VALUES
+                (@Id, @ContratoId, @Numero, @Tipo, @ValorCentavos,
+                 @Vencimento, @Status, @PeriodoInicio, @PeriodoFim,
+                 @QuantidadeFotografada, @PrecoUnitarioCentavos,
+                 @MesesFotografados, @DescontoPercentual, @CriadoEm)
+            """;
+        try
+        {
+            await connection.ExecuteAsync(new CommandDefinition(sql, titulo,
+                transaction: transaction, cancellationToken: ct));
+        }
+        catch (PostgresException ex) when (ex.SqlState == "23505")
+        {
+            // Unicidade (contrato, período) / (contrato, tipo,
+            // número): clique duplo não duplica título (D3).
+            throw new TituloJaGeradoException();
+        }
+    }
+
+    public async Task InserirEventoTrilhaTituloAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, Guid tituloId, string tipoEvento, string descricao,
+        Guid? atorUsuarioId, string? dadosDepoisJson,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            INSERT INTO evento_trilha
+                (contrato_id, titulo_id, tipo_evento, descricao, ator,
+                 ator_usuario_id, dados_depois)
+            VALUES
+                (@ContratoId, @TituloId, @TipoEvento, @Descricao, 'vendedor',
+                 @AtorUsuarioId, @DadosDepois::jsonb)
+            """;
+        await connection.ExecuteAsync(new CommandDefinition(sql,
+            new
+            {
+                ContratoId = contratoId, TituloId = tituloId,
+                TipoEvento = tipoEvento, Descricao = descricao,
+                AtorUsuarioId = atorUsuarioId,
                 DadosDepois = dadosDepoisJson,
             },
             transaction: transaction, cancellationToken: ct));

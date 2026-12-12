@@ -1,0 +1,310 @@
+using System.Globalization;
+using System.Text.Json;
+using LicenciamentoSoftware.Application.Abstractions;
+using LicenciamentoSoftware.Application.Common;
+using LicenciamentoSoftware.Application.Financeiro.Abstractions;
+using LicenciamentoSoftware.Application.Financeiro.Commands;
+using LicenciamentoSoftware.Application.Financeiro.Queries;
+using LicenciamentoSoftware.Application.Financeiro.Results;
+using LicenciamentoSoftware.Domain.Entities;
+using LicenciamentoSoftware.Domain.Exceptions;
+using LicenciamentoSoftware.Domain.ValueObjects;
+
+namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
+
+/// <summary>
+/// Dados do contrato necessários para montar títulos — vem da
+/// entidade no cadastro (D2) ou do detalhe na geração manual (D3).
+/// </summary>
+public sealed record ContratoParaTitulo(
+    Guid Id,
+    string Tipo,
+    string? Periodicidade,
+    int QuantidadeContratada,
+    long PrecoUnitarioCentavos,
+    decimal DescontoPercentual,
+    DateTime DataInicio,
+    int DiaVencimento,
+    int? NumeroParcelas,
+    string Status)
+{
+    public static ContratoParaTitulo De(Contrato contrato) => new(
+        contrato.Id, contrato.Tipo, contrato.Periodicidade,
+        contrato.QuantidadeContratada, contrato.PrecoUnitarioCentavos,
+        contrato.DescontoPercentual, contrato.DataInicio,
+        contrato.DiaVencimento, contrato.NumeroParcelas, contrato.Status);
+
+    public static ContratoParaTitulo De(ContratoDetalheResult detalhe) => new(
+        detalhe.Id, detalhe.Tipo, detalhe.Periodicidade,
+        detalhe.QuantidadeContratada, detalhe.PrecoUnitarioCentavos ?? 0,
+        detalhe.DescontoPercentual, detalhe.DataInicio ?? DateTime.MinValue,
+        detalhe.DiaVencimento ?? 1, detalhe.NumeroParcelas, detalhe.Status);
+}
+
+/// <summary>
+/// Regra única de montagem de títulos (tarefa 1.3), usada no
+/// cadastro com primeiro título automático (D2) e no botão
+/// "gerar próximo título" (D3):
+/// - assinatura: um período por vez, sempre o próximo período sem
+///   título em sequência a partir da data de início — não pula
+///   período nem gera além de um período à frente do último;
+/// - compra única sem títulos: a parcela única ou todas as
+///   parcelas de uma vez; com títulos, não há próximo título;
+/// - contrato cancelado/encerrado não gera título.
+/// O vencimento é o escolhido pelo vendedor; sem escolha, vale a
+/// sugestão: primeiro título na data de início (D2), seguintes no
+/// dia de vencimento do contrato no mês do período.
+/// </summary>
+public static class GeracaoTitulos
+{
+    public static (IReadOnlyList<Titulo> Titulos, string? Erro) MontarProximos(
+        ContratoParaTitulo contrato,
+        IReadOnlyList<TituloResult> existentes,
+        DateTime? vencimentoEscolhido)
+    {
+        if (contrato.Status is "cancelado" or "encerrado")
+            return ([], "Contrato cancelado ou encerrado não gera título.");
+        if (contrato.DataInicio == DateTime.MinValue)
+            return ([], "Contrato sem data de início não gera título.");
+        if (vencimentoEscolhido is { } v && v == default)
+            return ([], "Vencimento do título é inválido.");
+
+        try
+        {
+            if (contrato.Tipo == "compra_unica")
+            {
+                if (existentes.Count > 0)
+                    return ([], "Compra única já tem título gerado; não há próximo título.");
+
+                var parcelas = Titulo.GerarParcelasCompraUnica(
+                    contrato.Id,
+                    vencimentoEscolhido ?? contrato.DataInicio,
+                    contrato.DiaVencimento,
+                    contrato.NumeroParcelas ?? 1,
+                    contrato.QuantidadeContratada,
+                    contrato.PrecoUnitarioCentavos,
+                    contrato.DescontoPercentual);
+                return (parcelas, null);
+            }
+
+            var meses = CalculoFinanceiro.MesesPorPeriodicidade(contrato.Periodicidade);
+            var dePeriodo = existentes
+                .Where(t => t.Tipo == "periodo" && t.PeriodoInicio is not null)
+                .ToList();
+
+            DateTime periodoInicio;
+            int numero;
+            if (dePeriodo.Count == 0)
+            {
+                periodoInicio = contrato.DataInicio.Date;
+                numero = 1;
+            }
+            else
+            {
+                periodoInicio = dePeriodo.Max(t => t.PeriodoInicio!.Value)
+                    .AddMonths(meses);
+                numero = dePeriodo.Max(t => t.Numero) + 1;
+            }
+
+            var vencimento = vencimentoEscolhido
+                ?? (dePeriodo.Count == 0
+                    ? contrato.DataInicio.Date
+                    : CalculoFinanceiro.DataVencimentoNoMes(
+                        periodoInicio.Year, periodoInicio.Month,
+                        contrato.DiaVencimento));
+
+            var titulo = Titulo.GerarPeriodo(
+                contrato.Id, numero, periodoInicio, meses, vencimento,
+                contrato.QuantidadeContratada, contrato.PrecoUnitarioCentavos,
+                contrato.DescontoPercentual);
+            return ([titulo], null);
+        }
+        catch (DomainException ex)
+        {
+            return ([], ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Grava títulos + evento titulo_gerado de cada um na transação
+    /// da unidade de trabalho (trilha na mesma transação, 4.7).
+    /// </summary>
+    public static async Task InserirComTrilhaAsync(
+        IContratoRepository repo, IUnitOfWork uow,
+        IReadOnlyList<Titulo> titulos, Guid? atorUsuarioId,
+        CancellationToken ct)
+    {
+        foreach (var titulo in titulos)
+        {
+            await repo.InserirTituloAsync(
+                uow.Connection, uow.Transaction, titulo, ct);
+
+            var dadosDepois = JsonSerializer.Serialize(new
+            {
+                titulo.Numero,
+                titulo.Tipo,
+                titulo.ValorCentavos,
+                Vencimento = titulo.Vencimento.ToString(
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                PeriodoInicio = titulo.PeriodoInicio?.ToString(
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                PeriodoFim = titulo.PeriodoFim?.ToString(
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                titulo.QuantidadeFotografada,
+                titulo.PrecoUnitarioCentavos,
+                titulo.MesesFotografados,
+                titulo.DescontoPercentual,
+            });
+            var descricao = titulo.Tipo == "parcela_compra_unica"
+                ? $"Título {titulo.Numero} (parcela de compra única) gerado, " +
+                  $"vencimento {titulo.Vencimento:dd/MM/yyyy}."
+                : $"Título {titulo.Numero} gerado para o período " +
+                  $"{titulo.PeriodoInicio:dd/MM/yyyy} a {titulo.PeriodoFim:dd/MM/yyyy}, " +
+                  $"vencimento {titulo.Vencimento:dd/MM/yyyy}.";
+            await repo.InserirEventoTrilhaTituloAsync(
+                uow.Connection, uow.Transaction, titulo.ContratoId, titulo.Id,
+                "titulo_gerado", descricao, atorUsuarioId, dadosDepois, ct);
+        }
+    }
+}
+
+/// <summary>
+/// Botão "gerar próximo título" (decisão D3): um período por vez,
+/// vencimento escolhido pelo vendedor, unicidade por período no
+/// banco — clicar duas vezes não duplica.
+/// </summary>
+public sealed class GerarProximoTituloHandler
+{
+    private readonly IContratoRepository _repo;
+    private readonly IUnitOfWork _uow;
+
+    public GerarProximoTituloHandler(IContratoRepository repo, IUnitOfWork uow)
+    {
+        _repo = repo;
+        _uow = uow;
+    }
+
+    public async Task<GerarProximoTituloResult> HandleAsync(
+        GerarProximoTituloCommand command, CancellationToken ct = default)
+    {
+        if (!await _repo.ModuloFinanceiroAtivoAsync(command.IdCliente, ct))
+            return new GerarProximoTituloResult.ModuloInativo();
+
+        var contrato = await _repo.BuscarPorIdAsync(
+            command.IdCliente, command.ContratoId, ct);
+        if (contrato is null)
+            return new GerarProximoTituloResult.NaoEncontrado();
+
+        var existentes = await _repo.ListarTitulosDoContratoAsync(
+            command.IdCliente, command.ContratoId, ct);
+        var (titulos, erro) = GeracaoTitulos.MontarProximos(
+            ContratoParaTitulo.De(contrato), existentes, command.Vencimento);
+        if (erro is not null)
+            return new GerarProximoTituloResult.Invalido([erro]);
+
+        await _uow.BeginAsync(cancellationToken: ct);
+        try
+        {
+            await GeracaoTitulos.InserirComTrilhaAsync(
+                _repo, _uow, titulos, command.IdUsuario, ct);
+            await _uow.CommitAsync(ct);
+        }
+        catch (TituloJaGeradoException)
+        {
+            await _uow.RollbackAsync(ct);
+            return new GerarProximoTituloResult.JaGerado();
+        }
+        catch
+        {
+            await _uow.RollbackAsync(ct);
+            throw;
+        }
+
+        var ids = titulos.Select(t => t.Id).ToHashSet();
+        var gravados = (await _repo.ListarTitulosDoContratoAsync(
+                command.IdCliente, command.ContratoId, ct))
+            .Where(t => ids.Contains(t.Id))
+            .ToList();
+        return new GerarProximoTituloResult.Sucesso(gravados);
+    }
+}
+
+public abstract record GerarProximoTituloResult
+{
+    private GerarProximoTituloResult() { }
+    public sealed record Sucesso(IReadOnlyList<TituloResult> Titulos)
+        : GerarProximoTituloResult;
+    public sealed record Invalido(IReadOnlyList<string> Erros)
+        : GerarProximoTituloResult;
+    public sealed record NaoEncontrado : GerarProximoTituloResult;
+    public sealed record JaGerado : GerarProximoTituloResult;
+    public sealed record ModuloInativo : GerarProximoTituloResult;
+}
+
+/// <summary>Lista de títulos do vendedor, com situação exibida (1.3).</summary>
+public sealed class ListarTitulosHandler
+{
+    private readonly IContratoRepository _repo;
+
+    public ListarTitulosHandler(IContratoRepository repo) => _repo = repo;
+
+    public async Task<ListarTitulosResult> HandleAsync(
+        ListarTitulosQuery query, CancellationToken ct = default)
+    {
+        if (query.Situacao is not null
+            && query.Situacao is not ("aberto" or "a_vencer" or "vencido"
+                or "baixado" or "cancelado"))
+            return new ListarTitulosResult.Invalido(
+                ["Situação inválida: use aberto, a_vencer, vencido, baixado ou cancelado."]);
+
+        if (!await _repo.ModuloFinanceiroAtivoAsync(query.IdCliente, ct))
+            return new ListarTitulosResult.ModuloInativo();
+
+        var pagina = await _repo.ListarTitulosAsync(
+            query.IdCliente, query.Situacao, query.ClienteFinal,
+            query.ContratoId, query.Pagina, query.TamanhoPagina, ct);
+        return new ListarTitulosResult.Sucesso(pagina);
+    }
+}
+
+public abstract record ListarTitulosResult
+{
+    private ListarTitulosResult() { }
+    public sealed record Sucesso(PagedResult<TituloResult> Pagina)
+        : ListarTitulosResult;
+    public sealed record Invalido(IReadOnlyList<string> Erros)
+        : ListarTitulosResult;
+    public sealed record ModuloInativo : ListarTitulosResult;
+}
+
+/// <summary>Títulos de um contrato, para o detalhe do contrato.</summary>
+public sealed class ListarTitulosContratoHandler
+{
+    private readonly IContratoRepository _repo;
+
+    public ListarTitulosContratoHandler(IContratoRepository repo) => _repo = repo;
+
+    public async Task<ListarTitulosContratoResult> HandleAsync(
+        Guid idCliente, Guid contratoId, CancellationToken ct = default)
+    {
+        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
+            return new ListarTitulosContratoResult.ModuloInativo();
+
+        var contrato = await _repo.BuscarPorIdAsync(idCliente, contratoId, ct);
+        if (contrato is null)
+            return new ListarTitulosContratoResult.NaoEncontrado();
+
+        var titulos = await _repo.ListarTitulosDoContratoAsync(
+            idCliente, contratoId, ct);
+        return new ListarTitulosContratoResult.Sucesso(titulos);
+    }
+}
+
+public abstract record ListarTitulosContratoResult
+{
+    private ListarTitulosContratoResult() { }
+    public sealed record Sucesso(IReadOnlyList<TituloResult> Titulos)
+        : ListarTitulosContratoResult;
+    public sealed record NaoEncontrado : ListarTitulosContratoResult;
+    public sealed record ModuloInativo : ListarTitulosContratoResult;
+}

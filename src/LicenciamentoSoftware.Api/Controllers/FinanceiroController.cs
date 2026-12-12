@@ -8,11 +8,11 @@ using Microsoft.AspNetCore.Mvc;
 namespace LicenciamentoSoftware.Api.Controllers;
 
 /// <summary>
-/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1/1.2).
+/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1/1.2/1.3).
 /// Todos os endpoints atrás da flag por vendedor: flag desligada,
 /// o módulo responde como indisponível (404), sem vazar dado
 /// financeiro (decisão D7). Papéis: Leitor consulta, OperadorCliente
-/// cadastra contrato. IdCliente/IdUsuario sempre do JWT.
+/// cadastra contrato e gera título. IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
 [Route("financeiro")]
@@ -28,6 +28,9 @@ public sealed class FinanceiroController : ControllerBase
     private readonly CriarContratoHandler _criarHandler;
     private readonly BuscarContratoPorIdHandler _buscarHandler;
     private readonly ListarTrilhaContratoHandler _trilhaHandler;
+    private readonly GerarProximoTituloHandler _gerarTituloHandler;
+    private readonly ListarTitulosHandler _listarTitulosHandler;
+    private readonly ListarTitulosContratoHandler _titulosContratoHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -37,6 +40,9 @@ public sealed class FinanceiroController : ControllerBase
         CriarContratoHandler criarHandler,
         BuscarContratoPorIdHandler buscarHandler,
         ListarTrilhaContratoHandler trilhaHandler,
+        GerarProximoTituloHandler gerarTituloHandler,
+        ListarTitulosHandler listarTitulosHandler,
+        ListarTitulosContratoHandler titulosContratoHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -45,6 +51,9 @@ public sealed class FinanceiroController : ControllerBase
         _criarHandler   = criarHandler;
         _buscarHandler  = buscarHandler;
         _trilhaHandler  = trilhaHandler;
+        _gerarTituloHandler = gerarTituloHandler;
+        _listarTitulosHandler = listarTitulosHandler;
+        _titulosContratoHandler = titulosContratoHandler;
         _currentUser    = currentUser;
     }
 
@@ -159,6 +168,79 @@ public sealed class FinanceiroController : ControllerBase
         };
     }
 
+    /// <summary>
+    /// Gera o próximo título do contrato (decisão D3): um período
+    /// por vez, vencimento escolhido pelo vendedor no corpo
+    /// (nulo = sugestão do sistema).
+    /// </summary>
+    [HttpPost("contratos/{id:guid}/titulos/gerar-proximo")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> GerarProximoTitulo(
+        Guid id, [FromBody] GerarProximoTituloRequest? request,
+        CancellationToken ct)
+    {
+        var resultado = await _gerarTituloHandler.HandleAsync(
+            new GerarProximoTituloCommand(
+                _currentUser.IdCliente, _currentUser.Id, id,
+                request?.Vencimento), ct);
+        return resultado switch
+        {
+            GerarProximoTituloResult.Sucesso s => Ok(s.Titulos),
+            GerarProximoTituloResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            GerarProximoTituloResult.JaGerado =>
+                Conflict(new { Erro = "Título deste período já foi gerado." }),
+            _ => NotFound(), // NaoEncontrado ou ModuloInativo, sem vazar
+        };
+    }
+
+    /// <summary>Títulos do contrato, em ordem de número.</summary>
+    [HttpGet("contratos/{id:guid}/titulos")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> TitulosDoContrato(Guid id, CancellationToken ct)
+    {
+        var resultado = await _titulosContratoHandler.HandleAsync(
+            _currentUser.IdCliente, id, ct);
+        return resultado switch
+        {
+            ListarTitulosContratoResult.Sucesso s => Ok(s.Titulos),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Títulos do vendedor com situação exibida (a_vencer/vencido
+    /// calculados da data) e saldo em aberto.
+    /// </summary>
+    [HttpGet("titulos")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> ListarTitulos(
+        [FromQuery] string? situacao,
+        [FromQuery] string? clienteFinal,
+        [FromQuery] Guid? contratoId,
+        [FromQuery] int pagina = 1,
+        [FromQuery] int tamanhoPagina = 20,
+        CancellationToken ct = default)
+    {
+        var resultado = await _listarTitulosHandler.HandleAsync(
+            new ListarTitulosQuery
+            {
+                IdCliente = _currentUser.IdCliente,
+                Situacao = situacao,
+                ClienteFinal = clienteFinal,
+                ContratoId = contratoId,
+                Pagina = pagina,
+                TamanhoPagina = tamanhoPagina,
+            }, ct);
+        return resultado switch
+        {
+            ListarTitulosResult.Sucesso s => Ok(s.Pagina),
+            ListarTitulosResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
     [HttpGet("contratos/{id:guid}/trilha")]
     [Authorize(Policy = "Leitor")]
     public async Task<IActionResult> TrilhaContrato(Guid id, CancellationToken ct)
@@ -203,3 +285,10 @@ public sealed record ReguaEscolhaRequest(
     int DiasAteRestrito,
     int DiasAteSuspensao,
     int PrazoXDias);
+
+/// <summary>
+/// Geração do próximo título (decisão D3). O vencimento é escolha
+/// do vendedor; nulo usa a sugestão (primeiro título na data de
+/// início, seguintes no dia de vencimento do contrato).
+/// </summary>
+public sealed record GerarProximoTituloRequest(DateTime? Vencimento = null);

@@ -81,7 +81,8 @@ public sealed record ContratoDetalheResult(
     int? ReguaDiasAteRestrito,
     int? ReguaDiasAteSuspensao,
     int? ReguaPrazoXDias,
-    DateTime CriadoEm);
+    DateTime CriadoEm,
+    bool LicencaProvisoria = false);
 
 public sealed record EventoTrilhaResult(
     Guid Id,
@@ -120,3 +121,34 @@ public sealed record ReguaEscolhaRequest(
     int DiasAteRestrito,
     int DiasAteSuspensao,
     int PrazoXDias);
+
+/// <summary>
+/// Título a receber (tarefa 1.3): situação exibida com a_vencer/
+/// vencido calculados da data, saldo em aberto e componentes
+/// fotografados do valor (conta aberta, decisão D4).
+/// </summary>
+public sealed record TituloResult(
+    Guid Id,
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    int Numero,
+    string Tipo,
+    long ValorCentavos,
+    long SaldoCentavos,
+    DateTime Vencimento,
+    DateTime? PeriodoInicio,
+    DateTime? PeriodoFim,
+    string Status,
+    string SituacaoExibida,
+    int? QuantidadeFotografada,
+    long? PrecoUnitarioCentavos,
+    int? MesesFotografados,
+    decimal? DescontoPercentual,
+    DateTime CriadoEm);
+
+/// <summary>
+/// Geração do próximo título (D3): vencimento escolhido pelo
+/// vendedor; nulo usa a sugestão do sistema.
+/// </summary>
+public sealed record GerarProximoTituloRequest(DateTime? Vencimento = null);
