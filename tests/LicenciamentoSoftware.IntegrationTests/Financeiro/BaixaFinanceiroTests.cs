@@ -152,18 +152,24 @@ public class BaixaFinanceiroTests : IDisposable
         VigenciaFimNoBanco(conn, licenca).Should().Be(new DateTime(2027, 2, 18));
 
         // Atrasado: quitação 40 dias depois do início não empurra o
-        // aniversário na política sugerida (18/12 -> 18/01).
+        // aniversário na política sugerida. Datas relativas ao
+        // passado porque a D5 rejeita data de baixa futura —
+        // simular atraso com data futura é baixa inválida, não
+        // pagamento atrasado.
+        var inicioPassado = DateTime.UtcNow.Date.AddDays(-40);
         var licenca2 = SemearLicenca(conn, vendedor);
         var contrato2 = await CriarContratoAsync(Comando(
-            vendedor.Cliente, licenca2, "assinatura", "mensal"));
+            vendedor.Cliente, licenca2, "assinatura", "mensal",
+            dataInicio: inicioPassado, diaVencimento: inicioPassado.Day));
         var titulo2 = (await TitulosDoContratoAsync(
                 vendedor.Cliente, contrato2.Id))
             .Should().ContainSingle().Subject;
         var atrasada = await BaixarAsync(
             vendedor.Cliente, titulo2.Id, titulo2.ValorCentavos,
-            dataBaixa: Inicio.AddDays(40));
+            dataBaixa: DateTime.UtcNow.Date);
         atrasada.Should().BeOfType<RegistrarBaixaResult.Sucesso>()
-            .Which.Resultado.VigenciaFim.Should().Be(new DateTime(2027, 1, 18));
+            .Which.Resultado.VigenciaFim
+            .Should().Be(inicioPassado.AddDays(7).AddMonths(1));
     }
 
     // T1.4.3 — Parcial não estende; complementar quita e estende
