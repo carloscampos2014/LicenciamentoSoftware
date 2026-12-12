@@ -569,7 +569,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 linha.MesSeguinteInicio, linha.MesSeguinteFim));
     }
 
-    private sealed record LinhaResumo(
+    // Público porque o Dapper materializa por reflexão de outro
+    // assembly — tipo privado aninhado não é acessível a ele.
+    public sealed record LinhaResumo(
         DateTime DataReferencia,
         long VencidosTotal,
         int VencidosQuantidade,
