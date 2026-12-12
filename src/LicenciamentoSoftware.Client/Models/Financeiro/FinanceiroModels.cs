@@ -45,7 +45,8 @@ public sealed record ContratoResult(
     int PeriodoTesteDias,
     int? NumeroParcelas,
     string Status,
-    DateTime CriadoEm);
+    DateTime CriadoEm,
+    DateTime? ProximoVencimento = null);
 
 public sealed record ContratoDetalheResult(
     Guid Id,
@@ -220,3 +221,24 @@ public sealed record QuantidadeAlteradaResult(
     int? QuantidadePendente,
     TituloResult? TituloGerado,
     string Efeito);
+
+
+/// <summary>
+/// Faixa da previsão simples (tarefa 1.6): soma dos saldos dos
+/// títulos abertos com vencimento na faixa, com o intervalo.
+/// </summary>
+public sealed record FaixaResumoResult(
+    long TotalCentavos,
+    int QuantidadeTitulos,
+    DateTime? Inicio,
+    DateTime? Fim);
+
+/// <summary>
+/// Resumo do vendedor (tarefa 1.6): vencidos, próximos 30 dias e
+/// mês seguinte, calculados dos títulos em aberto no servidor.
+/// </summary>
+public sealed record ResumoFinanceiroResult(
+    DateTime DataReferencia,
+    FaixaResumoResult Vencidos,
+    FaixaResumoResult Proximos30Dias,
+    FaixaResumoResult MesSeguinte);

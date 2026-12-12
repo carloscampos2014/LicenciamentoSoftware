@@ -59,7 +59,10 @@ public sealed record ContratoResult(
     int PeriodoTesteDias,
     int? NumeroParcelas,
     string Status,
-    DateTime CriadoEm);
+    DateTime CriadoEm,
+    // Menor vencimento entre os títulos abertos do contrato
+    // (tarefa 1.6); null quando não há título aberto.
+    DateTime? ProximoVencimento = null);
 
 /// <summary>Detalhe do contrato, com escolhas do vendedor e régua vigente.</summary>
 public sealed record ContratoDetalheResult(
@@ -192,3 +195,33 @@ public sealed record QuantidadeAlteradaResult(
     int? QuantidadePendente,
     TituloResult? TituloGerado,
     string Efeito);
+
+/// <summary>
+/// Uma faixa da previsão simples de entradas (tarefa 1.6): soma
+/// dos SALDOS dos títulos abertos cuja data de vencimento cai na
+/// faixa — baixa parcial já abateu, título baixado/cancelado não
+/// entra. Inicio/Fim delimitam a faixa (null = aberta naquele
+/// lado: vencidos não têm início). Sem encargos nesta fase —
+/// multa e juros são a Fase 2, o resumo não finge valor atualizado.
+/// </summary>
+public sealed record FaixaResumoResult(
+    long TotalCentavos,
+    int QuantidadeTitulos,
+    DateTime? Inicio,
+    DateTime? Fim);
+
+/// <summary>
+/// Resumo do vendedor (tarefa 1.6): previsão simples de entradas
+/// calculada dos títulos em aberto — vencidos, próximos 30 dias
+/// (hoje até hoje+30) e mês seguinte (mês civil seguinte ao
+/// corrente). As faixas são janelas de leitura e podem se
+/// sobrepor (um título do início do mês seguinte também está
+/// nos próximos 30 dias); cada faixa mostra seu intervalo para
+/// a leitura não fingir partição. DataReferencia é o "hoje" do
+/// banco usado no cálculo, o mesmo da situação exibida.
+/// </summary>
+public sealed record ResumoFinanceiroResult(
+    DateTime DataReferencia,
+    FaixaResumoResult Vencidos,
+    FaixaResumoResult Proximos30Dias,
+    FaixaResumoResult MesSeguinte);

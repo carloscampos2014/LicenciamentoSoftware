@@ -304,12 +304,19 @@ public sealed class ListarTitulosHandler
             return new ListarTitulosResult.Invalido(
                 ["Situação inválida: use aberto, a_vencer, vencido, baixado ou cancelado."]);
 
+        if (query.VencimentoDe is not null
+            && query.VencimentoAte is not null
+            && query.VencimentoDe.Value.Date > query.VencimentoAte.Value.Date)
+            return new ListarTitulosResult.Invalido(
+                ["Vencimento inicial maior que o final."]);
+
         if (!await _repo.ModuloFinanceiroAtivoAsync(query.IdCliente, ct))
             return new ListarTitulosResult.ModuloInativo();
 
         var pagina = await _repo.ListarTitulosAsync(
             query.IdCliente, query.Situacao, query.ClienteFinal,
-            query.ContratoId, query.Pagina, query.TamanhoPagina, ct);
+            query.ContratoId, query.Pagina, query.TamanhoPagina,
+            query.VencimentoDe, query.VencimentoAte, ct);
         return new ListarTitulosResult.Sucesso(pagina);
     }
 }

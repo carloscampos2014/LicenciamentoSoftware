@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace LicenciamentoSoftware.Api.Controllers;
 
 /// <summary>
-/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1 a 1.5).
+/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1 a 1.6).
 /// Todos os endpoints atrás da flag por vendedor: flag desligada,
 /// o módulo responde como indisponível (404), sem vazar dado
 /// financeiro (decisão D7). Papéis: Leitor consulta, OperadorCliente
@@ -37,6 +37,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly EstornarBaixaHandler _estornarBaixaHandler;
     private readonly ListarBaixasTituloHandler _baixasTituloHandler;
     private readonly AlterarQuantidadeHandler _quantidadeHandler;
+    private readonly ObterResumoFinanceiroHandler _resumoHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -53,6 +54,7 @@ public sealed class FinanceiroController : ControllerBase
         EstornarBaixaHandler estornarBaixaHandler,
         ListarBaixasTituloHandler baixasTituloHandler,
         AlterarQuantidadeHandler quantidadeHandler,
+        ObterResumoFinanceiroHandler resumoHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -68,6 +70,7 @@ public sealed class FinanceiroController : ControllerBase
         _estornarBaixaHandler = estornarBaixaHandler;
         _baixasTituloHandler = baixasTituloHandler;
         _quantidadeHandler = quantidadeHandler;
+        _resumoHandler = resumoHandler;
         _currentUser    = currentUser;
     }
 
@@ -232,6 +235,8 @@ public sealed class FinanceiroController : ControllerBase
         [FromQuery] string? situacao,
         [FromQuery] string? clienteFinal,
         [FromQuery] Guid? contratoId,
+        [FromQuery] DateTime? vencimentoDe = null,
+        [FromQuery] DateTime? vencimentoAte = null,
         [FromQuery] int pagina = 1,
         [FromQuery] int tamanhoPagina = 20,
         CancellationToken ct = default)
@@ -243,6 +248,8 @@ public sealed class FinanceiroController : ControllerBase
                 Situacao = situacao,
                 ClienteFinal = clienteFinal,
                 ContratoId = contratoId,
+                VencimentoDe = vencimentoDe,
+                VencimentoAte = vencimentoAte,
                 Pagina = pagina,
                 TamanhoPagina = tamanhoPagina,
             }, ct);
@@ -345,6 +352,24 @@ public sealed class FinanceiroController : ControllerBase
             AlterarQuantidadeResult.Conflito =>
                 Conflict(new { Erro = "Título de ampliação já gerado para este período." }),
             _ => NotFound(), // NaoEncontrado ou ModuloInativo, sem vazar
+        };
+    }
+
+    /// <summary>
+    /// Resumo do vendedor (tarefa 1.6): previsão simples de
+    /// entradas — vencidos, próximos 30 dias e mês seguinte —
+    /// calculada dos títulos em aberto. Leitor consulta (D7).
+    /// </summary>
+    [HttpGet("resumo")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> Resumo(CancellationToken ct)
+    {
+        var resultado = await _resumoHandler.HandleAsync(
+            _currentUser.IdCliente, ct);
+        return resultado switch
+        {
+            ObterResumoResult.Sucesso s => Ok(s.Resumo),
+            _ => NotFound(), // ModuloInativo, sem vazar dado
         };
     }
 
