@@ -188,6 +188,39 @@ public sealed class FinanceiroApiService(HttpClient http)
             response, "Só o Administrador pode estornar baixa.", ct);
     }
 
+    public async Task<(bool Sucesso, QuantidadeAlteradaResult? Resultado, string? Erro)>
+        AlterarQuantidadeAsync(
+            Guid contratoId, AlterarQuantidadeRequest request,
+            CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"financeiro/contratos/{contratoId}/quantidade", request, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var resultado = await response.Content
+                .ReadFromJsonAsync<QuantidadeAlteradaResult>(ct);
+            return (true, resultado, null);
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            var body = await response.Content.ReadFromJsonAsync<ErroResponse>(ct);
+            return (false, null,
+                body?.Erro ?? "Título de ampliação já gerado para este período.");
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            var body = await response.Content.ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                body?.Erros is { Count: > 0 }
+                    ? string.Join(" ", body.Erros)
+                    : "Dados inválidos.");
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            return (false, null, "Seu papel não permite alterar quantidade.");
+        return (false, null,
+            "Módulo financeiro indisponível ou contrato não encontrado.");
+    }
+
     private static async Task<(bool, BaixaRegistradaResult?, string?)>
         LerResultadoBaixaAsync(
             HttpResponseMessage response, string erroPapel,

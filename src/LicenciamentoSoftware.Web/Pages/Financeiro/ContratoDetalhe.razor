@@ -43,6 +43,15 @@ else if (_contrato is not null)
                 <div class="item-card-row">
                     Quantidade: @_contrato.QuantidadeContratada
                     @(_contrato.TipoContagem == "instalacao" ? "instalações" : "usuários")
+                    @if (_contrato.QuantidadePendente is not null)
+                    {
+                        <span class="badge bg-warning text-dark">
+                            redução para @_contrato.QuantidadePendente pendente
+                        </span>
+                        <small class="text-muted">
+                            vale do próximo título, no uso e na cobrança
+                        </small>
+                    }
                 </div>
                 <div class="item-card-row">
                     Início: @_contrato.DataInicio?.ToString("dd/MM/yyyy") ·
@@ -115,6 +124,51 @@ else if (_contrato is not null)
         </div>
     </div>
 
+
+    @if (_contrato.Status is not ("cancelado" or "encerrado"))
+    {
+        <div class="item-card mt-3">
+            <div class="item-card-body">
+                <p class="item-card-title">Ampliar ou reduzir quantidade</p>
+                <p class="text-muted">
+                    Ampliação libera o uso na hora; a cobrança segue a regra
+                    do contrato (@(_contrato.RegraAmpliacao == "pro_rata"
+                        ? "pro-rata dos dias restantes" : "só no próximo título")).
+                    Redução só vale do período seguinte.
+                </p>
+                <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:end">
+                    <div>
+                        <label class="form-label">Quantidade nova</label>
+                        <input type="number" min="1" class="form-control"
+                               @bind="_quantidadeNova" />
+                    </div>
+                    <div>
+                        <label class="form-label">Data</label>
+                        <input type="date" class="form-control" @bind="_dataQuantidade" />
+                    </div>
+                    <div>
+                        <label class="form-label">Motivo</label>
+                        <input type="text" class="form-control" maxlength="500"
+                               @bind="_motivoQuantidade" />
+                    </div>
+                    <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                        <button class="btn btn-primary" @onclick="AlterarQuantidade"
+                                disabled="@_alterandoQuantidade">
+                            @(_alterandoQuantidade ? "Registrando..." : "Registrar alteração")
+                        </button>
+                    </AuthorizeView>
+                </div>
+                @if (_erroQuantidade is not null)
+                {
+                    <div class="alert alert-danger mt-2">@_erroQuantidade</div>
+                }
+                @if (_sucessoQuantidade is not null)
+                {
+                    <div class="alert alert-success mt-2">@_sucessoQuantidade</div>
+                }
+            </div>
+        </div>
+    }
 
     <h2 class="mt-4">Títulos</h2>
     @if (_titulos.Count == 0)
@@ -230,6 +284,12 @@ else if (_contrato is not null)
     private bool _gerando;
     private string? _erroGeracao;
     private string? _sucessoGeracao;
+    private int _quantidadeNova = 1;
+    private DateTime _dataQuantidade = DateTime.Today;
+    private string? _motivoQuantidade;
+    private bool _alterandoQuantidade;
+    private string? _erroQuantidade;
+    private string? _sucessoQuantidade;
 
     // Compra única com títulos não tem próximo título (D3);
     // contrato cancelado/encerrado não gera.
@@ -250,6 +310,7 @@ else if (_contrato is not null)
             }
             var trilha = await Service.TrilhaContratoAsync(Id);
             _trilha = trilha?.ToList() ?? [];
+            _quantidadeNova = _contrato.QuantidadeContratada;
             await RecarregarTitulos();
         }
         catch { _erro = "Erro ao conectar com o servidor."; }
@@ -327,6 +388,44 @@ else if (_contrato is not null)
         }
         catch { _erroGeracao = "Erro ao conectar com o servidor."; }
         finally { _gerando = false; }
+    }
+
+    private async Task AlterarQuantidade()
+    {
+        _alterandoQuantidade = true;
+        _erroQuantidade = null;
+        _sucessoQuantidade = null;
+        try
+        {
+            var (sucesso, resultado, erro) = await Service.AlterarQuantidadeAsync(
+                Id, new AlterarQuantidadeRequest(
+                    _quantidadeNova, _dataQuantidade,
+                    string.IsNullOrWhiteSpace(_motivoQuantidade)
+                        ? null : _motivoQuantidade));
+            if (!sucesso || resultado is null)
+            {
+                _erroQuantidade = erro ?? "Não foi possível alterar a quantidade.";
+                return;
+            }
+            _sucessoQuantidade = resultado.Efeito switch
+            {
+                "imediata_pro_rata" => resultado.TituloGerado is not null
+                    ? $"Ampliação registrada; título pro-rata de {FormatarReais(resultado.TituloGerado.ValorCentavos)} gerado."
+                    : "Ampliação registrada; pro-rata arredondou para zero, nenhum título gerado.",
+                "imediata_compra_unica" => resultado.TituloGerado is not null
+                    ? $"Ampliação registrada; título de {FormatarReais(resultado.TituloGerado.ValorCentavos)} gerado."
+                    : "Ampliação registrada.",
+                "pendente_proximo_periodo" =>
+                    $"Redução registrada: vale do próximo título (para {resultado.QuantidadePendente}).",
+                "pendente_cancelada" => "Redução pendente cancelada.",
+                _ => "Ampliação registrada; cobrança só no próximo título.",
+            };
+            _motivoQuantidade = null;
+            await RecarregarTudo();
+            _quantidadeNova = _contrato?.QuantidadeContratada ?? _quantidadeNova;
+        }
+        catch { _erroQuantidade = "Erro ao conectar com o servidor."; }
+        finally { _alterandoQuantidade = false; }
     }
 
     private static string SituacaoTexto(string situacao) => situacao switch

@@ -136,6 +136,91 @@ public sealed class Titulo
     }
 
     /// <summary>
+    /// Título pro-rata da ampliação no meio do ciclo (tarefa 1.5,
+    /// decisão 0.3 regra A1 do vendedor): cobra só o delta de
+    /// quantidade, proporcional aos dias restantes do período
+    /// corrente. A fotografia guarda o delta e os componentes do
+    /// período; o período de referência é o período corrente.
+    /// Quitar pro-rata não estende vigência — quem estende é o
+    /// título de período (seção 4.3).
+    /// </summary>
+    public static Titulo GerarProRata(
+        Guid contratoId,
+        int numero,
+        DateTime periodoInicio,
+        DateTime periodoFim,
+        DateTime vencimento,
+        int deltaQuantidade,
+        long precoUnitarioCentavos,
+        int meses,
+        decimal descontoPercentual,
+        int diasRestantes,
+        int diasPeriodo)
+    {
+        ValidarComum(contratoId, numero, deltaQuantidade, precoUnitarioCentavos);
+        if (meses < 1)
+            throw new DomainException("Período do título deve ter ao menos 1 mês.");
+
+        return new Titulo
+        {
+            Id = Guid.NewGuid(),
+            ContratoId = contratoId,
+            Numero = numero,
+            Tipo = "pro_rata",
+            ValorCentavos = CalculoFinanceiro.ValorProRataCentavos(
+                deltaQuantidade, precoUnitarioCentavos, meses,
+                descontoPercentual, diasRestantes, diasPeriodo),
+            Vencimento = vencimento.Date,
+            Status = "aberto",
+            PeriodoInicio = periodoInicio.Date,
+            PeriodoFim = periodoFim.Date,
+            QuantidadeFotografada = deltaQuantidade,
+            PrecoUnitarioCentavos = precoUnitarioCentavos,
+            MesesFotografados = meses,
+            DescontoPercentual = descontoPercentual,
+            CriadoEm = DateTime.UtcNow,
+        };
+    }
+
+    /// <summary>
+    /// Ampliação em compra única (tarefa 1.5): assento/máquina
+    /// novo é uma compra única nova do delta (planejamento,
+    /// seção de compra única por quantidade) — título de parcela
+    /// avulsa com o valor integral do delta, sem pro-rata porque
+    /// não há período recorrente. Entra na quitação da compra
+    /// única: licença só é definitiva com ele baixado também.
+    /// </summary>
+    public static Titulo GerarParcelaAmpliacaoCompraUnica(
+        Guid contratoId,
+        int numero,
+        DateTime vencimento,
+        int deltaQuantidade,
+        long precoUnitarioCentavos,
+        decimal descontoPercentual)
+    {
+        ValidarComum(contratoId, numero, deltaQuantidade, precoUnitarioCentavos);
+
+        return new Titulo
+        {
+            Id = Guid.NewGuid(),
+            ContratoId = contratoId,
+            Numero = numero,
+            Tipo = "parcela_compra_unica",
+            ValorCentavos = CalculoFinanceiro.ValorPeriodoCentavos(
+                deltaQuantidade, precoUnitarioCentavos, 1, descontoPercentual),
+            Vencimento = vencimento.Date,
+            Status = "aberto",
+            PeriodoInicio = null,
+            PeriodoFim = null,
+            QuantidadeFotografada = deltaQuantidade,
+            PrecoUnitarioCentavos = precoUnitarioCentavos,
+            MesesFotografados = 1,
+            DescontoPercentual = descontoPercentual,
+            CriadoEm = DateTime.UtcNow,
+        };
+    }
+
+    /// <summary>
     /// Situação exibida (tarefa 1.3, teste T1.3.4): título aberto
     /// com vencimento hoje ou no futuro é "a vencer"; vencido
     /// ontem ou antes é "vencido". Baixado/cancelado são o status

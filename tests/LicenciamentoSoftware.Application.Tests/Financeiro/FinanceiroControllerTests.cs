@@ -42,6 +42,7 @@ public class FinanceiroControllerTests
             new RegistrarBaixaHandler(_repo, _uow),
             new EstornarBaixaHandler(_repo, _uow),
             new ListarBaixasTituloHandler(_repo),
+            new AlterarQuantidadeHandler(_repo, _uow),
             _currentUser);
     }
 
@@ -172,6 +173,13 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         estornar.Policy.Should().Be("AdministradorCliente");
+
+        // D6/D7: alterar quantidade é OperadorCliente.
+        var quantidade = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.AlterarQuantidade))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        quantidade.Policy.Should().Be("OperadorCliente");
     }
 
     private static CriarContratoRequest Requisicao() => new(

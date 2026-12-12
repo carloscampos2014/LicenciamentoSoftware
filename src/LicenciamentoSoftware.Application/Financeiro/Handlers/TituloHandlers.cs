@@ -197,14 +197,61 @@ public sealed class GerarProximoTituloHandler
 
         var existentes = await _repo.ListarTitulosDoContratoAsync(
             command.IdCliente, command.ContratoId, ct);
+
+        // Redução pendente (tarefa 1.5, decisão D6): vale do
+        // período seguinte — é neste título que ela entra, no
+        // uso e na cobrança. O título nasce fotografado com a
+        // quantidade reduzida; período pago e título já gerado
+        // não são recalculados.
+        var pendente = contrato.Tipo == "assinatura"
+            ? contrato.QuantidadePendente
+            : null;
+        var paraTitulo = ContratoParaTitulo.De(contrato);
+        if (pendente is not null)
+            paraTitulo = paraTitulo with { QuantidadeContratada = pendente.Value };
+
         var (titulos, erro) = GeracaoTitulos.MontarProximos(
-            ContratoParaTitulo.De(contrato), existentes, command.Vencimento);
+            paraTitulo, existentes, command.Vencimento);
         if (erro is not null)
             return new GerarProximoTituloResult.Invalido([erro]);
 
         await _uow.BeginAsync(cancellationToken: ct);
         try
         {
+            if (pendente is not null)
+            {
+                var meses = CalculoFinanceiro.MesesPorPeriodicidade(
+                    contrato.Periodicidade);
+                var valorPeriodo = CalculoFinanceiro.ValorPeriodoCentavos(
+                    pendente.Value, contrato.PrecoUnitarioCentavos ?? 0,
+                    meses, contrato.DescontoPercentual);
+                await _repo.AtualizarQuantidadeContratoAsync(
+                    _uow.Connection, _uow.Transaction, contrato.Id,
+                    pendente.Value, valorPeriodo, null, ct);
+                if (contrato.TipoContagem is "usuario" or "instalacao")
+                {
+                    await _repo.AtualizarQuantidadeLicencaAsync(
+                        _uow.Connection, _uow.Transaction,
+                        contrato.LicencaId, contrato.TipoContagem,
+                        pendente.Value, ct);
+                }
+                var dadosDepois = JsonSerializer.Serialize(new
+                {
+                    QuantidadeAntes = contrato.QuantidadeContratada,
+                    QuantidadeDepois = pendente.Value,
+                    QuantidadePendenteAntes = pendente.Value,
+                    QuantidadePendenteDepois = (int?)null,
+                    Efeito = "pendente_aplicada",
+                });
+                await _repo.InserirEventoTrilhaAsync(
+                    _uow.Connection, _uow.Transaction, contrato.Id,
+                    "reducao",
+                    $"Redução pendente aplicada: quantidade de " +
+                    $"{contrato.QuantidadeContratada} para {pendente.Value} " +
+                    "a partir deste título.",
+                    command.IdUsuario, dadosDepois, ct);
+            }
+
             await GeracaoTitulos.InserirComTrilhaAsync(
                 _repo, _uow, titulos, command.IdUsuario, ct);
             await _uow.CommitAsync(ct);

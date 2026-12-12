@@ -108,4 +108,56 @@ public static class CalculoFinanceiro
         var ultimoDia = DateTime.DaysInMonth(ano, mes);
         return new DateTime(ano, mes, Math.Min(diaVencimento, ultimoDia));
     }
+
+    /// <summary>
+    /// Valor pro-rata da ampliação no meio do ciclo (decisão 0.3,
+    /// regra A1 do vendedor): delta de quantidade x unitário
+    /// mensal x meses do período x (1 - desconto), proporcional
+    /// aos dias restantes do período corrente, com um único
+    /// arredondamento para centavos no resultado final (D4).
+    /// Dias restantes contam o dia da ampliação e o último dia
+    /// do período, inclusive.
+    /// </summary>
+    public static long ValorProRataCentavos(
+        int deltaQuantidade,
+        long precoUnitarioCentavos,
+        int meses,
+        decimal descontoPercentual,
+        int diasRestantes,
+        int diasPeriodo)
+    {
+        if (diasPeriodo < 1)
+            throw new ArgumentOutOfRangeException(
+                nameof(diasPeriodo), "Período deve ter ao menos 1 dia.");
+        if (diasRestantes < 0 || diasRestantes > diasPeriodo)
+            throw new ArgumentOutOfRangeException(
+                nameof(diasRestantes),
+                "Dias restantes fora do período.");
+
+        var bruto = (decimal)deltaQuantidade * precoUnitarioCentavos * meses;
+        var liquido = bruto * (1m - descontoPercentual / 100m)
+            * diasRestantes / diasPeriodo;
+        return (long)Math.Round(liquido, 0, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
+    /// Período de referência que contém a data, a partir da data
+    /// de início do contrato em ciclos de <paramref name="meses"/>
+    /// meses: [início, início + meses - 1 dia]. Data anterior ao
+    /// início cai no primeiro período. É o período corrente da
+    /// ampliação pro-rata (tarefa 1.5).
+    /// </summary>
+    public static (DateTime Inicio, DateTime Fim) PeriodoCorrente(
+        DateTime dataInicio, int meses, DateTime data)
+    {
+        if (meses < 1)
+            throw new ArgumentOutOfRangeException(
+                nameof(meses), "Período deve ter ao menos 1 mês.");
+
+        var inicio = dataInicio.Date;
+        var referencia = data.Date < inicio ? inicio : data.Date;
+        while (inicio.AddMonths(meses) <= referencia)
+            inicio = inicio.AddMonths(meses);
+        return (inicio, inicio.AddMonths(meses).AddDays(-1));
+    }
 }

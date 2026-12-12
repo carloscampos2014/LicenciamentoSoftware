@@ -82,7 +82,8 @@ public sealed record ContratoDetalheResult(
     int? ReguaDiasAteSuspensao,
     int? ReguaPrazoXDias,
     DateTime CriadoEm,
-    bool LicencaProvisoria = false);
+    bool LicencaProvisoria = false,
+    int? QuantidadePendente = null);
 
 public sealed record EventoTrilhaResult(
     Guid Id,
@@ -194,3 +195,28 @@ public sealed record BaixaRegistradaResult(
     TituloResult Titulo,
     DateTime VigenciaFim,
     bool QuitouTitulo);
+
+/// <summary>
+/// Ampliação/redução de quantidade (tarefa 1.5): quantidade nova,
+/// data (nula = hoje), motivo para a trilha e vencimento do
+/// título de ampliação quando a regra cobra na hora.
+/// </summary>
+public sealed record AlterarQuantidadeRequest(
+    int QuantidadeNova,
+    DateTime? Data = null,
+    string? Motivo = null,
+    DateTime? VencimentoTitulo = null);
+
+/// <summary>
+/// Resultado da ampliação/redução: antes/depois, pendência
+/// resultante, título gerado quando houve cobrança na hora e
+/// quando a mudança vale (Efeito).
+/// </summary>
+public sealed record QuantidadeAlteradaResult(
+    ContratoDetalheResult Contrato,
+    string TipoAlteracao,
+    int QuantidadeAntes,
+    int QuantidadeDepois,
+    int? QuantidadePendente,
+    TituloResult? TituloGerado,
+    string Efeito);
