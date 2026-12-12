@@ -445,9 +445,14 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         // Concatenação de fragmentos SQL sempre com separador
         // explícito: raw string come a quebra de linha das pontas
         // (foi o bug "l.idWHERE" da PR #313).
-        const string filtroVencimento =
-            "  AND (@VencimentoDe IS NULL OR t.vencimento >= @VencimentoDe::date)\n"
-            + "  AND (@VencimentoAte IS NULL OR t.vencimento <= @VencimentoAte::date)";
+        // Filtro de vencimento só entra no SQL quando informado:
+        // parâmetro DateTime nulo com cast é inferência frágil no
+        // Postgres/Npgsql, e cláusula ausente é filtro ausente.
+        var filtroVencimento = string.Empty;
+        if (vencimentoDe is not null)
+            filtroVencimento += "  AND t.vencimento >= @VencimentoDe::date\n";
+        if (vencimentoAte is not null)
+            filtroVencimento += "  AND t.vencimento <= @VencimentoAte::date\n";
         var sqlCount = "SELECT COUNT(*) FROM titulo t\n"
             + "JOIN contrato c ON c.id = t.contrato_id\n"
             + "WHERE c.id_cliente = @IdCliente\n"
@@ -462,7 +467,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             + "  AND (@ClienteFinal IS NULL"
             + " OR c.cliente_nome ILIKE '%' || @ClienteFinal || '%')\n"
             + "  AND (@ContratoId IS NULL OR t.contrato_id = @ContratoId)\n"
-            + filtroVencimento + "\n"
+            + filtroVencimento
             + "ORDER BY t.vencimento, t.numero\n"
             + "LIMIT @Limite OFFSET @Offset";
         var param = new
