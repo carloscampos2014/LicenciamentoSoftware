@@ -28,7 +28,9 @@ public sealed record TituloQuitado(int MesesFotografados, DateTime DataQuitacao)
 ///   conta do fim da vigência anterior. Pagar adiantado acumula;
 ///   pagar atrasado não empurra o aniversário.
 /// - "data_baixa": o novo período conta da data do pagamento,
-///   sem nunca encurtar a vigência já conquistada.
+///   sem nunca encurtar a vigência já conquistada nem comer os
+///   dias de teste declarados (pagar durante o teste ancora no
+///   fim do teste, não na data do pagamento).
 /// - "hibrida": adiantado acumula do fim anterior; atrasado
 ///   conta da data do pagamento.
 ///
@@ -54,7 +56,8 @@ public static class VigenciaFinanceira
         IReadOnlyList<TituloQuitado> titulosQuitados,
         bool compraUnicaQuitada)
     {
-        var fim = dataInicio.Date.AddDays(periodoTesteDias);
+        var fimInicial = dataInicio.Date.AddDays(periodoTesteDias);
+        var fim = fimInicial;
 
         if (tipoContrato == "compra_unica")
             return compraUnicaQuitada ? Definitiva : fim;
@@ -64,7 +67,17 @@ public static class VigenciaFinanceira
             case "data_baixa":
                 foreach (var titulo in titulosQuitados)
                 {
-                    var candidato = titulo.DataQuitacao.Date
+                    // Âncora é o pagamento, mas nunca antes do fim
+                    // do teste declarado: quitar durante o teste
+                    // não come o bônus da D2 nem encurta o já
+                    // conquistado (spec 1.4: adiantado nunca
+                    // encurta). O piso é na âncora, não no
+                    // resultado — senão 11/12 + 7 dias de teste
+                    // quitando no dia 1 cairia de 18/01 para 11/01.
+                    var ancora = titulo.DataQuitacao.Date > fimInicial
+                        ? titulo.DataQuitacao.Date
+                        : fimInicial;
+                    var candidato = ancora
                         .AddMonths(titulo.MesesFotografados);
                     if (candidato > fim) fim = candidato;
                 }
