@@ -42,6 +42,11 @@ public class MarcoSaidaFase1Tests : IDisposable
         Guid.Parse("44444444-4444-4444-4444-444444444444");
     private static readonly DateTime Inicio = new(2026, 11, 11);
     private static readonly DateTime FimDoTeste = new(2026, 11, 18);
+    private static readonly string[] EventosCiclo =
+    {
+        "criacao", "vinculo_licenca", "titulo_gerado",
+        "vigencia", "baixa", "quitacao",
+    };
 
     private readonly string _connectionString;
     private readonly string _testDatabase;
@@ -204,11 +209,7 @@ public class MarcoSaidaFase1Tests : IDisposable
         var eventos = conn.Query<string>(
             "SELECT tipo_evento FROM evento_trilha WHERE contrato_id = @Id",
             new { Id = contrato.Id }).ToList();
-        eventos.Should().Contain(new[]
-        {
-            "criacao", "vinculo_licenca", "titulo_gerado",
-            "vigencia", "baixa", "quitacao",
-        });
+        eventos.Should().Contain(EventosCiclo);
         if (compraUnica)
         {
             eventos.Should().Contain("encerramento");
