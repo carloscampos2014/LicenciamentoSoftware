@@ -1,0 +1,2475 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentação completa da plataforma LicenseManager">
+      
+      
+        <meta name="author" content="Carlos Alberto de Lima Campos">
+      
+      
+        <link rel="canonical" href="https://carloscampos2014.github.io/LicenciamentoSoftware/spec-fase-2-regua-inadimplencia/">
+      
+      
+        <link rel="prev" href="../spec-fase-1-nucleo-financeiro/">
+      
+      
+        <link rel="next" href="../sdks/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Spec da Fase 2 — Régua de Inadimplência - LicenseManager Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#spec-da-fase-2-regua-de-inadimplencia" class="md-skip">
+          Ir para o conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href=".." title="LicenseManager Docs" class="md-header__button md-logo" aria-label="LicenseManager Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LicenseManager Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Spec da Fase 2 — Régua de Inadimplência
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando a pesquisa
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/carloscampos2014/LicenciamentoSoftware" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    carloscampos2014/LicenciamentoSoftware
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guia de Início Rápido
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../architecture.md" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Arquitetura
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../development-plan/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Plano de Desenvolvimento
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../planejamento-financeiro-licencas/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Planejamento Financeiro de Licenças
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cronograma-implementacao-modulo-financeiro/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cronograma de Implementação — Módulo Financeiro
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../spec-fase-0-decisoes-fundacao/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 0 — Decisões e Fundação Técnica
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../spec-fase-1-nucleo-financeiro/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 1 — Núcleo Financeiro
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 2 — Régua de Inadimplência
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../sdks/" class="md-tabs__link">
+          
+  
+  
+  SDKs
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-validacao/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API de Validação
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contribuindo
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="LicenseManager Docs" class="md-nav__button md-logo" aria-label="LicenseManager Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LicenseManager Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/carloscampos2014/LicenciamentoSoftware" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    carloscampos2014/LicenciamentoSoftware
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia de Início Rápido
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plano de Desenvolvimento
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../planejamento-financeiro-licencas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planejamento Financeiro de Licenças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cronograma-implementacao-modulo-financeiro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cronograma de Implementação — Módulo Financeiro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spec-fase-0-decisoes-fundacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 0 — Decisões e Fundação Técnica
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spec-fase-1-nucleo-financeiro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 1 — Núcleo Financeiro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 2 — Régua de Inadimplência
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 2 — Régua de Inadimplência
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-contexto-e-objetivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Contexto e objetivo
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Contexto e objetivo">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fora-de-escopo-desta-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fora de escopo desta fase
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-decisoes-da-fase-2-fechadas-e1-a-e7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Decisões da Fase 2 — fechadas (E1 a E7)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Decisões da Fase 2 — fechadas (E1 a E7)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#e1-estagio-calculado-na-leitura-ou-gravado-por-job" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E1 — Estágio calculado na leitura ou gravado por job?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e2-confirmacao-nos-estagios-duros-suspensao-ja-automatica" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E2 — Confirmação nos estágios duros × suspensão já automática
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e3-encargos-padrao-base-de-calculo-e-ordem-da-baixa-parcial" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E3 — Encargos: padrão, base de cálculo e ordem da baixa parcial
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e4-renegociacao-encargos-formas-e-efeito-na-vigencia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E4 — Renegociação: encargos, formas e efeito na vigência
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e5-cancelamento-estagio-5-prazo-devolucao-e-estado-final" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E5 — Cancelamento (estágio 5): prazo, devolução e estado final
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e6-resposta-da-validacao-com-estagio-campos-e-http" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E6 — Resposta da validação com estágio: campos e HTTP
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e7-virada-do-estagio-fuso-horario-e-fim-de-semana" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E7 — Virada do estágio: fuso, horário e fim de semana
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-requisitos-por-tarefa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Requisitos por tarefa
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Requisitos por tarefa">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-calcular-o-estagio-da-licenca-issue-283" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 — Calcular o estágio da licença (issue #283)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-calcular-encargos-do-atraso-issue-284" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 — Calcular encargos do atraso (issue #284)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-status-na-validacao-issue-285" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 — Status na validação (issue #285)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-efeito-por-instalacao-issue-286" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 — Efeito por instalação (issue #286)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-efeito-por-usuario-na-fronteira-certa-issue-287" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 — Efeito por usuário na fronteira certa (issue #287)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#26-confirmacao-do-vendedor-nos-estagios-3-4-e-5-issue-288" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.6 — Confirmação do vendedor nos estágios 3, 4 e 5 (issue #288)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#27-registrar-renegociacao-issue-289" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.7 — Registrar renegociação (issue #289)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-desenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Desenho
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Desenho">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-calculo-do-estagio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Cálculo do estágio
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-estagio-aplicado-e-confirmacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Estágio aplicado e confirmação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-encargos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 Encargos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-migracao-aditiva-v015" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Migração aditiva (V015)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-endpoints-rota-financeiro-convencao-atual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Endpoints (rota financeiro, convenção atual)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#46-telas-do-vendedor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 Telas do vendedor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#47-trilha-de-auditoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.7 Trilha de auditoria
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#48-fronteira-da-validacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.8 Fronteira da validação
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-testes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Testes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-ambiguidades-e-conflitos-para-carlos-ver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Ambiguidades e conflitos para Carlos ver
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-riscos-da-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Riscos da fase
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-marco-de-saida-da-fase-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Marco de saída da Fase 2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-proximos-passos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Próximos passos
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SDKs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    SDKs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão Geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/csharp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C# / .NET
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/java/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Java / Kotlin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JavaScript / TypeScript
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/ruby/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ruby
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/delphi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delphi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/php/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PHP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/vb6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VB6 / COM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-validacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API de Validação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-contexto-e-objetivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Contexto e objetivo
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Contexto e objetivo">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fora-de-escopo-desta-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fora de escopo desta fase
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-decisoes-da-fase-2-fechadas-e1-a-e7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Decisões da Fase 2 — fechadas (E1 a E7)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Decisões da Fase 2 — fechadas (E1 a E7)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#e1-estagio-calculado-na-leitura-ou-gravado-por-job" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E1 — Estágio calculado na leitura ou gravado por job?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e2-confirmacao-nos-estagios-duros-suspensao-ja-automatica" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E2 — Confirmação nos estágios duros × suspensão já automática
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e3-encargos-padrao-base-de-calculo-e-ordem-da-baixa-parcial" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E3 — Encargos: padrão, base de cálculo e ordem da baixa parcial
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e4-renegociacao-encargos-formas-e-efeito-na-vigencia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E4 — Renegociação: encargos, formas e efeito na vigência
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e5-cancelamento-estagio-5-prazo-devolucao-e-estado-final" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E5 — Cancelamento (estágio 5): prazo, devolução e estado final
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e6-resposta-da-validacao-com-estagio-campos-e-http" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E6 — Resposta da validação com estágio: campos e HTTP
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e7-virada-do-estagio-fuso-horario-e-fim-de-semana" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E7 — Virada do estágio: fuso, horário e fim de semana
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-requisitos-por-tarefa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Requisitos por tarefa
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Requisitos por tarefa">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-calcular-o-estagio-da-licenca-issue-283" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 — Calcular o estágio da licença (issue #283)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-calcular-encargos-do-atraso-issue-284" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 — Calcular encargos do atraso (issue #284)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-status-na-validacao-issue-285" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 — Status na validação (issue #285)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-efeito-por-instalacao-issue-286" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 — Efeito por instalação (issue #286)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-efeito-por-usuario-na-fronteira-certa-issue-287" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 — Efeito por usuário na fronteira certa (issue #287)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#26-confirmacao-do-vendedor-nos-estagios-3-4-e-5-issue-288" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.6 — Confirmação do vendedor nos estágios 3, 4 e 5 (issue #288)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#27-registrar-renegociacao-issue-289" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.7 — Registrar renegociação (issue #289)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-desenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Desenho
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Desenho">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-calculo-do-estagio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Cálculo do estágio
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-estagio-aplicado-e-confirmacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Estágio aplicado e confirmação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-encargos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 Encargos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-migracao-aditiva-v015" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Migração aditiva (V015)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-endpoints-rota-financeiro-convencao-atual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Endpoints (rota financeiro, convenção atual)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#46-telas-do-vendedor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 Telas do vendedor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#47-trilha-de-auditoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.7 Trilha de auditoria
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#48-fronteira-da-validacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.8 Fronteira da validação
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-testes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Testes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-ambiguidades-e-conflitos-para-carlos-ver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Ambiguidades e conflitos para Carlos ver
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-riscos-da-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Riscos da fase
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-marco-de-saida-da-fase-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Marco de saída da Fase 2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-proximos-passos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Próximos passos
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="spec-da-fase-2-regua-de-inadimplencia">Spec da Fase 2 — Régua de Inadimplência<a class="headerlink" href="#spec-da-fase-2-regua-de-inadimplencia" title="Permanent link">&para;</a></h1>
+<p><strong>LicenseManager · Módulo Financeiro de Licenças · Spec-Driven Development</strong></p>
+<p>O atraso passa a ter consequência calculada, progressiva e reversível: estágios 0 a 5, encargos abertos, efeito na validação e confirmação do vendedor nos estágios duros. Os estágios duros pedem confirmação do vendedor por padrão, sem mudar o comportamento automático que já está no ar desde a Fase 0 para quem já usa — decisão E2, fechada em 12/12/2026.</p>
+<table>
+<thead>
+<tr>
+<th>Base</th>
+<th>Cronograma</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Planejamento (PR #267), spec da Fase 0 (PR #309) e spec da Fase 1 (PR #311, Fase 1 concluída em 12/12/2026)</td>
+<td>Fase 2, tarefas 2.1 a 2.7 — issues #283 a #289</td>
+<td>7 de 7 decisões fechadas em 12/12/2026 — pronta para implementação</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-contexto-e-objetivo">1. Contexto e objetivo<a class="headerlink" href="#1-contexto-e-objetivo" title="Permanent link">&para;</a></h2>
+<p>A Fase 1 está concluída e em produção (PRs #312 a #318, mergeadas por Carlos, deploys saudáveis): contrato sobre licença existente, título com valor fotografado, baixa manual e estorno com vigência derivada, ampliação/redução de quantidade, resumo do vendedor — tudo atrás da flag por vendedor e provado pela matriz 6 periodicidades × 2 contagens. A <code>configuracao_regua</code> já existe desde a V012, versionada por contrato/vendedor/global e semeada com os prazos da decisão 0.1. E o encanamento da suspensão já funciona desde a tarefa 0.7: flag ligada e título vencido além de <code>dias_ate_suspensao</code>, a validação devolve licença suspensa (HTTP 422) — comportamento que Carlos confirmou manter durante a Fase 1.</p>
+<p><strong>Objetivo da Fase 2:</strong> o atraso vira régua completa. O estágio da licença (0 a vencer, 1 vencido, 2 tolerância, 3 restrito, 4 suspenso, 5 cancelado) é <strong>sempre calculado</strong> a partir dos títulos e dos prazos do contrato, os encargos aparecem abertos em toda tela de cobrança, a validação devolve estágio, vencimento, quantidade e prazo X, e os estágios duros (3, 4 e 5) entram conforme o modo escolhido pelo vendedor no contrato — sugestão pré-selecionada: <strong>confirmação manual</strong>, com motivo na trilha (E2). Renegociar devolve a licença ao estágio normal na hora do registro. Ao final, em teste, uma licença atrasada percorre os estágios 0 a 5 nos prazos da sua periodicidade, a compra única quitada nunca entra na régua e qualquer baixa reverte o estágio imediatamente (marco de saída do cronograma).</p>
+<p><strong>Modelo de cobrança: pré-pago (modelo Netflix)</strong>, como registrado na Fase 0. É por isso que a régua existe: quem não paga até o vencimento entra no novo período sem ter pago, e o aperto é progressivo — nunca desligar de uma vez por três dias de atraso, nunca deixar virar cortesia permanente.</p>
+<h3 id="fora-de-escopo-desta-fase">Fora de escopo desta fase<a class="headerlink" href="#fora-de-escopo-desta-fase" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Automação e avisos:</strong> geração automática do título seguinte, avisos nos marcos da régua e fatura em PDF/link são a Fase 3. Na Fase 2 ninguém é avisado pelo sistema — o vendedor enxerga a inadimplência nas telas e cobra pelos canais dele.</li>
+<li><strong>Pix e conciliação:</strong> cobrança Pix, webhook e baixa automática são a Fase 4. Baixa continua manual; encargos são calculados e exibidos, não cobrados por provedor.</li>
+<li><strong>Automação plena da régua:</strong> aplicar estágios sem clique como padrão é a Fase 5, depois de a régua provar que funciona. Nesta fase o modo é escolha do vendedor no contrato, com confirmação manual como sugestão (E2) — quem já tem a suspensão automática desde a Fase 0 mantém o comportamento até trocar.</li>
+<li><strong>Portal do cliente final:</strong> implementação futura, fora do módulo agora. O cliente final sente a régua apenas pela validação dentro do software que comprou e pelos avisos do vendedor.</li>
+<li><strong>Emissão fiscal e indicadores de carteira:</strong> nota fiscal continua fora da plataforma (fatura não é nota fiscal); previsão detalhada e taxa de recuperação são a Fase 5.</li>
+</ul>
+<blockquote>
+<p><strong>Como ler esta spec:</strong> as decisões 0.1 a 0.4 continuam sendo <strong>escolhas do vendedor</strong> no cadastro/contrato dele, com os valores aprovados por Carlos pré-selecionados como sugestão. As decisões <strong>E1 a E7</strong> da seção 2 foram <strong>fechadas por Carlos em 12/12/2026</strong>, uma por vez, todas como propostas: cada uma registra a classe (decisão da plataforma ou escolha do vendedor com sugestão pré-selecionada), o ator, as opções consideradas e <strong>um exemplo com data e valor</strong>. Em toda regra, o ator está nomeado: <strong>a plataforma devolve status, prazo e mensagem; o software do vendedor executa</strong> bloqueio de login, somente leitura e assento de admin. A plataforma não tem cadastro nem papel de usuário do software do cliente.</p>
+<p><strong>Contexto que não mudou:</strong> o LicenseManager é projeto pessoal, gratuito para quem usa, <strong>não lançado, sem cliente real vendendo e sem público-alvo escolhido</strong>. Os valores desta spec (prazos, multa, juros, cancelamento) são sugestões de mercado pré-selecionadas para o vendedor ajustar — não foram validados com nenhum cliente real.</p>
+</blockquote>
+<h2 id="2-decisoes-da-fase-2-fechadas-e1-a-e7">2. Decisões da Fase 2 — fechadas (E1 a E7)<a class="headerlink" href="#2-decisoes-da-fase-2-fechadas-e1-a-e7" title="Permanent link">&para;</a></h2>
+<p>Sete decisões que mudam cálculo, tela ou teste, fechadas por Carlos <strong>uma por vez</strong> em 12/12/2026, com exemplo concreto — mesmo portão das Fases 0 e 1, e todas fechadas como propostas. A numeração continua a série das fases anteriores com nova letra: D foi a Fase 1, <strong>E é a Fase 2</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Decisão</th>
+<th>Classe</th>
+<th>Decisão fechada em 12/12/2026</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>E1</strong></td>
+<td>Estágio calculado na leitura ou materializado por job diário?</td>
+<td>Plataforma</td>
+<td>Calculado na leitura; gravado só o estágio <em>aplicado</em> confirmado</td>
+</tr>
+<tr>
+<td><strong>E2</strong></td>
+<td>Confirmação do vendedor nos estágios 3/4/5 — e a suspensão que já é automática desde a 0.7?</td>
+<td>Escolha do vendedor, sugestão pré-selecionada</td>
+<td>Vendedor escolhe no contrato; sugestão manual com confirmação; existentes mantêm o automático; cancelamento sempre confirma</td>
+</tr>
+<tr>
+<td><strong>E3</strong></td>
+<td>Encargos: multa/juros ligados por padrão? Sobre qual base? Baixa parcial abate em que ordem?</td>
+<td>Escolha do vendedor, sugestão pré-selecionada</td>
+<td>Ligados, 2% + 1% a.m. sobre o saldo; parcial abate juros → multa → principal</td>
+</tr>
+<tr>
+<td><strong>E4</strong></td>
+<td>Renegociação: encargos entram ou são perdoados? Vigência anda quando?</td>
+<td>Escolha do vendedor, sugestão pré-selecionada</td>
+<td>Encargos incorporados; estágio normal na hora, vigência só na quitação</td>
+</tr>
+<tr>
+<td><strong>E5</strong></td>
+<td>Cancelamento (estágio 5): prazo, devolução proporcional e estado final?</td>
+<td>Escolha do vendedor, sugestão pré-selecionada</td>
+<td>90 dias, devolução registrada como crédito a acertar, sem reativação simples</td>
+</tr>
+<tr>
+<td><strong>E6</strong></td>
+<td>Formato da resposta de validação com estágio: campos e código HTTP?</td>
+<td>Plataforma</td>
+<td>Campos aditivos; 422 só no suspenso/cancelado, 200 com aviso nos demais</td>
+</tr>
+<tr>
+<td><strong>E7</strong></td>
+<td>Virada do estágio: fuso, horário e fim de semana/feriado?</td>
+<td>Plataforma + escolha do vendedor</td>
+<td>Data em America/Sao_Paulo; adiamento de fim de semana é opção do vendedor, sugestão desligada</td>
+</tr>
+</tbody>
+</table>
+<h3 id="e1-estagio-calculado-na-leitura-ou-gravado-por-job">E1 — Estágio calculado na leitura ou gravado por job?<a class="headerlink" href="#e1-estagio-calculado-na-leitura-ou-gravado-por-job" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> O critério da tarefa 2.1 manda o estágio ser “sempre calculado, nunca digitado” e mudar o prazo no contrato recalcula sem editar a licença. Restam dois desenhos: <strong>(A) calcular na leitura</strong> — toda tela e validação computa o estágio dos títulos abertos e da <code>configuracao_regua</code> vigente na hora; <strong>(B) job diário</strong> que varre contratos e grava o estágio do dia. O job cria uma segunda verdade que envelhece: baixa às 10h só reverteria no job da meia-noite, contra o marco de saída (“qualquer baixa reverte imediatamente”). Mas a confirmação da tarefa 2.6 precisa de algo gravado: o estágio <em>aplicado</em>, quem confirmou, quando e por quê.</p>
+<p><strong>Exemplo:</strong> título mensal de R$ 270,00 vencido em 10/12/2026, suspensão aos 15 dias. Em 25/12 o estágio calculado é 4. Se o vendedor confirma às 9h e o cliente paga às 10h, na leitura seguinte o estágio calculado volta a 0 e o aplicado confirmado é encerrado pela baixa — sem esperar job nenhum. No desenho B puro, a validação das 10h05 ainda devolveria suspensa até o job rodar.</p>
+<blockquote>
+<p><strong>Decisão fechada em 12/12/2026:</strong><br />
+<strong>Fechado — A, com registro do aplicado:</strong> estágio calculado na leitura é a verdade; o banco guarda apenas o estágio duro confirmado (3/4/5) com autor, data e motivo, e a trilha de cada confirmação/reversão. Job diário fica para a Fase 3 (avisos) e Fase 5 (automação), quando houver o que disparar.</p>
+</blockquote>
+<h3 id="e2-confirmacao-nos-estagios-duros-suspensao-ja-automatica">E2 — Confirmação nos estágios duros × suspensão já automática<a class="headerlink" href="#e2-confirmacao-nos-estagios-duros-suspensao-ja-automatica" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: escolha do vendedor, com sugestão pré-selecionada.</strong> Aqui há um conflito real entre o cronograma e o que está em produção. A tarefa 2.6 manda: “nenhum estágio duro entra sem clique do vendedor nesta fase”. Mas desde a tarefa 0.7, com a flag ligada, a suspensão <strong>já entra sozinha</strong> quando o atraso passa de <code>dias_ate_suspensao</code> — e Carlos confirmou manter isso na Fase 1. Três leituras: <strong>(A)</strong> a confirmação passa a <em>travar</em> o efeito — estágio calculado 4 sem confirmação devolve “restrita” na validação, e a suspensão automática de hoje deixa de existir; <strong>(B)</strong> a confirmação é só registro de ciência e o efeito continua automático (a tarefa 2.6 vira carimbo); <strong>(C)</strong> é escolha do vendedor no contrato — manual com confirmação ou automática — com a sugestão pré-selecionada valendo para contratos novos, e a automação plena dos estágios 3/4 chegando na Fase 5, como o cronograma já prevê.</p>
+<p><strong>Exemplo:</strong> mensal, suspensão aos 15 dias, título vencido em 10/12/2026. Em 25/12 o estágio calculado é 4. Na leitura A, se o vendedor está de férias e não clica, o cliente segue usando restrito até alguém confirmar — a régua perde o dente. Na B, suspende em 25/12 sem clique, e o “confirmar” da tela não muda nada. Na C com sugestão manual, suspende só após o clique; o vendedor que preferir pode ligar o automático no contrato dele e volta ao comportamento de hoje.</p>
+<blockquote>
+<p><strong>Decisão fechada em 12/12/2026:</strong><br />
+<strong>Fechado — C, sugestão manual:</strong> campo no contrato (“aplicação dos estágios duros: manual com confirmação / automática”), pré-selecionado <strong>manual</strong> para contratos novos na Fase 2. Contrato existente com a flag ligada mantém o comportamento atual até o vendedor trocar — nenhuma licença muda de comportamento por deploy. Estágio 5 (cancelamento) pede confirmação sempre, mesmo no automático, porque é irreversível sem novo contrato.</p>
+</blockquote>
+<h3 id="e3-encargos-padrao-base-de-calculo-e-ordem-da-baixa-parcial">E3 — Encargos: padrão, base de cálculo e ordem da baixa parcial<a class="headerlink" href="#e3-encargos-padrao-base-de-calculo-e-ordem-da-baixa-parcial" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: escolha do vendedor, com sugestão pré-selecionada.</strong> O planejamento sugere o padrão de mercado brasileiro: multa de 2% e juros de 1% ao mês pro rata por dia. Faltam três definições: encargos nascem <strong>ligados</strong> no contrato ou o vendedor liga se quiser? A base é o <strong>valor do título</strong> ou o <strong>saldo</strong> depois de baixas parciais? E quando entra uma baixa parcial, ela abate primeiro <strong>juros e multa</strong> (ordem usual de cobrança) ou <strong>principal</strong> (mais simples, mas os encargos continuam crescendo sobre saldo maior)?</p>
+<p><strong>Exemplo:</strong> título de R$ 270,00 vencido em 10/12/2026, consultado em 30/12 (20 dias de atraso). Multa 2% = R$ 5,40. Juros 1% a.m. pro rata = R$ 270,00 × 1% × 20/30 = R$ 1,80. Total devido: <strong>R$ 277,20</strong>, composição aberta na tela. Se o cliente paga R$ 100,00 em 30/12: abatendo juros → multa → principal, sobram R$ 177,20 de principal e os juros futuros incidem sobre isso; abatendo principal primeiro, sobram R$ 170,00 de principal mais R$ 7,20 de encargos parados — diferença pequena aqui, maior em atraso longo.</p>
+<blockquote>
+<p><strong>Decisão fechada em 12/12/2026:</strong><br />
+<strong>Fechado:</strong> encargos <strong>ligados como sugestão</strong> no contrato, multa 2% e juros 1% ao mês pré-selecionados e editáveis (inclusive zerar). Base é o <strong>saldo em aberto</strong> do título, recalculado no dia da consulta. Baixa parcial abate <strong>juros, depois multa, depois principal</strong>, e a tela mostra a composição antes e depois. Encargo nunca vira título novo sozinho: ele é calculado e exibido; só entra em valor gravado via renegociação (E4) ou baixa que o quite.</p>
+</blockquote>
+<h3 id="e4-renegociacao-encargos-formas-e-efeito-na-vigencia">E4 — Renegociação: encargos, formas e efeito na vigência<a class="headerlink" href="#e4-renegociacao-encargos-formas-e-efeito-na-vigencia" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: escolha do vendedor, com sugestão pré-selecionada</strong> (as formas são da plataforma; os termos de cada acordo são do vendedor). A tarefa 2.7 fixa três formas — novo vencimento, parcelamento do atrasado, junção com o período seguinte — e o efeito imediato: registrar devolve a licença ao estágio normal na hora, sem esperar a primeira parcela. O que falta: os encargos acumulados <strong>entram</strong> no valor renegociado ou podem ser <strong>perdoados</strong> como gesto comercial? E a <strong>vigência</strong>: renegociar estende a licença ou ela só anda quando o título renegociado for quitado, como qualquer título?</p>
+<p><strong>Exemplo:</strong> título de R$ 270,00 vencido em 10/12/2026, renegociado em 30/12 com encargos de R$ 7,20 (E3). Incorporando: novo acordo de R$ 277,20 em 2 parcelas de R$ 138,60 vencendo 10/01 e 10/02/2027; o título original fica “renegociado” e o estágio volta a 0 em 30/12. Perdoando: acordo de R$ 270,00 e os R$ 7,20 somem do devido — registrado na trilha como perdão, não como baixa. Nos dois casos, a vigência da licença só estende quando as parcelas quitarem o período, igual a título comum.</p>
+<blockquote>
+<p><strong>Decisão fechada em 12/12/2026:</strong><br />
+<strong>Fechado:</strong> renegociação gera título(s) novo(s) ligados ao original, que fica com status <strong>renegociado</strong> gravado — nunca apagado, nunca baixado. Encargos <strong>incorporados por padrão</strong>, com opção de perdoar parcial ou total no ato, registrada na trilha com motivo. Estágio normal imediato ao registrar; <strong>vigência só anda na quitação</strong> do(s) título(s) do acordo, pela política pós-quitação do contrato. Renegociar título já renegociado é permitido (novo acordo sobre o acordo), sempre com a cadeia visível.</p>
+</blockquote>
+<h3 id="e5-cancelamento-estagio-5-prazo-devolucao-e-estado-final">E5 — Cancelamento (estágio 5): prazo, devolução e estado final<a class="headerlink" href="#e5-cancelamento-estagio-5-prazo-devolucao-e-estado-final" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: escolha do vendedor, com sugestão pré-selecionada.</strong> O planejamento sugere cancelamento aos 90 dias do vencimento mais antigo em aberto, para qualquer periodicidade. A decisão 0.4 já fechou, como escolha do vendedor, a <strong>devolução proporcional</strong> ao período não usado no cancelamento por inadimplência — falta o mecanismo: a plataforma <strong>calcula e registra</strong> o valor a devolver (quem paga é o vendedor, fora da plataforma, como o Pix é na conta dele), ou só encerra e o acerto fica fora do sistema? E o estado final: contrato encerrado, licença sem reativação por pagamento simples (cliente que volta ganha licença nova, pela D1) e dívida <strong>continuando registrada e cobrável</strong> nos títulos abertos.</p>
+<p><strong>Exemplo:</strong> compra única de R$ 1.620,00 em 6 parcelas de R$ 270,00, duas pagas (R$ 540,00), terceira vencida em 10/12/2026 e nada pago depois. Aos 90 dias (10/03/2027), o vendedor confirma o cancelamento: licença provisória encerrada, títulos abertos continuam devidos na tela, e a devolução proporcional registrada é calculada sobre o tempo de uso declarado no contrato — valor exibido para o vendedor acertar, sem a plataforma mover dinheiro.</p>
+<blockquote>
+<p><strong>Decisão fechada em 12/12/2026:</strong><br />
+<strong>Fechado:</strong> prazo de cancelamento como campo da régua do contrato, sugestão <strong>90 dias</strong> do vencimento mais antigo em aberto. Confirmação do vendedor <strong>sempre</strong> exigida (mesmo no modo automático da E2), com motivo. A plataforma <strong>calcula e registra</strong> a devolução proporcional da 0.4 como valor a acertar na trilha e no detalhe do contrato; pagamento da devolução é fora da plataforma. Cancelado não reativa por baixa: baixa em título de contrato cancelado é recusada com explicação, e a dívida segue visível e cobrável.</p>
+</blockquote>
+<h3 id="e6-resposta-da-validacao-com-estagio-campos-e-http">E6 — Resposta da validação com estágio: campos e HTTP<a class="headerlink" href="#e6-resposta-da-validacao-com-estagio-campos-e-http" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> Hoje a validação devolve sucesso ou, suspensa, HTTP 422 com “Licença suspensa.”. A tarefa 2.3 pede status, vencimento, quantidade contratada, prazo X e a mensagem-padrão no estágio 4. Desenho precisa fechar: quais campos novos, com que nomes, e o que muda de código HTTP — porque SDKs já consomem essa resposta e quebrar contrato é caro. Opções: <strong>(A)</strong> campos aditivos no corpo atual, 422 só em suspenso/cancelado, estágios 0–3 com 200 e aviso de pendência; <strong>(B)</strong> 422 também no restrito, forçando o software do vendedor a tratar; <strong>(C)</strong> endpoint novo de status, validação atual intacta.</p>
+<p><strong>Exemplo:</strong> mensal por usuário, título vencido em 10/12/2026, X = 15 dias. Em 20/12 (10 dias de atraso, restrito), a resposta A é 200 com <code>estagio: 3</code>, <code>statusFinanceiro: "restrita"</code>, <code>diasAtraso: 10</code>, <code>prazoXDias: 15</code>, <code>suspensaoEm: "2026-12-25"</code> — o software avisa e deixa entrar. Em 25/12, 422 com <code>estagio: 4</code> e <code>mensagem: "Licença suspensa."</code> — o software bloqueia o login e mostra a mensagem. Na B, o dia 20 já quebraria integrações que só tratam 200/422 como entra/não entra.</p>
+<blockquote>
+<p><strong>Decisão fechada em 12/12/2026:</strong><br />
+<strong>Fechado — A:</strong> campos aditivos e opcionais (<code>estagio</code>, <code>statusFinanceiro</code>, <code>vencimento</code>, <code>quantidadeContratada</code>, <code>prazoXDias</code>, <code>diasAtraso</code>, <code>proximoMarcoEm</code>, <code>mensagem</code>), presentes só quando há contrato financeiro com a flag ligada; licença sem contrato valida <strong>exatamente como hoje</strong>. HTTP 422 apenas em suspenso (4) e cancelado (5). Nomes em português seguindo o padrão atual da API, documentados para os 9 SDKs na mesma entrega.</p>
+</blockquote>
+<h3 id="e7-virada-do-estagio-fuso-horario-e-fim-de-semana">E7 — Virada do estágio: fuso, horário e fim de semana<a class="headerlink" href="#e7-virada-do-estagio-fuso-horario-e-fim-de-semana" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma</strong> (fuso e corte) <strong>+ escolha do vendedor com sugestão</strong> (fim de semana). Desde a 0.7 a suspensão usa o <code>CURRENT_DATE</code> do banco, com fuso e corte adiados para esta fase. Estágio é função de <em>data</em>, não de hora: falta fixar de quem é a data. E o planejamento pede cuidado extra: nenhum estágio restritivo (3, 4 ou 5) entra em vigor em dia sem chance real de pagar — feriado e fim de semana não mudam o vencimento financeiro, mas o <em>efeito</em> pode esperar o próximo dia útil, se o vendedor quiser.</p>
+<p><strong>Exemplo:</strong> suspensão calculada para sábado, 26/12/2026. Sem adiamento, a validação de sábado já devolve suspensa e o cliente só resolve segunda. Com adiamento ligado no contrato, o estágio calculado continua 4 para exibição e encargos, mas o <em>efeito</em> (422 e bloqueio) só vale a partir de segunda, 28/12 — e a tela mostra “suspensão efetiva em 28/12”.</p>
+<blockquote>
+<p><strong>Decisão fechada em 12/12/2026:</strong><br />
+<strong>Fechado:</strong> data da régua em <strong>America/Sao_Paulo</strong>, virada à meia-noite local, cálculo sempre por data (vencimento e baixa sem hora, como hoje). Adiamento de efeito em fim de semana/feriado como <strong>escolha do vendedor, sugestão desligada</strong> — ligado, adia só o efeito dos estágios 3/4/5 para o próximo dia útil, sem mudar estágio calculado nem encargos. Feriados nacionais em tabela de dados, sem API externa nesta fase.</p>
+</blockquote>
+<h2 id="3-requisitos-por-tarefa">3. Requisitos por tarefa<a class="headerlink" href="#3-requisitos-por-tarefa" title="Permanent link">&para;</a></h2>
+<p>Cada requisito amarra a tarefa do cronograma e o critério de aceite da issue. “Aceite” é o que precisa ser verdade em tela ou em teste. Os prazos por periodicidade são os da decisão 0.1 — sugestões pré-selecionadas na <code>configuracao_regua</code> do contrato, nunca constantes no código:</p>
+<table>
+<thead>
+<tr>
+<th>Periodicidade</th>
+<th>Carência (dias de atraso)</th>
+<th>Restrito (dias)</th>
+<th>Suspensão (dias)</th>
+<th>X por usuário</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mensal</td>
+<td>0 a 5</td>
+<td>6 a 14</td>
+<td>15</td>
+<td>15</td>
+</tr>
+<tr>
+<td>Trimestral</td>
+<td>0 a 7</td>
+<td>8 a 24</td>
+<td>25</td>
+<td>25</td>
+</tr>
+<tr>
+<td>Quadrimestral</td>
+<td>0 a 10</td>
+<td>11 a 34</td>
+<td>35</td>
+<td>35</td>
+</tr>
+<tr>
+<td>Semestral</td>
+<td>0 a 10</td>
+<td>11 a 44</td>
+<td>45</td>
+<td>45</td>
+</tr>
+<tr>
+<td>Anual</td>
+<td>0 a 15</td>
+<td>16 a 59</td>
+<td>60</td>
+<td>60</td>
+</tr>
+</tbody>
+</table>
+<p>Leitura dos estágios sobre essa tabela (interpretação registrada na ambiguidade A1, seção 6): <strong>0 a vencer</strong> até o vencimento; <strong>1 vencido</strong> no 1º dia de atraso; <strong>2 tolerância</strong> do 2º dia até o fim da carência; <strong>3 restrito</strong> do fim da carência até a véspera da suspensão; <strong>4 suspenso</strong> a partir do dia de suspensão; <strong>5 cancelado</strong> a partir do prazo de cancelamento confirmado (E5). O título que manda é o <strong>mais antigo em aberto com saldo</strong>; baixa parcial não zera o relógio.</p>
+<h3 id="21-calcular-o-estagio-da-licenca-issue-283">2.1 — Calcular o estágio da licença (issue #283)<a class="headerlink" href="#21-calcular-o-estagio-da-licenca-issue-283" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Estágio 0–5 calculado na leitura (E1) dos títulos abertos com saldo e da <code>configuracao_regua</code> vigente do contrato; mudar prazo no contrato recalcula na hora, sem editar licença.</li>
+<li>Compra única quitada nunca entra na régua; parcelada segue a régua gravada no contrato dela. Período de teste vencido sem baixa entra na régua pelo vencimento do primeiro título.</li>
+<li>Flag desligada ou licença sem contrato: nenhum estágio financeiro — comportamento atual intacto.</li>
+</ul>
+<p><strong>Aceite (issue):</strong> estágio sempre calculado, nunca digitado; mudar o prazo recalcula sem editar a licença à mão. <strong>Testes:</strong> T2.1.1 a T2.1.3.</p>
+<h3 id="22-calcular-encargos-do-atraso-issue-284">2.2 — Calcular encargos do atraso (issue #284)<a class="headerlink" href="#22-calcular-encargos-do-atraso-issue-284" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Multa e juros conforme E3, recalculados no dia da consulta, composição aberta (principal/saldo, multa, juros, total) em toda tela que mostra título vencido: lista, detalhe, inadimplência e renegociação.</li>
+<li>Encargo de título a vencer é zero; de título baixado/cancelado/renegociado, congelado no valor do fechamento quando houver (renegociação incorpora ou perdoa, E4).</li>
+</ul>
+<p><strong>Aceite (issue):</strong> toda tela de cobrança mostra principal, multa e juros separados, recalculados no dia. <strong>Testes:</strong> T2.2.1 a T2.2.3.</p>
+<h3 id="23-status-na-validacao-issue-285">2.3 — Status na validação (issue #285)<a class="headerlink" href="#23-status-na-validacao-issue-285" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Resposta de validação ganha os campos da E6 (fechada) quando há contrato financeiro com flag ligada: estágio, status, vencimento, quantidade contratada, prazo X, dias de atraso, próximo marco e, no estágio 4, a mensagem-padrão de licença suspensa.</li>
+<li>Licença sem contrato financeiro valida exatamente como hoje — mesmo corpo, mesmo HTTP.</li>
+</ul>
+<p><strong>Aceite (issue):</strong> resposta traz status e prazo X do por usuário; sem contrato, valida como hoje. <strong>Testes:</strong> T2.3.1 a T2.3.3.</p>
+<h3 id="24-efeito-por-instalacao-issue-286">2.4 — Efeito por instalação (issue #286)<a class="headerlink" href="#24-efeito-por-instalacao-issue-286" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Do estágio 2 (tolerância) em diante, a plataforma <strong>recusa registrar nova instalação</strong> da licença, com motivo financeiro explícito na resposta; instalações já registradas seguem validando nos estágios 2 e 3.</li>
+<li>No estágio 4 aplicado, a validação das registradas devolve suspensa (422, E6); no 5, cancelada. Baixa que quita o título que manda reverte na leitura seguinte.</li>
+<li>Ampliação de quantidade (D6) também é recusada a partir do estágio 2, como o planejamento sinaliza — uso já contratado não é cortado antes da suspensão.</li>
+</ul>
+<p><strong>Aceite (issue):</strong> instalação nova recusada em tolerância; registrada recebe suspensa no estágio 4. <strong>Testes:</strong> T2.4.1 e T2.4.2.</p>
+<h3 id="25-efeito-por-usuario-na-fronteira-certa-issue-287">2.5 — Efeito por usuário na fronteira certa (issue #287)<a class="headerlink" href="#25-efeito-por-usuario-na-fronteira-certa-issue-287" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Estágios 1 a 3: validação devolve pendência/restrita com 200 — <strong>login permitido</strong>, aviso é com o software do vendedor. A partir de X dias (estágio 4 aplicado): 422 suspensa com a mensagem-padrão, para o software bloquear o login.</li>
+<li>Baixado o título, a validação volta a permitir na leitura seguinte. Nenhum cadastro, papel ou bloqueio de usuário é criado na plataforma — a fronteira é o status devolvido.</li>
+</ul>
+<p><strong>Aceite (issue):</strong> antes de X devolve pendência e permite; a partir de X devolve suspensa; baixado, volta a permitir. <strong>Testes:</strong> T2.5.1 e T2.5.2.</p>
+<h3 id="26-confirmacao-do-vendedor-nos-estagios-3-4-e-5-issue-288">2.6 — Confirmação do vendedor nos estágios 3, 4 e 5 (issue #288)<a class="headerlink" href="#26-confirmacao-do-vendedor-nos-estagios-3-4-e-5-issue-288" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Estágio calculado 3/4/5 sem confirmação aparece como <strong>pendente de confirmação</strong> na tela de inadimplência, com data desde quando, valor devido com encargos e botão de confirmar com motivo obrigatório — conforme o modo do contrato (E2, fechada).</li>
+<li>Confirmar grava estágio aplicado, autor, data e motivo na mesma transação do evento de trilha. Reverter confirmação sem baixa é permitido com motivo (o calculado continua mandando na exibição).</li>
+<li>Estágio 5 sempre pede confirmação, em qualquer modo (E2/E5).</li>
+</ul>
+<p><strong>Aceite (issue):</strong> nenhum estágio duro entra sem clique do vendedor nesta fase (no modo manual); confirmação fica na trilha. <strong>Testes:</strong> T2.6.1 a T2.6.3.</p>
+<h3 id="27-registrar-renegociacao-issue-289">2.7 — Registrar renegociação (issue #289)<a class="headerlink" href="#27-registrar-renegociacao-issue-289" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Três formas: novo vencimento do mesmo título (reagendar), parcelamento do atrasado e junção com o período seguinte — gerando título(s) novo(s) ligado(s) ao original, conforme E4.</li>
+<li>Registrar devolve a licença ao estágio normal <strong>na hora</strong>: o título original sai do cálculo ao virar renegociado, e o novo acordo só entra na régua se ele próprio vencer.</li>
+<li>Original fica marcado <strong>renegociado</strong>, nunca apagado nem baixado; cadeia original → acordo visível no detalhe.</li>
+</ul>
+<p><strong>Aceite (issue):</strong> renegociar devolve ao estágio normal no registro; original marcado renegociado, nunca apagado. <strong>Testes:</strong> T2.7.1 a T2.7.3.</p>
+<h2 id="4-desenho">4. Desenho<a class="headerlink" href="#4-desenho" title="Permanent link">&para;</a></h2>
+<h3 id="41-calculo-do-estagio">4.1 Cálculo do estágio<a class="headerlink" href="#41-calculo-do-estagio" title="Permanent link">&para;</a></h3>
+<p>Função pura de domínio, sem relógio escondido: recebe os títulos abertos com saldo, a <code>configuracao_regua</code> vigente e a data de referência (E7) e devolve estágio, dias de atraso, título que manda e próximo marco (data e estágio seguinte). Mesma função alimenta tela, validação e testes — uma verdade só. Título que manda é o mais antigo em aberto com saldo maior que zero; título renegociado, baixado ou cancelado não manda. Contrato cancelado/encerrado não calcula régua: devolve o estado final.</p>
+<h3 id="42-estagio-aplicado-e-confirmacao">4.2 Estágio aplicado e confirmação<a class="headerlink" href="#42-estagio-aplicado-e-confirmacao" title="Permanent link">&para;</a></h3>
+<p>O calculado diz onde a licença <em>deveria</em> estar; o aplicado diz o que já vale como efeito. No modo manual (E2), efeito duro só com confirmação gravada; no automático, aplicado acompanha o calculado, exceto o 5. Baixa ou renegociação que tira o atraso encerra o aplicado na mesma transação e grava a reversão na trilha. A tela sempre mostra os dois quando divergem: “calculado: suspenso desde 25/12 · aplicado: restrito (aguardando confirmação)”.</p>
+<h3 id="43-encargos">4.3 Encargos<a class="headerlink" href="#43-encargos" title="Permanent link">&para;</a></h3>
+<p>Calculados na leitura sobre o saldo, com a composição aberta (E3): multa percentual uma vez sobre o saldo vencido, juros mensais pro rata por dia de atraso, arredondamento único em centavos por componente exibido. Nada de encargo gravado “congelado” em título aberto — o valor de ontem não é reutilizado hoje. Baixa parcial registra quanto abateu de juros, multa e principal, nessa ordem, para a trilha fechar a conta.</p>
+<h3 id="44-migracao-aditiva-v015">4.4 Migração aditiva (V015)<a class="headerlink" href="#44-migracao-aditiva-v015" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>configuracao_regua</code> ganha <code>dias_ate_cancelamento</code> (sugestão 90), <code>multa_percentual</code> e <code>juros_mensal_percentual</code> (sugestões 2 e 1), versionados como os demais prazos.</li>
+<li><code>contrato</code> ganha o modo de aplicação dos estágios duros (E2) e o adiamento de fim de semana (E7), com as sugestões fechadas em E2/E7.</li>
+<li><code>titulo</code> passa a aceitar status <strong>renegociado</strong> e ganha <code>titulo_origem_id</code> para a cadeia da renegociação; <code>baixa</code> ganha a decomposição do abatimento (juros/multa/principal).</li>
+<li>Tabela ou colunas de confirmação de estágio (contrato, estágio, autor, data, motivo, <code>encerrado_em</code>) — desenho final na implementação, sempre com trilha na mesma transação.</li>
+<li>Rollback documentado no cabeçalho da migração: derrubar só o que a V015 criou. Nenhuma licença, vigência ou título existente muda de valor.</li>
+</ul>
+<h3 id="45-endpoints-rota-financeiro-convencao-atual">4.5 Endpoints (rota <code>financeiro</code>, convenção atual)<a class="headerlink" href="#45-endpoints-rota-financeiro-convencao-atual" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Método e rota</th>
+<th>Papel</th>
+<th>Para quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET financeiro/inadimplencia</code></td>
+<td>Leitor</td>
+<td>Lista contratos em estágio ≥ 1: estágio calculado/aplicado, dias, devido com encargos, próximo marco</td>
+</tr>
+<tr>
+<td><code>GET financeiro/contratos/{id}/regua</code></td>
+<td>Leitor</td>
+<td>Detalhe da régua: prazos vigentes, título que manda, encargos abertos, confirmações</td>
+</tr>
+<tr>
+<td><code>POST financeiro/contratos/{id}/regua/confirmar-estagio</code></td>
+<td>Operador</td>
+<td>Confirma estágio duro calculado (3/4/5) com motivo</td>
+</tr>
+<tr>
+<td><code>POST financeiro/contratos/{id}/regua/reverter-confirmacao</code></td>
+<td>Administrador</td>
+<td>Reverte confirmação sem baixa, com motivo</td>
+</tr>
+<tr>
+<td><code>POST financeiro/titulos/{id}/renegociar</code></td>
+<td>Operador</td>
+<td>Renegocia nas três formas da 2.7, com encargos incorporados ou perdoados</td>
+</tr>
+</tbody>
+</table>
+<p>Flag desligada: 404 sem vazar dado, como nas fases anteriores. Contrato/título de outro vendedor: 404. Validação de licença não ganha endpoint novo — ganha campos (E6).</p>
+<h3 id="46-telas-do-vendedor">4.6 Telas do vendedor<a class="headerlink" href="#46-telas-do-vendedor" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Menu Financeiro ganha <strong>Inadimplência</strong> (flag-gated): lista por estágio, do mais grave ao mais leve, com cliente, dias de atraso, devido com encargos abertos, próximo marco e selo “aguardando confirmação” quando calculado ≠ aplicado.</li>
+<li>Detalhe do contrato ganha o bloco da régua: estágio calculado e aplicado, prazos vigentes por extenso, título que manda com composição de encargos, botões confirmar/reverter e renegociar conforme papel.</li>
+<li>Toda tela que mostra título vencido mostra principal, multa e juros separados (2.2) — lista de títulos, detalhe, resumo e inadimplência falam a mesma conta.</li>
+<li>Sem aviso automático nesta fase: a tela é o aviso. Comunicação com o cliente final continua pelos canais do vendedor até a Fase 3.</li>
+</ul>
+<h3 id="47-trilha-de-auditoria">4.7 Trilha de auditoria<a class="headerlink" href="#47-trilha-de-auditoria" title="Permanent link">&para;</a></h3>
+<p>Eventos novos na mesma transação da ação: <code>estagio_confirmado</code>, <code>confirmacao_revertida</code>, <code>renegociacao</code> (com forma, encargos incorporados/perdoados e títulos gerados), <code>cancelamento_inadimplencia</code> (com devolução proporcional calculada) e <code>estagio_revertido_baixa</code> quando a baixa encerra um aplicado. Mudança de estágio <em>calculado</em> sem ação humana não grava evento — ela é derivada e reproduzível dos títulos e prazos; quem grava é a confirmação e a reversão.</p>
+<h3 id="48-fronteira-da-validacao">4.8 Fronteira da validação<a class="headerlink" href="#48-fronteira-da-validacao" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p><strong>Sai da plataforma:</strong> estágio, status financeiro, vencimento, quantidade contratada, prazo X, dias de atraso, próximo marco, mensagem-padrão de licença suspensa e a recusa de nova instalação/ampliação a partir da tolerância. <strong>Não sai da plataforma:</strong> cadastro de usuários, bloqueio de login executado, somente leitura, assento de admin. No por usuário, bloquear após X dias com a mensagem é comportamento esperado da integração — executado pelo software do vendedor ao ler “suspensa”. Sem essa leitura no SDK dele, o bloqueio não acontece, e isso precisa estar dito na documentação dos SDKs.</p>
+</blockquote>
+<h2 id="5-testes">5. Testes<a class="headerlink" href="#5-testes" title="Permanent link">&para;</a></h2>
+<p>Bateria T2.x em integração com PostgreSQL real pelos caminhos de produção, datas determinísticas no passado, asserções tipadas, nenhum Skip nos testes-chave. Datas de referência injetadas no cálculo — teste não depende do relógio da máquina.</p>
+<table>
+<thead>
+<tr>
+<th>Teste</th>
+<th>O que prova</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T2.1.1</td>
+<td>Para cada periodicidade, título vencido em cada faixa produz o estágio esperado (0 a 5) com os prazos da 0.1</td>
+</tr>
+<tr>
+<td>T2.1.2</td>
+<td>Mudar prazo na régua do contrato recalcula o estágio sem editar licença nem afetar outro contrato</td>
+</tr>
+<tr>
+<td>T2.1.3</td>
+<td>Baixa parcial não zera o relógio; título mais antigo em aberto manda; compra única quitada nunca entra</td>
+</tr>
+<tr>
+<td>T2.2.1</td>
+<td>Encargos abertos conferem: R$ 270,00, 20 dias → multa R$ 5,40, juros R$ 1,80, total R$ 277,20</td>
+</tr>
+<tr>
+<td>T2.2.2</td>
+<td>Baixa parcial abate juros → multa → principal e a composição fecha</td>
+</tr>
+<tr>
+<td>T2.2.3</td>
+<td>Encargos zerados no contrato não cobram nada; a vencer não tem encargo</td>
+</tr>
+<tr>
+<td>T2.3.1</td>
+<td>Validação com contrato traz estágio, vencimento, quantidade e X; sem contrato, corpo idêntico ao atual</td>
+</tr>
+<tr>
+<td>T2.3.2</td>
+<td>Estágios 0–3 respondem 200 com aviso; 4 e 5 respondem 422 com mensagem</td>
+</tr>
+<tr>
+<td>T2.3.3</td>
+<td>Flag desligada: validação e endpoints financeiros como hoje, sem vazar estágio</td>
+</tr>
+<tr>
+<td>T2.4.1</td>
+<td>Instalação nova recusada do estágio 2; registrada valida nos estágios 2 e 3</td>
+</tr>
+<tr>
+<td>T2.4.2</td>
+<td>Registrada recebe suspensa no 4 aplicado; baixa reverte na leitura seguinte</td>
+</tr>
+<tr>
+<td>T2.5.1</td>
+<td>Por usuário antes de X: pendência/restrita e login permitido; a partir de X: suspensa</td>
+</tr>
+<tr>
+<td>T2.5.2</td>
+<td>Baixado o título, validação volta a permitir; nenhum usuário é criado na plataforma</td>
+</tr>
+<tr>
+<td>T2.6.1</td>
+<td>Modo manual: calculado 4 sem confirmação não suspende; confirmar suspende e grava trilha com motivo</td>
+</tr>
+<tr>
+<td>T2.6.2</td>
+<td>Modo automático: 3/4 acompanham o calculado; 5 continua pedindo confirmação</td>
+</tr>
+<tr>
+<td>T2.6.3</td>
+<td>Reverter confirmação exige Administrador e motivo; calculado continua exibido</td>
+</tr>
+<tr>
+<td>T2.7.1</td>
+<td>Renegociar (3 formas) devolve ao estágio normal no registro; original fica renegociado</td>
+</tr>
+<tr>
+<td>T2.7.2</td>
+<td>Encargos incorporados e perdoados fecham a conta e ficam na trilha</td>
+</tr>
+<tr>
+<td>T2.7.3</td>
+<td>Vigência só anda na quitação do acordo; acordo vencido reentra na régua</td>
+</tr>
+<tr>
+<td><strong>T2.8.1</strong></td>
+<td><strong>Marco de saída:</strong> licença atrasada percorre 0 → 5 nos prazos da periodicidade (mensal e anual), compra única quitada fora da régua, qualquer baixa reverte imediatamente</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-ambiguidades-e-conflitos-para-carlos-ver">6. Ambiguidades e conflitos para Carlos ver<a class="headerlink" href="#6-ambiguidades-e-conflitos-para-carlos-ver" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A1 — Fronteira entre estágio 1 e 2.</strong> O planejamento chama 1 de “vencido” (1 dia de atraso) e 2 de “tolerância” (dentro da carência), mas a tabela da 0.1 só tem carência/restrito/suspensão. A leitura proposta na seção 3 (1 = primeiro dia, 2 = resto da carência) é interpretação, não decisão registrada — se Carlos preferir 1 = toda a carência inicial e 2 começando num marco próprio, a régua ganha um prazo a mais.</li>
+<li><strong>A2 — Suspensão automática × confirmação (resolvida pela E2).</strong> Era o conflito central da fase: a 2.6 pede clique, a produção já suspende sozinha. A decisão C evita mudar comportamento de contrato existente por deploy, ao custo de dois modos para explicar e testar.</li>
+<li><strong>A3 — Baixa parcial durante a régua.</strong> Regra registrada: não zera relógio nem estágio; só a quitação do título que manda reverte. Pagamento parcial grande pode parecer injusto ao cliente final, mas zerar o relógio com R$ 1,00 destruiria a régua.</li>
+<li><strong>A4 — Vários títulos vencidos.</strong> O mais antigo manda no estágio; encargos somam título a título. Renegociar só o mais antigo pode deixar o segundo vencido segurando o estágio — a tela precisa mostrar isso antes de confirmar a renegociação.</li>
+<li><strong>A5 — Renegociação e vigência (resolvida pela E4).</strong> Estágio normal imediato com vigência parada pode deixar licença “normal” mas vencida na data. A E4 fechou vigência só na quitação; a alternativa de estender até o novo vencimento do acordo anteciparia período não pago e foi descartada.</li>
+<li><strong>A6 — Cancelamento e dívida (resolvida pela E5).</strong> Cancelar encerra o contrato, mas os títulos abertos continuam devidos e visíveis. Baixa posterior é recusada pela E5 — se o cliente pagar depois do cancelamento, o registro desse recebimento fica fora do sistema nesta fase.</li>
+<li><strong>A7 — Avisos não existem ainda.</strong> O planejamento desenha comunicação em cada estágio, mas avisos automáticos são a Fase 3. Na Fase 2, estágio duro confirmado sem aviso prévio ao cliente final é risco comercial do vendedor — a tela de confirmação deve mostrar “último contato registrado” se houver, sem prometer envio.</li>
+</ul>
+<h2 id="7-riscos-da-fase">7. Riscos da fase<a class="headerlink" href="#7-riscos-da-fase" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Quebrar SDKs com a validação nova:</strong> campos aditivos e 422 só onde já era 422 (E6) minimizam; mesmo assim, os 9 SDKs precisam ler o novo status e a documentação precisa dizer que, sem leitura no login, o por usuário não bloqueia.</li>
+<li><strong>Régua errada suspendendo cliente adimplente:</strong> cálculo é função pura testada na matriz de prazos, com data de referência injetada; confirmação manual nos estágios duros é a rede de segurança desta fase.</li>
+<li><strong>Dois modos de aplicação (E2) confundindo o vendedor:</strong> tela mostra calculado × aplicado sempre que divergem, com o modo do contrato por extenso.</li>
+<li><strong>Encargo virando disputa:</strong> composição aberta em toda tela e perdão só registrado com motivo; nada de valor fechado sem explicação.</li>
+</ul>
+<h2 id="8-marco-de-saida-da-fase-2">8. Marco de saída da Fase 2<a class="headerlink" href="#8-marco-de-saida-da-fase-2" title="Permanent link">&para;</a></h2>
+<p>Do cronograma: <em>em teste, uma licença atrasada percorre os estágios 0 a 5 nos prazos da sua periodicidade, a compra única quitada nunca entra na régua, e qualquer baixa reverte o estágio imediatamente.</em></p>
+<ul>
+<li>☑ E1–E7 fechadas e registradas nesta spec em 12/12/2026</li>
+<li>☐ Requisitos 2.1–2.7 contra as issues #283–#289, PRs mergeadas por Carlos</li>
+<li>☐ Desenho entregue: cálculo, confirmação, encargos, renegociação, validação, telas, papéis, flag</li>
+<li>☐ Bateria T2.x verde no CI, com T2.8.1 executando a travessia 0 → 5</li>
+<li>☐ SDKs lendo o novo status ou, no mínimo, documentação dos 9 atualizada com a fronteira</li>
+</ul>
+<h2 id="9-proximos-passos">9. Próximos passos<a class="headerlink" href="#9-proximos-passos" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>E1 a E7 fechadas por Carlos em 12/12/2026</strong>, uma por vez, todas como propostas.</li>
+<li>Spec fechada sobe para <code>docs/</code> em PR só de documentação (merge direto pela regra vigente) e entra no nav do MkDocs.</li>
+<li>Implementação em PRs por grupo de tarefas, <code>Close #número</code> no corpo, CI verde com integração executando, merge de Carlos.</li>
+<li>Depois da Fase 2: Fase 3, automação da cobrança e faturas — avisos nos marcos que esta fase calcula.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Voltar ao topo
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "Mais 1 nesta p\u00e1gina", "search.result.more.other": "Mais # nesta p\u00e1gina", "search.result.none": "Nenhum resultado encontrado", "search.result.one": "1 resultado encontrado", "search.result.other": "# resultados encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
