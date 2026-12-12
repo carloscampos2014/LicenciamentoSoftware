@@ -44,6 +44,7 @@ public class FinanceiroControllerTests
             new ListarBaixasTituloHandler(_repo),
             new AlterarQuantidadeHandler(_repo, _uow),
             new ObterResumoFinanceiroHandler(_repo),
+            new ObterReguaContratoHandler(_repo),
             _currentUser);
     }
 
@@ -170,6 +171,21 @@ public class FinanceiroControllerTests
     }
 
     [Fact]
+    public async Task ReguaContrato_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.ReguaContrato(
+            Guid.NewGuid(), default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive().ObterDadosReguaAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void Papeis_ClasseLeitorECadastroOperador()
     {
         var classe = typeof(FinanceiroController)
@@ -215,6 +231,13 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         resumo.Policy.Should().Be("Leitor");
+
+        // D7: régua do contrato é consulta, Leitor.
+        var regua = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.ReguaContrato))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        regua.Policy.Should().Be("Leitor");
 
         // D6/D7: alterar quantidade é OperadorCliente.
         var quantidade = typeof(FinanceiroController)

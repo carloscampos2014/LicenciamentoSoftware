@@ -38,6 +38,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly ListarBaixasTituloHandler _baixasTituloHandler;
     private readonly AlterarQuantidadeHandler _quantidadeHandler;
     private readonly ObterResumoFinanceiroHandler _resumoHandler;
+    private readonly ObterReguaContratoHandler _reguaHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -55,6 +56,7 @@ public sealed class FinanceiroController : ControllerBase
         ListarBaixasTituloHandler baixasTituloHandler,
         AlterarQuantidadeHandler quantidadeHandler,
         ObterResumoFinanceiroHandler resumoHandler,
+        ObterReguaContratoHandler reguaHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -71,6 +73,7 @@ public sealed class FinanceiroController : ControllerBase
         _baixasTituloHandler = baixasTituloHandler;
         _quantidadeHandler = quantidadeHandler;
         _resumoHandler = resumoHandler;
+        _reguaHandler = reguaHandler;
         _currentUser    = currentUser;
     }
 
@@ -181,6 +184,25 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             BuscarContratoResult.Sucesso s => Ok(s.Contrato),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Régua de inadimplência do contrato (tarefa 2.1): estágio
+    /// 0 a 5 calculado na leitura dos títulos abertos e dos
+    /// prazos vigentes, com próximo marco. Flag desligada ou
+    /// contrato de outro vendedor: 404, sem vazar dado.
+    /// </summary>
+    [HttpGet("contratos/{id:guid}/regua")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> ReguaContrato(Guid id, CancellationToken ct)
+    {
+        var resultado = await _reguaHandler.HandleAsync(
+            _currentUser.IdCliente, id, null, ct);
+        return resultado switch
+        {
+            ObterReguaResult.Sucesso s => Ok(s.Regua),
             _ => NotFound(),
         };
     }

@@ -42,6 +42,16 @@ public sealed class BaixaRejeitadaException : Exception
 
 public interface IContratoRepository
 {
+    /// <summary>
+    /// Dados da régua de inadimplência de um contrato do
+    /// vendedor (tarefa 2.1): prazos vigentes, modo de
+    /// aplicação e títulos abertos com saldo, para o cálculo
+    /// puro de domínio. Contrato de outro vendedor (ou sem
+    /// régua gravada) devolve null.
+    /// </summary>
+    Task<DadosReguaContratoResult?> ObterDadosReguaAsync(
+        Guid idCliente, Guid contratoId, CancellationToken ct = default);
+
     /// <summary>Flag do módulo financeiro do vendedor (cliente).</summary>
     Task<bool> ModuloFinanceiroAtivoAsync(Guid idCliente, CancellationToken ct = default);
 

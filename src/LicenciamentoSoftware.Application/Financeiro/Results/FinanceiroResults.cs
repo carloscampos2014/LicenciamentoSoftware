@@ -1,3 +1,5 @@
+using LicenciamentoSoftware.Domain.ValueObjects;
+
 namespace LicenciamentoSoftware.Application.Financeiro.Results;
 
 /// <summary>
@@ -225,3 +227,49 @@ public sealed record ResumoFinanceiroResult(
     FaixaResumoResult Vencidos,
     FaixaResumoResult Proximos30Dias,
     FaixaResumoResult MesSeguinte);
+
+/// <summary>
+/// Dados crus da régua de um contrato do vendedor (tarefa 2.1):
+/// status do contrato, prazos vigentes da configuracao_regua,
+/// modo de aplicação (E2), adiamento de fim de semana (E7) e os
+/// títulos abertos com saldo. É a entrada do cálculo puro de
+/// domínio — estágio nenhum vem gravado daqui (decisão E1).
+/// </summary>
+public sealed record DadosReguaContratoResult(
+    string StatusContrato,
+    int DiasCarencia,
+    int DiasAteRestrito,
+    int DiasAteSuspensao,
+    int PrazoXDias,
+    int DiasAteCancelamento,
+    string ModoAplicacaoEstagios,
+    bool AdiarEfeitoFimSemana,
+    IReadOnlyList<TituloAbertoRegua> TitulosAbertos);
+
+/// <summary>
+/// Régua de inadimplência do contrato calculada na leitura
+/// (tarefa 2.1, decisões E1/E7): estágio 0 a 5, dias de atraso,
+/// título que manda, próximo marco e os prazos vigentes que
+/// produziram o cálculo — mudar prazo no contrato recalcula na
+/// consulta seguinte, sem editar a licença. DataReferencia é o
+/// "hoje" em America/Sao_Paulo usado no cálculo.
+/// </summary>
+public sealed record ReguaContratoResult(
+    Guid ContratoId,
+    string StatusContrato,
+    DateTime DataReferencia,
+    int Estagio,
+    string StatusFinanceiro,
+    int DiasAtraso,
+    Guid? TituloQueMandaId,
+    DateTime? VencimentoTituloQueManda,
+    long? SaldoTituloQueMandaCentavos,
+    DateTime? ProximoMarcoEm,
+    int? ProximoEstagio,
+    int DiasCarencia,
+    int DiasAteRestrito,
+    int DiasAteSuspensao,
+    int PrazoXDias,
+    int DiasAteCancelamento,
+    string ModoAplicacaoEstagios,
+    bool AdiarEfeitoFimSemana);
