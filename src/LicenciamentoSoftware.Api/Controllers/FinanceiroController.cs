@@ -8,11 +8,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace LicenciamentoSoftware.Api.Controllers;
 
 /// <summary>
-/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1/1.2/1.3).
+/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1 a 1.4).
 /// Todos os endpoints atrás da flag por vendedor: flag desligada,
 /// o módulo responde como indisponível (404), sem vazar dado
 /// financeiro (decisão D7). Papéis: Leitor consulta, OperadorCliente
-/// cadastra contrato e gera título. IdCliente/IdUsuario sempre do JWT.
+/// cadastra contrato, gera título e dá baixa; estorno é só do
+/// AdministradorCliente. IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
 [Route("financeiro")]
@@ -31,6 +32,9 @@ public sealed class FinanceiroController : ControllerBase
     private readonly GerarProximoTituloHandler _gerarTituloHandler;
     private readonly ListarTitulosHandler _listarTitulosHandler;
     private readonly ListarTitulosContratoHandler _titulosContratoHandler;
+    private readonly RegistrarBaixaHandler _registrarBaixaHandler;
+    private readonly EstornarBaixaHandler _estornarBaixaHandler;
+    private readonly ListarBaixasTituloHandler _baixasTituloHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -43,6 +47,9 @@ public sealed class FinanceiroController : ControllerBase
         GerarProximoTituloHandler gerarTituloHandler,
         ListarTitulosHandler listarTitulosHandler,
         ListarTitulosContratoHandler titulosContratoHandler,
+        RegistrarBaixaHandler registrarBaixaHandler,
+        EstornarBaixaHandler estornarBaixaHandler,
+        ListarBaixasTituloHandler baixasTituloHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -54,6 +61,9 @@ public sealed class FinanceiroController : ControllerBase
         _gerarTituloHandler = gerarTituloHandler;
         _listarTitulosHandler = listarTitulosHandler;
         _titulosContratoHandler = titulosContratoHandler;
+        _registrarBaixaHandler = registrarBaixaHandler;
+        _estornarBaixaHandler = estornarBaixaHandler;
+        _baixasTituloHandler = baixasTituloHandler;
         _currentUser    = currentUser;
     }
 
@@ -241,6 +251,70 @@ public sealed class FinanceiroController : ControllerBase
         };
     }
 
+
+    /// <summary>
+    /// Baixa manual do título (tarefa 1.4, decisão D5): data
+    /// retroativa pode, futura não; parcial só abate o saldo;
+    /// quitação estende a vigência em um período.
+    /// </summary>
+    [HttpPost("titulos/{id:guid}/baixas")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> RegistrarBaixa(
+        Guid id, [FromBody] RegistrarBaixaRequest request,
+        CancellationToken ct)
+    {
+        var resultado = await _registrarBaixaHandler.HandleAsync(
+            new RegistrarBaixaCommand(
+                _currentUser.IdCliente, _currentUser.Id, id,
+                request.DataBaixa, request.ValorCentavos,
+                request.FormaRecebimento, request.Observacao), ct);
+        return resultado switch
+        {
+            RegistrarBaixaResult.Sucesso s => Ok(s.Resultado),
+            RegistrarBaixaResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(), // NaoEncontrado ou ModuloInativo, sem vazar
+        };
+    }
+
+    /// <summary>Histórico de baixas e estornos do título.</summary>
+    [HttpGet("titulos/{id:guid}/baixas")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> BaixasDoTitulo(
+        Guid id, CancellationToken ct)
+    {
+        var resultado = await _baixasTituloHandler.HandleAsync(
+            _currentUser.IdCliente, id, ct);
+        return resultado switch
+        {
+            ListarBaixasTituloResult.Sucesso s => Ok(s.Baixas),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Estorno de baixa (decisão D5): só AdministradorCliente, com
+    /// motivo obrigatório; recalcula a vigência dos quitados.
+    /// </summary>
+    [HttpPost("baixas/{id:guid}/estorno")]
+    [Authorize(Policy = "AdministradorCliente")]
+    public async Task<IActionResult> EstornarBaixa(
+        Guid id, [FromBody] EstornarBaixaRequest request,
+        CancellationToken ct)
+    {
+        var resultado = await _estornarBaixaHandler.HandleAsync(
+            new EstornarBaixaCommand(
+                _currentUser.IdCliente, _currentUser.Id, id,
+                request.Motivo), ct);
+        return resultado switch
+        {
+            EstornarBaixaResult.Sucesso s => Ok(s.Resultado),
+            EstornarBaixaResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
     [HttpGet("contratos/{id:guid}/trilha")]
     [Authorize(Policy = "Leitor")]
     public async Task<IActionResult> TrilhaContrato(Guid id, CancellationToken ct)
@@ -292,3 +366,17 @@ public sealed record ReguaEscolhaRequest(
 /// início, seguintes no dia de vencimento do contrato).
 /// </summary>
 public sealed record GerarProximoTituloRequest(DateTime? Vencimento = null);
+
+/// <summary>
+/// Baixa manual (decisão D5): valor em centavos, forma da lista
+/// fechada (pix_manual, transferencia, boleto, cartao, dinheiro,
+/// outro) e data do recebimento — retroativa pode, futura não.
+/// </summary>
+public sealed record RegistrarBaixaRequest(
+    DateTime DataBaixa,
+    long ValorCentavos,
+    string FormaRecebimento,
+    string? Observacao = null);
+
+/// <summary>Estorno de baixa: motivo obrigatório (decisão D5).</summary>
+public sealed record EstornarBaixaRequest(string Motivo);

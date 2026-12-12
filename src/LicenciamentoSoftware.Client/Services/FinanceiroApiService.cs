@@ -156,6 +156,63 @@ public sealed class FinanceiroApiService(HttpClient http)
         return (false, null, "Módulo financeiro indisponível ou contrato não encontrado.");
     }
 
+    public async Task<IReadOnlyList<BaixaResult>?> BaixasDoTituloAsync(
+        Guid tituloId, CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            $"financeiro/titulos/{tituloId}/baixas", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<List<BaixaResult>>(ct);
+    }
+
+    public async Task<(bool Sucesso, BaixaRegistradaResult? Resultado, string? Erro)>
+        RegistrarBaixaAsync(
+            Guid tituloId, RegistrarBaixaRequest request,
+            CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"financeiro/titulos/{tituloId}/baixas", request, ct);
+        return await LerResultadoBaixaAsync(
+            response, "Seu papel não permite dar baixa.", ct);
+    }
+
+    public async Task<(bool Sucesso, BaixaRegistradaResult? Resultado, string? Erro)>
+        EstornarBaixaAsync(
+            Guid baixaId, string motivo, CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"financeiro/baixas/{baixaId}/estorno",
+            new EstornarBaixaRequest(motivo), ct);
+        return await LerResultadoBaixaAsync(
+            response, "Só o Administrador pode estornar baixa.", ct);
+    }
+
+    private static async Task<(bool, BaixaRegistradaResult?, string?)>
+        LerResultadoBaixaAsync(
+            HttpResponseMessage response, string erroPapel,
+            CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            var resultado = await response.Content
+                .ReadFromJsonAsync<BaixaRegistradaResult>(ct);
+            return (true, resultado, null);
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            var body = await response.Content.ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                body?.Erros is { Count: > 0 }
+                    ? string.Join(" ", body.Erros)
+                    : "Dados inválidos.");
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            return (false, null, erroPapel);
+        return (false, null,
+            "Módulo financeiro indisponível ou título não encontrado.");
+    }
+
     private sealed record ErroResponse(string Erro);
     private sealed record ErrosResponse(IReadOnlyList<string> Erros);
 }

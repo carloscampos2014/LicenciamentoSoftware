@@ -49,6 +49,11 @@ else if (_contrato is not null)
                     Vencimento dia @_contrato.DiaVencimento
                 </div>
                 <div class="item-card-row">Período de teste: @_contrato.PeriodoTesteDias dias</div>
+                <div class="item-card-row">
+                    Vigência da licença:
+                    <strong>@(_contrato.LicencaVigenciaFim?.ToString("dd/MM/yyyy") ?? "—")</strong>
+                    <small class="text-muted">(derivada dos títulos quitados)</small>
+                </div>
                 @if (_contrato.NumeroParcelas is > 1)
                 {
                     <div class="item-card-row">Parcelas: @_contrato.NumeroParcelas</div>
@@ -150,6 +155,7 @@ else if (_contrato is not null)
                                 }
                             </small>
                         }
+                        <BaixasTitulo Titulo="titulo" OnChanged="RecarregarTudo" />
                     </div>
                 }
             </div>
@@ -285,6 +291,16 @@ else if (_contrato is not null)
             _contrato.DiaVencimento ?? 1,
             DateTime.DaysInMonth(proximoInicio.Year, proximoInicio.Month));
         return new DateTime(proximoInicio.Year, proximoInicio.Month, dia);
+    }
+
+    // Depois de baixa/estorno: saldo, situação, vigência e trilha
+    // mudam — recarrega contrato, títulos e trilha do servidor.
+    private async Task RecarregarTudo()
+    {
+        _contrato = await Service.BuscarContratoAsync(Id) ?? _contrato;
+        await RecarregarTitulos();
+        var trilha = await Service.TrilhaContratoAsync(Id);
+        _trilha = trilha?.ToList() ?? _trilha;
     }
 
     private async Task GerarProximoTitulo()
