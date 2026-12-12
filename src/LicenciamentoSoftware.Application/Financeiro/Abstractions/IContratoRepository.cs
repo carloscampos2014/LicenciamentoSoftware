@@ -206,4 +206,32 @@ public interface IContratoRepository
     Task AtualizarStatusContratoAsync(
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, string status, CancellationToken ct = default);
+
+    // -----------------------------------------------------------------
+    // Ampliação e redução de quantidade (tarefa 1.5, decisões
+    // 0.3/D6). Ampliação vale na hora no contrato e na licença;
+    // redução fica pendente até o próximo título ser gerado.
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Grava a quantidade vigente do contrato, o valor do período
+    /// recalculado dela e a redução pendente (null = nenhuma), na
+    /// transação da unidade de trabalho.
+    /// </summary>
+    Task AtualizarQuantidadeContratoAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, int quantidadeContratada,
+        long valorPeriodoCentavos, int? quantidadePendente,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Move a quantidade técnica da licença (licenca_usuarios ou
+    /// licenca_instalacao, conforme o tipo de contagem do
+    /// contrato) — é o limite que a validação lê. Cria a linha se
+    /// a licença ainda não tem detalhe desse tipo.
+    /// </summary>
+    Task AtualizarQuantidadeLicencaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid licencaId, string tipoContagem, int quantidade,
+        CancellationToken ct = default);
 }

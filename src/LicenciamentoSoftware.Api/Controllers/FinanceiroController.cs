@@ -8,11 +8,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace LicenciamentoSoftware.Api.Controllers;
 
 /// <summary>
-/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1 a 1.4).
+/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1 a 1.5).
 /// Todos os endpoints atrás da flag por vendedor: flag desligada,
 /// o módulo responde como indisponível (404), sem vazar dado
 /// financeiro (decisão D7). Papéis: Leitor consulta, OperadorCliente
-/// cadastra contrato, gera título e dá baixa; estorno é só do
+/// cadastra contrato, gera título, dá baixa e altera quantidade;
+/// estorno é só do
 /// AdministradorCliente. IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -35,6 +36,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly RegistrarBaixaHandler _registrarBaixaHandler;
     private readonly EstornarBaixaHandler _estornarBaixaHandler;
     private readonly ListarBaixasTituloHandler _baixasTituloHandler;
+    private readonly AlterarQuantidadeHandler _quantidadeHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -50,6 +52,7 @@ public sealed class FinanceiroController : ControllerBase
         RegistrarBaixaHandler registrarBaixaHandler,
         EstornarBaixaHandler estornarBaixaHandler,
         ListarBaixasTituloHandler baixasTituloHandler,
+        AlterarQuantidadeHandler quantidadeHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -64,6 +67,7 @@ public sealed class FinanceiroController : ControllerBase
         _registrarBaixaHandler = registrarBaixaHandler;
         _estornarBaixaHandler = estornarBaixaHandler;
         _baixasTituloHandler = baixasTituloHandler;
+        _quantidadeHandler = quantidadeHandler;
         _currentUser    = currentUser;
     }
 
@@ -315,6 +319,35 @@ public sealed class FinanceiroController : ControllerBase
         };
     }
 
+    /// <summary>
+    /// Ampliação/redução de quantidade (tarefa 1.5, decisões
+    /// 0.3/D6): ampliação libera o uso na hora e a cobrança segue
+    /// a regra gravada no contrato (A2 próximo título ou A1
+    /// pro-rata); redução só vale do período seguinte, registrada
+    /// como pendente até o próximo título.
+    /// </summary>
+    [HttpPost("contratos/{id:guid}/quantidade")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> AlterarQuantidade(
+        Guid id, [FromBody] AlterarQuantidadeRequest request,
+        CancellationToken ct)
+    {
+        var resultado = await _quantidadeHandler.HandleAsync(
+            new AlterarQuantidadeCommand(
+                _currentUser.IdCliente, _currentUser.Id, id,
+                request.QuantidadeNova, request.Data, request.Motivo,
+                request.VencimentoTitulo), ct);
+        return resultado switch
+        {
+            AlterarQuantidadeResult.Sucesso s => Ok(s.Resultado),
+            AlterarQuantidadeResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            AlterarQuantidadeResult.Conflito =>
+                Conflict(new { Erro = "Título de ampliação já gerado para este período." }),
+            _ => NotFound(), // NaoEncontrado ou ModuloInativo, sem vazar
+        };
+    }
+
     [HttpGet("contratos/{id:guid}/trilha")]
     [Authorize(Policy = "Leitor")]
     public async Task<IActionResult> TrilhaContrato(Guid id, CancellationToken ct)
@@ -380,3 +413,15 @@ public sealed record RegistrarBaixaRequest(
 
 /// <summary>Estorno de baixa: motivo obrigatório (decisão D5).</summary>
 public sealed record EstornarBaixaRequest(string Motivo);
+
+/// <summary>
+/// Ampliação/redução de quantidade (tarefa 1.5): quantidade nova,
+/// data da alteração (nula = hoje, futura é rejeitada), motivo
+/// para a trilha e vencimento do título de ampliação quando a
+/// regra do contrato cobra na hora (nulo = data da alteração).
+/// </summary>
+public sealed record AlterarQuantidadeRequest(
+    int QuantidadeNova,
+    DateTime? Data = null,
+    string? Motivo = null,
+    DateTime? VencimentoTitulo = null);

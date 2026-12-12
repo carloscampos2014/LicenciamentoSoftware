@@ -100,7 +100,11 @@ public sealed record ContratoDetalheResult(
     // Compra única ainda não quitada por completo: licença
     // provisória até a última quitação (tarefa 1.3). Assinatura
     // nunca é provisória por este critério.
-    bool LicencaProvisoria = false);
+    bool LicencaProvisoria = false,
+    // Redução registrada e ainda não vigente (tarefa 1.5, D6):
+    // entra no uso e na cobrança quando o próximo título é
+    // gerado. Null = nenhuma redução pendente.
+    int? QuantidadePendente = null);
 
 /// <summary>Evento da trilha de auditoria do contrato (seção 4.7 da spec).</summary>
 public sealed record EventoTrilhaResult(
@@ -169,3 +173,22 @@ public sealed record BaixaRegistradaResult(
     TituloResult Titulo,
     DateTime VigenciaFim,
     bool QuitouTitulo);
+
+/// <summary>
+/// Resultado da ampliação/redução de quantidade (tarefa 1.5,
+/// decisões 0.3/D6): contrato já atualizado, antes/depois, a
+/// pendência resultante e o título gerado quando a regra do
+/// contrato cobra na hora (A1 pro-rata na assinatura; parcela
+/// avulsa do delta na compra única). Efeito diz quando a mudança
+/// vale: "imediata_proximo_titulo" (A2), "imediata_pro_rata"
+/// (A1), "imediata_compra_unica", "pendente_proximo_periodo"
+/// (redução) ou "pendente_cancelada".
+/// </summary>
+public sealed record QuantidadeAlteradaResult(
+    ContratoDetalheResult Contrato,
+    string TipoAlteracao,
+    int QuantidadeAntes,
+    int QuantidadeDepois,
+    int? QuantidadePendente,
+    TituloResult? TituloGerado,
+    string Efeito);

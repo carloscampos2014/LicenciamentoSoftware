@@ -11,7 +11,7 @@ namespace LicenciamentoSoftware.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Contratos e títulos do módulo financeiro (Fase 1, tarefas
-/// 1.1/1.2/1.3).
+/// 1.1 a 1.5).
 /// Leituras abrem conexão própria (padrão do projeto); escritas
 /// participam da conexão/transação da unidade de trabalho para
 /// contrato + régua + trilha gravarem atomicamente.
@@ -248,7 +248,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                        OR EXISTS (SELECT 1 FROM titulo t
                                   WHERE t.contrato_id = c.id
                                     AND t.status <> 'baixado')
-                   ))                          AS "LicencaProvisoria"
+                   ))                          AS "LicencaProvisoria",
+                   c.quantidade_pendente       AS "QuantidadePendente"
             FROM contrato c
             LEFT JOIN licenca l        ON l.id = c.licenca_id
             LEFT JOIN aplicacao a      ON a.id = l.id_aplicativo
@@ -730,6 +731,61 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             """;
         await connection.ExecuteAsync(new CommandDefinition(sql,
             new { ContratoId = contratoId, Status = status },
+            transaction: transaction, cancellationToken: ct));
+    }
+
+    // -----------------------------------------------------------------
+    // Ampliação e redução de quantidade (tarefa 1.5, decisões
+    // 0.3/D6): ampliação sobe contrato e licença na hora; redução
+    // fica em quantidade_pendente até o próximo título.
+    // -----------------------------------------------------------------
+    public async Task AtualizarQuantidadeContratoAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, int quantidadeContratada,
+        long valorPeriodoCentavos, int? quantidadePendente,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            UPDATE contrato
+            SET quantidade_contratada = @QuantidadeContratada,
+                valor_periodo_centavos = @ValorPeriodoCentavos,
+                quantidade_pendente = @QuantidadePendente
+            WHERE id = @ContratoId
+            """;
+        await connection.ExecuteAsync(new CommandDefinition(sql,
+            new
+            {
+                ContratoId = contratoId,
+                QuantidadeContratada = quantidadeContratada,
+                ValorPeriodoCentavos = valorPeriodoCentavos,
+                QuantidadePendente = quantidadePendente,
+            },
+            transaction: transaction, cancellationToken: ct));
+    }
+
+    public async Task AtualizarQuantidadeLicencaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid licencaId, string tipoContagem, int quantidade,
+        CancellationToken ct = default)
+    {
+        // Limite técnico que a validação lê, por tipo de contagem.
+        // Upsert: licença sem detalhe desse tipo ganha a linha com
+        // a quantidade do contrato.
+        var sql = tipoContagem == "instalacao"
+            ? """
+              INSERT INTO licenca_instalacao (licenca_id, quantidade_maxima)
+              VALUES (@LicencaId, @Quantidade)
+              ON CONFLICT (licenca_id)
+              DO UPDATE SET quantidade_maxima = EXCLUDED.quantidade_maxima
+              """
+            : """
+              INSERT INTO licenca_usuarios (licenca_id, quantidade_maxima)
+              VALUES (@LicencaId, @Quantidade)
+              ON CONFLICT (licenca_id)
+              DO UPDATE SET quantidade_maxima = EXCLUDED.quantidade_maxima
+              """;
+        await connection.ExecuteAsync(new CommandDefinition(sql,
+            new { LicencaId = licencaId, Quantidade = quantidade },
             transaction: transaction, cancellationToken: ct));
     }
 
