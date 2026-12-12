@@ -11,7 +11,7 @@ namespace LicenciamentoSoftware.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Contratos e títulos do módulo financeiro (Fase 1, tarefas
-/// 1.1 a 1.5).
+/// 1.1 a 1.6).
 /// Leituras abrem conexão própria (padrão do projeto); escritas
 /// participam da conexão/transação da unidade de trabalho para
 /// contrato + régua + trilha gravarem atomicamente.
@@ -176,7 +176,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    c.periodo_teste_dias        AS "PeriodoTesteDias",
                    c.numero_parcelas           AS "NumeroParcelas",
                    c.status                    AS "Status",
-                   c.criado_em                 AS "CriadoEm"
+                   c.criado_em                 AS "CriadoEm",
+                   (SELECT MIN(t.vencimento)::timestamp FROM titulo t
+                     WHERE t.contrato_id = c.id
+                       AND t.status = 'aberto') AS "ProximoVencimento"
             FROM contrato c
             LEFT JOIN licenca l   ON l.id = c.licenca_id
             LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
@@ -436,30 +439,37 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     public async Task<PagedResult<TituloResult>> ListarTitulosAsync(
         Guid idCliente, string? situacao, string? clienteFinal,
         Guid? contratoId, int pagina, int tamanhoPagina,
+        DateTime? vencimentoDe = null, DateTime? vencimentoAte = null,
         CancellationToken ct = default)
     {
         // Concatenação de fragmentos SQL sempre com separador
         // explícito: raw string come a quebra de linha das pontas
         // (foi o bug "l.idWHERE" da PR #313).
+        const string filtroVencimento =
+            "  AND (@VencimentoDe IS NULL OR t.vencimento >= @VencimentoDe::date)\n"
+            + "  AND (@VencimentoAte IS NULL OR t.vencimento <= @VencimentoAte::date)";
         var sqlCount = "SELECT COUNT(*) FROM titulo t\n"
             + "JOIN contrato c ON c.id = t.contrato_id\n"
             + "WHERE c.id_cliente = @IdCliente\n"
             + "  AND " + SqlFiltroSituacao + "\n"
             + "  AND (@ClienteFinal IS NULL"
             + " OR c.cliente_nome ILIKE '%' || @ClienteFinal || '%')\n"
-            + "  AND (@ContratoId IS NULL OR t.contrato_id = @ContratoId)";
+            + "  AND (@ContratoId IS NULL OR t.contrato_id = @ContratoId)\n"
+            + filtroVencimento;
         var sqlItens = SqlTitulo + "\n"
             + "WHERE c.id_cliente = @IdCliente\n"
             + "  AND " + SqlFiltroSituacao + "\n"
             + "  AND (@ClienteFinal IS NULL"
             + " OR c.cliente_nome ILIKE '%' || @ClienteFinal || '%')\n"
             + "  AND (@ContratoId IS NULL OR t.contrato_id = @ContratoId)\n"
+            + filtroVencimento + "\n"
             + "ORDER BY t.vencimento, t.numero\n"
             + "LIMIT @Limite OFFSET @Offset";
         var param = new
         {
             IdCliente = idCliente, Situacao = situacao,
             ClienteFinal = clienteFinal, ContratoId = contratoId,
+            VencimentoDe = vencimentoDe, VencimentoAte = vencimentoAte,
             Limite = tamanhoPagina, Offset = (pagina - 1) * tamanhoPagina,
         };
         using var conn = _factory.CreateConnection();
@@ -483,6 +493,94 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 cancellationToken: ct));
         return itens.AsList();
     }
+
+    // -----------------------------------------------------------------
+    // Resumo do vendedor (tarefa 1.6): previsão simples somando o
+    // SALDO dos títulos abertos por vencimento — vencidos
+    // (< hoje), próximos 30 dias (hoje até hoje+30) e mês seguinte
+    // (mês civil seguinte). "Hoje" é o CURRENT_DATE do banco, o
+    // mesmo da situação exibida. Baixado/cancelado não entra;
+    // baixa parcial já abateu o saldo. Sem encargos (Fase 2).
+    // -----------------------------------------------------------------
+    public async Task<ResumoFinanceiroResult> ObterResumoAsync(
+        Guid idCliente, CancellationToken ct = default)
+    {
+        const string sql = """
+            WITH abertos AS (
+                SELECT t.vencimento,
+                       (t.valor_centavos - COALESCE((
+                           SELECT SUM(b.valor_centavos) FROM baixa b
+                           WHERE b.titulo_id = t.id), 0)) AS saldo
+                FROM titulo t
+                JOIN contrato c ON c.id = t.contrato_id
+                WHERE c.id_cliente = @IdCliente
+                  AND t.status = 'aberto'
+            )
+            SELECT CURRENT_DATE::timestamp AS "DataReferencia",
+                   COALESCE(SUM(saldo) FILTER (
+                       WHERE vencimento < CURRENT_DATE), 0)::bigint
+                       AS "VencidosTotal",
+                   (COUNT(*) FILTER (
+                       WHERE vencimento < CURRENT_DATE))::int
+                       AS "VencidosQuantidade",
+                   COALESCE(SUM(saldo) FILTER (
+                       WHERE vencimento >= CURRENT_DATE
+                         AND vencimento <= CURRENT_DATE + 30), 0)::bigint
+                       AS "ProximosTotal",
+                   (COUNT(*) FILTER (
+                       WHERE vencimento >= CURRENT_DATE
+                         AND vencimento <= CURRENT_DATE + 30))::int
+                       AS "ProximosQuantidade",
+                   CURRENT_DATE::timestamp AS "ProximosInicio",
+                   (CURRENT_DATE + 30)::timestamp AS "ProximosFim",
+                   COALESCE(SUM(saldo) FILTER (
+                       WHERE vencimento >= date_trunc('month', CURRENT_DATE)
+                                           + INTERVAL '1 month'
+                         AND vencimento < date_trunc('month', CURRENT_DATE)
+                                           + INTERVAL '2 months'), 0)::bigint
+                       AS "MesSeguinteTotal",
+                   (COUNT(*) FILTER (
+                       WHERE vencimento >= date_trunc('month', CURRENT_DATE)
+                                           + INTERVAL '1 month'
+                         AND vencimento < date_trunc('month', CURRENT_DATE)
+                                           + INTERVAL '2 months'))::int
+                       AS "MesSeguinteQuantidade",
+                   (date_trunc('month', CURRENT_DATE)
+                       + INTERVAL '1 month')::timestamp
+                       AS "MesSeguinteInicio",
+                   (date_trunc('month', CURRENT_DATE)
+                       + INTERVAL '2 months' - INTERVAL '1 day')::timestamp
+                       AS "MesSeguinteFim"
+            FROM abertos
+            """;
+        using var conn = _factory.CreateConnection();
+        var linha = await conn.QuerySingleAsync<LinhaResumo>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente }, cancellationToken: ct));
+        return new ResumoFinanceiroResult(
+            linha.DataReferencia,
+            new FaixaResumoResult(
+                linha.VencidosTotal, linha.VencidosQuantidade, null, null),
+            new FaixaResumoResult(
+                linha.ProximosTotal, linha.ProximosQuantidade,
+                linha.ProximosInicio, linha.ProximosFim),
+            new FaixaResumoResult(
+                linha.MesSeguinteTotal, linha.MesSeguinteQuantidade,
+                linha.MesSeguinteInicio, linha.MesSeguinteFim));
+    }
+
+    private sealed record LinhaResumo(
+        DateTime DataReferencia,
+        long VencidosTotal,
+        int VencidosQuantidade,
+        long ProximosTotal,
+        int ProximosQuantidade,
+        DateTime ProximosInicio,
+        DateTime ProximosFim,
+        long MesSeguinteTotal,
+        int MesSeguinteQuantidade,
+        DateTime MesSeguinteInicio,
+        DateTime MesSeguinteFim);
 
     public async Task InserirTituloAsync(
         IDbConnection connection, IDbTransaction transaction,

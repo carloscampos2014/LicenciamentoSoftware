@@ -340,7 +340,7 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<DesativarClienteFinalHandler>();
         services.AddScoped<BuscarClienteFinalPorIdHandler>();
         services.AddScoped<ListarClientesFinaisHandler>();
-        // Financeiro (Fase 1, tarefas 1.1 a 1.5)
+        // Financeiro (Fase 1, tarefas 1.1 a 1.6)
         services.AddScoped<ObterStatusFinanceiroHandler>();
         services.AddScoped<ListarLicencasDisponiveisHandler>();
         services.AddScoped<ListarContratosHandler>();
@@ -354,6 +354,7 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<EstornarBaixaHandler>();
         services.AddScoped<ListarBaixasTituloHandler>();
         services.AddScoped<AlterarQuantidadeHandler>();
+        services.AddScoped<ObterResumoFinanceiroHandler>();
         // Aplicacao
         services.AddScoped<CriarAplicacaoHandler>();
         services.AddScoped<AtualizarAplicacaoHandler>();

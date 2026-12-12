@@ -13,4 +13,7 @@ public sealed record ListarTitulosQuery : PagedQuery
     public string? Situacao { get; init; }
     public string? ClienteFinal { get; init; }
     public Guid? ContratoId { get; init; }
+    // Filtro por vencimento (tarefa 1.6), inclusivo nos dois lados.
+    public DateTime? VencimentoDe { get; init; }
+    public DateTime? VencimentoAte { get; init; }
 }

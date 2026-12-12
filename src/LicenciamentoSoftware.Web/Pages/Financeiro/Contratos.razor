@@ -77,6 +77,15 @@ else
                             @item.QuantidadeContratada @(item.TipoContagem == "instalacao" ? "instalações" : "usuários")
                         </small>
                     </div>
+                    @if (item.ProximoVencimento is not null)
+                    {
+                        <div class="item-card-row">
+                            <small class="text-muted">
+                                Próximo vencimento:
+                                @item.ProximoVencimento?.ToString("dd/MM/yyyy")
+                            </small>
+                        </div>
+                    }
                     <div class="item-card-row">
                         <strong>@FormatarReais(item.ValorPeriodoCentavos)</strong>
                         <small class="text-muted">

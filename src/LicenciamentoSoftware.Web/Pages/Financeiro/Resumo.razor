@@ -1,0 +1,147 @@
+@page "/financeiro/resumo"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+@inject NavigationManager Nav
+
+<PageTitle>Resumo — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Resumo</h1>
+        <p>Previsão simples de entradas, calculada dos títulos em aberto</p>
+    </div>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_resumo is not null)
+{
+    <div class="cards-grid">
+        <div class="item-card">
+            <div class="item-card-body">
+                <p class="item-card-title">
+                    Vencidos
+                    <span class="badge bg-danger">@_resumo.Vencidos.QuantidadeTitulos título(s)</span>
+                </p>
+                <div class="item-card-row">
+                    <strong>@FormatarReais(_resumo.Vencidos.TotalCentavos)</strong>
+                </div>
+                <div class="item-card-row">
+                    <small class="text-muted">
+                        Saldo em aberto com vencimento antes de
+                        @_resumo.DataReferencia.ToString("dd/MM/yyyy"), sem encargos
+                    </small>
+                </div>
+                <button class="btn btn-outline-secondary btn-sm mt-2"
+                        @onclick='() => Nav.NavigateTo("/financeiro/titulos?situacao=vencido")'>
+                    Ver títulos vencidos
+                </button>
+            </div>
+        </div>
+
+        <div class="item-card">
+            <div class="item-card-body">
+                <p class="item-card-title">
+                    Próximos 30 dias
+                    <span class="badge bg-warning text-dark">@_resumo.Proximos30Dias.QuantidadeTitulos título(s)</span>
+                </p>
+                <div class="item-card-row">
+                    <strong>@FormatarReais(_resumo.Proximos30Dias.TotalCentavos)</strong>
+                </div>
+                <div class="item-card-row">
+                    <small class="text-muted">
+                        Vencimentos de @_resumo.Proximos30Dias.Inicio?.ToString("dd/MM/yyyy")
+                        a @_resumo.Proximos30Dias.Fim?.ToString("dd/MM/yyyy")
+                    </small>
+                </div>
+                <button class="btn btn-outline-secondary btn-sm mt-2"
+                        @onclick='() => Nav.NavigateTo("/financeiro/titulos?situacao=a_vencer")'>
+                    Ver títulos a vencer
+                </button>
+            </div>
+        </div>
+
+        <div class="item-card">
+            <div class="item-card-body">
+                <p class="item-card-title">
+                    Mês seguinte
+                    <span class="badge bg-primary">@_resumo.MesSeguinte.QuantidadeTitulos título(s)</span>
+                </p>
+                <div class="item-card-row">
+                    <strong>@FormatarReais(_resumo.MesSeguinte.TotalCentavos)</strong>
+                </div>
+                <div class="item-card-row">
+                    <small class="text-muted">
+                        Vencimentos de @_resumo.MesSeguinte.Inicio?.ToString("dd/MM/yyyy")
+                        a @_resumo.MesSeguinte.Fim?.ToString("dd/MM/yyyy")
+                    </small>
+                </div>
+                <button class="btn btn-outline-secondary btn-sm mt-2"
+                        @onclick="VerTitulosMesSeguinte">
+                    Ver títulos do mês seguinte
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <p class="text-muted mt-3">
+        <small>
+            As faixas são janelas de leitura sobre os títulos em aberto e
+            podem se sobrepor: um título do início do mês seguinte também
+            está nos próximos 30 dias. Valores são o saldo em aberto, sem
+            multa nem juros nesta fase.
+        </small>
+    </p>
+}
+
+@code {
+    private bool _carregando = true;
+    private string? _erro;
+    private ResumoFinanceiroResult? _resumo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _resumo = await Service.ResumoAsync();
+            if (_resumo is null)
+                _erro = "Módulo financeiro indisponível.";
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private void VerTitulosMesSeguinte()
+    {
+        if (_resumo?.MesSeguinte.Inicio is null
+            || _resumo.MesSeguinte.Fim is null)
+        {
+            Nav.NavigateTo("/financeiro/titulos?situacao=a_vencer");
+            return;
+        }
+
+        var de = _resumo.MesSeguinte.Inicio.Value
+            .ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var ate = _resumo.MesSeguinte.Fim.Value
+            .ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        Nav.NavigateTo(
+            $"/financeiro/titulos?situacao=aberto&vencimentoDe={de}&vencimentoAte={ate}");
+    }
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

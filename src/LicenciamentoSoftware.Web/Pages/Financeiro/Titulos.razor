@@ -23,6 +23,16 @@
         <option value="baixado">Baixado</option>
         <option value="cancelado">Cancelado</option>
     </select>
+    <label class="text-muted" style="align-self:center">
+        Vencimento de
+        <input type="date" class="form-control" style="display:inline-block;width:auto"
+               @bind="_vencimentoDe" @bind:after="Recarregar" />
+    </label>
+    <label class="text-muted" style="align-self:center">
+        até
+        <input type="date" class="form-control" style="display:inline-block;width:auto"
+               @bind="_vencimentoAte" @bind:after="Recarregar" />
+    </label>
 </div>
 
 @if (_carregando)
@@ -104,9 +114,29 @@ else
     private string? _erro;
     private string _filtro = string.Empty;
     private string _situacao = string.Empty;
+    private DateTime? _vencimentoDe;
+    private DateTime? _vencimentoAte;
     private List<TituloResult> _itens = [];
 
-    protected override async Task OnInitializedAsync() => await Recarregar();
+    // Links do Resumo chegam com a situação e a faixa de
+    // vencimento na query (tarefa 1.6).
+    [SupplyParameterFromQuery(Name = "situacao")]
+    public string? SituacaoQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "vencimentoDe")]
+    public DateTime? VencimentoDeQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "vencimentoAte")]
+    public DateTime? VencimentoAteQuery { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrEmpty(SituacaoQuery))
+            _situacao = SituacaoQuery;
+        _vencimentoDe = VencimentoDeQuery;
+        _vencimentoAte = VencimentoAteQuery;
+        await Recarregar();
+    }
 
     private async Task HandleFiltro(KeyboardEventArgs e)
     {
@@ -122,6 +152,8 @@ else
             var pagina = await Service.ListarTitulosAsync(
                 situacao: string.IsNullOrEmpty(_situacao) ? null : _situacao,
                 clienteFinal: string.IsNullOrWhiteSpace(_filtro) ? null : _filtro.Trim(),
+                vencimentoDe: _vencimentoDe,
+                vencimentoAte: _vencimentoAte,
                 pagina: 1, tamanhoPagina: 50);
             if (pagina is null)
             {

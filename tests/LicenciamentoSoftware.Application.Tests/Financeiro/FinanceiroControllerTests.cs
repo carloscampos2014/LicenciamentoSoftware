@@ -43,6 +43,7 @@ public class FinanceiroControllerTests
             new EstornarBaixaHandler(_repo, _uow),
             new ListarBaixasTituloHandler(_repo),
             new AlterarQuantidadeHandler(_repo, _uow),
+            new ObterResumoFinanceiroHandler(_repo),
             _currentUser);
     }
 
@@ -102,7 +103,7 @@ public class FinanceiroControllerTests
             .Returns(false);
 
         var resultado = await _controller.ListarTitulos(
-            null, null, null, 1, 20, default);
+            null, null, null, null, null, 1, 20, default);
 
         resultado.Should().BeOfType<NotFoundResult>();
     }
@@ -132,6 +133,40 @@ public class FinanceiroControllerTests
             Guid.NewGuid(), new EstornarBaixaRequest("motivo"), default);
 
         resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task Resumo_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.Resumo(default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive().ObterResumoAsync(
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Resumo_FlagLigada_DevolvePrevisaoDoVendedor()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(true);
+        var esperado = new ResumoFinanceiroResult(
+            new DateTime(2026, 12, 12),
+            new FaixaResumoResult(10_000, 1, null, null),
+            new FaixaResumoResult(20_000, 2,
+                new DateTime(2026, 12, 12), new DateTime(2027, 1, 11)),
+            new FaixaResumoResult(30_000, 3,
+                new DateTime(2027, 1, 1), new DateTime(2027, 1, 31)));
+        _repo.ObterResumoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(esperado);
+
+        var resultado = await _controller.Resumo(default);
+
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should().BeSameAs(esperado);
     }
 
     [Fact]
@@ -173,6 +208,13 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         estornar.Policy.Should().Be("AdministradorCliente");
+
+        // D7: resumo é consulta, Leitor.
+        var resumo = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.Resumo))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        resumo.Policy.Should().Be("Leitor");
 
         // D6/D7: alterar quantidade é OperadorCliente.
         var quantidade = typeof(FinanceiroController)

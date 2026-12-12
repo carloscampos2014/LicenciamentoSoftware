@@ -88,7 +88,17 @@ public interface IContratoRepository
     Task<PagedResult<TituloResult>> ListarTitulosAsync(
         Guid idCliente, string? situacao, string? clienteFinal,
         Guid? contratoId, int pagina, int tamanhoPagina,
+        DateTime? vencimentoDe = null, DateTime? vencimentoAte = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Previsão simples de entradas do vendedor (tarefa 1.6):
+    /// soma dos saldos dos títulos abertos em vencidos, próximos
+    /// 30 dias e mês seguinte, calculada dos títulos — nenhum
+    /// número digitado. Tenant-scoped pelo idCliente.
+    /// </summary>
+    Task<ResumoFinanceiroResult> ObterResumoAsync(
+        Guid idCliente, CancellationToken ct = default);
 
     /// <summary>
     /// Todos os títulos de um contrato do vendedor, em ordem de

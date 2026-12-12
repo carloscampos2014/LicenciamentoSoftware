@@ -110,6 +110,8 @@ public sealed class FinanceiroApiService(HttpClient http)
     public async Task<PagedResult<TituloResult>?> ListarTitulosAsync(
         string? situacao = null,
         string? clienteFinal = null,
+        DateTime? vencimentoDe = null,
+        DateTime? vencimentoAte = null,
         int pagina = 1,
         int tamanhoPagina = 20,
         CancellationToken ct = default)
@@ -117,6 +119,12 @@ public sealed class FinanceiroApiService(HttpClient http)
         var query = HttpUtility.ParseQueryString(string.Empty);
         if (situacao is not null) query["situacao"] = situacao;
         if (clienteFinal is not null) query["clienteFinal"] = clienteFinal;
+        if (vencimentoDe is not null)
+            query["vencimentoDe"] = vencimentoDe.Value.ToString(
+                "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        if (vencimentoAte is not null)
+            query["vencimentoAte"] = vencimentoAte.Value.ToString(
+                "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         query["pagina"] = pagina.ToString(System.Globalization.CultureInfo.InvariantCulture);
         query["tamanhoPagina"] = tamanhoPagina.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -124,6 +132,19 @@ public sealed class FinanceiroApiService(HttpClient http)
         if (!response.IsSuccessStatusCode) return null;
         return await response.Content
             .ReadFromJsonAsync<PagedResult<TituloResult>>(ct);
+    }
+
+    /// <summary>
+    /// Resumo do vendedor (tarefa 1.6). Null com a flag desligada
+    /// ou em falha — a tela mostra o módulo inativo (D7).
+    /// </summary>
+    public async Task<ResumoFinanceiroResult?> ResumoAsync(
+        CancellationToken ct = default)
+    {
+        var response = await http.GetAsync("financeiro/resumo", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<ResumoFinanceiroResult>(ct);
     }
 
     public async Task<(bool Sucesso, IReadOnlyList<TituloResult>? Titulos, string? Erro)>
