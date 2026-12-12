@@ -173,8 +173,8 @@ public sealed class FinanceiroApiService(HttpClient http)
     {
         var response = await http.PostAsJsonAsync(
             $"financeiro/titulos/{tituloId}/baixas", request, ct);
-        return await LerResultadoBaixaAsync(response, ct,
-            "Seu papel não permite dar baixa.");
+        return await LerResultadoBaixaAsync(
+            response, "Seu papel não permite dar baixa.", ct);
     }
 
     public async Task<(bool Sucesso, BaixaRegistradaResult? Resultado, string? Erro)>
@@ -184,14 +184,14 @@ public sealed class FinanceiroApiService(HttpClient http)
         var response = await http.PostAsJsonAsync(
             $"financeiro/baixas/{baixaId}/estorno",
             new EstornarBaixaRequest(motivo), ct);
-        return await LerResultadoBaixaAsync(response, ct,
-            "Só o Administrador pode estornar baixa.");
+        return await LerResultadoBaixaAsync(
+            response, "Só o Administrador pode estornar baixa.", ct);
     }
 
-    private async Task<(bool, BaixaRegistradaResult?, string?)>
+    private static async Task<(bool, BaixaRegistradaResult?, string?)>
         LerResultadoBaixaAsync(
-            HttpResponseMessage response, CancellationToken ct,
-            string erroPapel)
+            HttpResponseMessage response, string erroPapel,
+            CancellationToken ct)
     {
         if (response.IsSuccessStatusCode)
         {
