@@ -1244,6 +1244,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#efeito-por-usuario-modulo-financeiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Efeito por usuário (módulo financeiro)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#efeito-por-instalacao-modulo-financeiro" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1403,6 +1414,17 @@
     <span class="md-ellipsis">
       
         Status financeiro na validação (módulo financeiro)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#efeito-por-usuario-modulo-financeiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Efeito por usuário (módulo financeiro)
       
     </span>
   </a>
@@ -1648,6 +1670,31 @@ acontece no software do vendedor ao ler <code>suspensa</code>/<code>cancelada</c
 usuário não acontece. Baixado o título, a validação seguinte já
 volta a autorizar.</p>
 </div>
+<h2 id="efeito-por-usuario-modulo-financeiro">Efeito por usuário (módulo financeiro)<a class="headerlink" href="#efeito-por-usuario-modulo-financeiro" title="Permanent link">&para;</a></h2>
+<p>No contrato por usuário, a fronteira é o status devolvido — a
+plataforma não cadastra usuários do software do vendedor, não tem
+papel para eles e não bloqueia login por conta própria:</p>
+<ul>
+<li><strong>Estágios 1 a 3 — login permitido.</strong> A validação responde <code>200</code>
+  com a pendência (<code>vencida</code>, <code>tolerancia</code>, <code>restrita</code>), os dias de
+  atraso e o prazo X (<code>prazoXDias</code>): o software avisa o usuário e
+  deixa entrar.</li>
+<li><strong>A partir de X dias — suspensa.</strong> No estágio 4 a resposta é <code>422</code>
+  com <code>statusFinanceiro: "suspensa"</code> e a mensagem-padrão em
+  <code>mensagem</code> (<code>Licença suspensa.</code>), para o software do vendedor
+  bloquear o login mostrando essa mensagem. No estágio 5, o mesmo
+  com <code>cancelada</code>.</li>
+<li><strong>Baixou, volta a permitir.</strong> Quitado o título vencido mais
+  antigo, a validação seguinte já autoriza de novo, sem ninguém
+  mexer na licença nem no usuário.</li>
+</ul>
+<p>Exemplo — mensal por usuário, X = 15 dias, título vencido em
+10/12/2026: em 24/12 (14 dias de atraso) o login ainda responde
+<code>200</code> com <code>restrita</code>; em 25/12 responde <code>422</code> com <code>suspensa</code> e a
+mensagem-padrão. Se o título for baixado em 25/12, o login seguinte
+já volta a responder <code>200</code>.</p>
+<p>Sem contrato financeiro, ou com o módulo desligado para o vendedor,
+nada disso se aplica: o login valida como sempre validou.</p>
 <h2 id="efeito-por-instalacao-modulo-financeiro">Efeito por instalação (módulo financeiro)<a class="headerlink" href="#efeito-por-instalacao-modulo-financeiro" title="Permanent link">&para;</a></h2>
 <p>No contrato por instalação, a régua também fecha a porta de
 crescimento enquanto houver título vencido:</p>
