@@ -17,8 +17,9 @@ using Npgsql;
 namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 
 /// <summary>
-/// Status financeiro na validação (spec Fase 2, tarefa 2.3,
-/// decisão E6, testes T2.3.1 a T2.3.3): com contrato e flag
+/// Status financeiro na validação (spec Fase 2, tarefas 2.3
+/// e 2.5, decisão E6, testes T2.3.1 a T2.3.3 e T2.5.1/
+/// T2.5.2): com contrato e flag
 /// ligada, a validação devolve estágio, vencimento,
 /// quantidade contratada e prazo X — estágios 0 a 3 autorizam
 /// com aviso, 4 e 5 negam com a mensagem-padrão. Sem contrato
@@ -168,6 +169,116 @@ public class ValidacaoFinanceiroTests : IDisposable
         sucesso.Financeiro.Should().BeNull();
     }
 
+    // T2.5.1 — efeito por usuário na fronteira certa: nos
+    // estágios 1 a 3 a validação devolve a pendência e o
+    // login é permitido; a partir de X dias (15 no mensal)
+    // devolve suspensa com a mensagem-padrão, para o software
+    // do vendedor bloquear. A véspera de X ainda permite.
+    [Fact]
+    public async Task T251_AntesDeX_LoginPermitido_APartirDeX_Suspensa()
+    {
+        using var conn = Abrir();
+        var vendedor = SemearVendedor(conn, moduloAtivo: true);
+        var licenca = SemearLicenca(conn, vendedor);
+        await CriarContratoMensalAsync(conn, vendedor, licenca);
+
+        var vencida = await ValidarAsync(licenca, Inicio.AddDays(1));
+        vencida.Financeiro!.Estagio.Should().Be(1);
+        vencida.Financeiro.StatusFinanceiro.Should().Be("vencida");
+        vencida.Financeiro.PrazoXDias.Should().Be(15);
+        vencida.Financeiro.QuantidadeContratada.Should().Be(3);
+        vencida.Financeiro.Mensagem.Should().BeNull();
+
+        var tolerancia = await ValidarAsync(licenca, Inicio.AddDays(3));
+        tolerancia.Financeiro!.Estagio.Should().Be(2);
+        tolerancia.Financeiro.StatusFinanceiro.Should().Be("tolerancia");
+
+        var restrita = await ValidarAsync(licenca, Inicio.AddDays(10));
+        restrita.Financeiro!.Estagio.Should().Be(3);
+        restrita.Financeiro.StatusFinanceiro.Should().Be("restrita");
+        restrita.Financeiro.DiasAtraso.Should().Be(10);
+        restrita.Financeiro.ProximoMarcoEm.Should()
+            .Be(Inicio.AddDays(15));
+
+        // Véspera de X: 14 dias de atraso, login ainda permitido.
+        var vespera = await ValidarAsync(licenca, Inicio.AddDays(14));
+        vespera.Financeiro!.Estagio.Should().Be(3);
+        vespera.Financeiro.DiasAtraso.Should().Be(14);
+
+        // Em X dias: suspensa, com a mensagem-padrão.
+        _clock.Agora = Inicio.AddDays(15).AddHours(15);
+        var suspensa = (await HandlerLogin().HandleAsync(
+                new ValidarLoginCommand(licenca, "usuario@empresa.com")))
+            .Should().BeOfType<ValidarLoginResult.LicencaSuspensa>()
+            .Subject;
+        suspensa.Financeiro!.Estagio.Should().Be(4);
+        suspensa.Financeiro.StatusFinanceiro.Should().Be("suspensa");
+        suspensa.Financeiro.DiasAtraso.Should().Be(15);
+        suspensa.Financeiro.PrazoXDias.Should().Be(15);
+        suspensa.Financeiro.Mensagem.Should().Be("Licença suspensa.");
+    }
+
+    // T2.5.2 — baixado o título que manda, a validação volta
+    // a permitir na leitura seguinte; e nenhum usuário é
+    // criado na plataforma: o identificador do login é só uma
+    // string para a contagem, sem cadastro nem papel.
+    [Fact]
+    public async Task T252_BaixadoTitulo_VoltaPermitir_SemCriarUsuario()
+    {
+        using var conn = Abrir();
+        var vendedor = SemearVendedor(conn, moduloAtivo: true);
+        var licenca = SemearLicenca(conn, vendedor);
+        var contrato =
+            await CriarContratoMensalAsync(conn, vendedor, licenca);
+        var usuariosAntes = ContarUsuarios(conn);
+
+        _clock.Agora = Inicio.AddDays(15).AddHours(15);
+        (await HandlerLogin().HandleAsync(
+                new ValidarLoginCommand(licenca, "usuario@empresa.com")))
+            .Should().BeOfType<ValidarLoginResult.LicencaSuspensa>();
+
+        // Quitação aos 15 dias: R$ 270,00 + multa de 2%
+        // (R$ 5,40) + juros de 1% a.m. por 15 dias (R$ 1,35).
+        var titulo = (await TitulosAsync(vendedor.Cliente, contrato.Id))
+            .Should().ContainSingle().Subject;
+        (await BaixarAsync(
+                vendedor.Cliente, titulo.Id, 27_675, Inicio.AddDays(15)))
+            .Should().BeOfType<RegistrarBaixaResult.Sucesso>();
+
+        var liberada = await ValidarAsync(licenca, Inicio.AddDays(15));
+        liberada.Financeiro!.Estagio.Should().Be(0);
+        liberada.Financeiro.StatusFinanceiro.Should().Be("a_vencer");
+        liberada.Financeiro.DiasAtraso.Should().Be(0);
+        liberada.Financeiro.Mensagem.Should().BeNull();
+
+        ContarUsuarios(conn).Should().Be(usuariosAntes);
+    }
+
+    private static long ContarUsuarios(NpgsqlConnection conn) =>
+        conn.ExecuteScalar<long>("SELECT COUNT(*) FROM usuario");
+
+    private async Task<IReadOnlyList<TituloResult>> TitulosAsync(
+        Guid vendedor, Guid contratoId)
+    {
+        var handler = new ListarTitulosContratoHandler(
+            new ContratoRepository(new DbConnectionFactory(_connectionString)));
+        var resultado = await handler.HandleAsync(vendedor, contratoId);
+        return resultado.Should()
+            .BeOfType<ListarTitulosContratoResult.Sucesso>().Subject.Titulos;
+    }
+
+    private async Task<RegistrarBaixaResult> BaixarAsync(
+        Guid vendedor, Guid tituloId, long valorCentavos, DateTime dataBaixa)
+    {
+        var factory = new DbConnectionFactory(_connectionString);
+        using var uow = new UnitOfWork(factory);
+        var handler = new RegistrarBaixaHandler(
+            new ContratoRepository(factory), uow);
+        return await handler.HandleAsync(new RegistrarBaixaCommand(
+            vendedor, null, tituloId, dataBaixa, valorCentavos,
+            "pix_manual", null));
+    }
+
     private async Task<ValidarLoginResult.Sucesso> ValidarAsync(
         Guid licenca, DateTime referencia)
     {
@@ -187,7 +298,7 @@ public class ValidacaoFinanceiroTests : IDisposable
         _clock,
         NullLogger<ValidarLoginHandler>.Instance);
 
-    private async Task CriarContratoMensalAsync(
+    private async Task<ContratoDetalheResult> CriarContratoMensalAsync(
         NpgsqlConnection conn, VendedorSemeado vendedor, Guid licenca)
     {
         conn.Execute(
@@ -220,7 +331,8 @@ public class ValidacaoFinanceiroTests : IDisposable
             RegraTransferencia: "transferencia_gratuita",
             PoliticaDevolucao: "proporcional",
             Regua: null));
-        resultado.Should().BeOfType<CriarContratoResult.Sucesso>();
+        return resultado.Should()
+            .BeOfType<CriarContratoResult.Sucesso>().Subject.Contrato;
     }
 
     private sealed record VendedorSemeado(
