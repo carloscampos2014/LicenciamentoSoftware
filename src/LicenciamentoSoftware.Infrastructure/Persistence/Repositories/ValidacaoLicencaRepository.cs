@@ -48,6 +48,7 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
                     JOIN titulo t ON t.contrato_id = ct.id
                     WHERE ct.licenca_id = l.id
                       AND ct.status = 'ativo'
+                      AND ct.modo_aplicacao_estagios = 'automatico'
                       AND t.status IN ('aberto', 'vencido')
                       AND (SELECT COALESCE(SUM(COALESCE(
                                CASE WHEN b.tipo = 'estorno'
@@ -122,8 +123,17 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
                    cr.dias_ate_restrito        AS "DiasAteRestrito",
                    cr.dias_ate_suspensao       AS "DiasAteSuspensao",
                    cr.prazo_x_dias             AS "PrazoXDias",
-                   cr.dias_ate_cancelamento    AS "DiasAteCancelamento"
+                   cr.dias_ate_cancelamento    AS "DiasAteCancelamento",
+                   ct.modo_aplicacao_estagios   AS "ModoAplicacaoEstagios",
+                   ct.adiar_efeito_fim_semana   AS "AdiarEfeitoFimSemana",
+                   ce.estagio                   AS "EstagioConfirmado"
             FROM contrato ct
+            LEFT JOIN LATERAL (
+                SELECT estagio FROM confirmacao_estagio
+                WHERE contrato_id = ct.id AND encerrado_em IS NULL
+                ORDER BY confirmado_em DESC
+                LIMIT 1
+            ) ce ON TRUE
             LEFT JOIN LATERAL (
                 SELECT dias_carencia, dias_ate_restrito,
                        dias_ate_suspensao, prazo_x_dias,
@@ -190,7 +200,10 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
             linha.DiasAteSuspensao.Value,
             linha.PrazoXDias.Value,
             linha.DiasAteCancelamento.Value,
-            titulos);
+            titulos,
+            linha.ModoAplicacaoEstagios,
+            linha.AdiarEfeitoFimSemana,
+            linha.EstagioConfirmado);
     }
 
     // Público porque o Dapper materializa por reflexão de outro
@@ -205,5 +218,8 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
         int? DiasAteRestrito,
         int? DiasAteSuspensao,
         int? PrazoXDias,
-        int? DiasAteCancelamento);
+        int? DiasAteCancelamento,
+        string ModoAplicacaoEstagios,
+        bool AdiarEfeitoFimSemana,
+        int? EstagioConfirmado);
 }

@@ -86,5 +86,22 @@ public sealed class CriarContratoValidator : AbstractValidator<CriarContratoComm
                     && r.DiasAteRestrito < r.DiasAteSuspensao
                     && r.PrazoXDias >= 0))
             .WithMessage("Prazos da régua devem seguir carência < restrito < suspensão, com suspensão maior que zero.");
+
+        // Escolhas da Fase 2 (tarefa 2.6): cancelamento depois da
+        // suspensão e encargos não negativos (E3/E5); modo de
+        // aplicação manual ou automático (E2).
+        RuleFor(x => x.Regua)
+            .Must(r => r is null
+                || ((r.DiasAteCancelamento is null
+                        || r.DiasAteCancelamento > r.DiasAteSuspensao)
+                    && (r.MultaPercentual is null
+                        || r.MultaPercentual >= 0)
+                    && (r.JurosMensalPercentual is null
+                        || r.JurosMensalPercentual >= 0)))
+            .WithMessage("Cancelamento deve ser depois da suspensão e encargos não podem ser negativos.");
+
+        RuleFor(x => x.ModoAplicacaoEstagios)
+            .Must(m => m is null or "manual" or "automatico")
+            .WithMessage("Aplicação dos estágios deve ser manual ou automática.");
     }
 }

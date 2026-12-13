@@ -10,9 +10,15 @@ namespace LicenciamentoSoftware.Application.Licenca.Results;
 /// a flag do vendedor ligada. Licença sem contrato valida
 /// exatamente como antes do módulo — mesmo corpo, mesmo HTTP.
 ///
-/// O estágio é o calculado na leitura pela função pura da
-/// tarefa 2.1 (decisão E1), com a data de referência em
-/// America/Sao_Paulo (decisão E7). A plataforma devolve
+/// O estágio devolvido é o APLICADO (tarefa 2.6, decisões
+/// E1/E2): no modo manual, estágio duro sem confirmação do
+/// vendedor não suspende nem cancela — devolve o teto aplicado
+/// (tolerância ou último confirmado) com EstagioCalculado e
+/// AguardandoConfirmacao dizendo o que falta clicar; no
+/// automático, aplicado acompanha o calculado, exceto o
+/// cancelamento (5), que sempre pede confirmação e, sem ela,
+/// devolve suspensa aguardando confirmação. Data de
+/// referência em America/Sao_Paulo (decisão E7). A plataforma devolve
 /// estágio, vencimento, quantidade contratada, prazo X e a
 /// mensagem-padrão; quem bloqueia o login, entra em somente
 /// leitura ou preserva o assento de admin é o software do
@@ -28,7 +34,11 @@ public sealed record StatusFinanceiroValidacao(
     int PrazoXDias,
     int DiasAtraso,
     DateTime? ProximoMarcoEm,
-    string? Mensagem)
+    string? Mensagem,
+    int EstagioCalculado = 0,
+    string StatusFinanceiroCalculado = "a_vencer",
+    bool AguardandoConfirmacao = false,
+    DateTime? EfeitoAdiadoAte = null)
 {
     /// <summary>Mensagem-padrão do estágio 4 (tarefa 2.3).</summary>
     public const string MensagemLicencaSuspensa = "Licença suspensa.";
@@ -59,20 +69,28 @@ public sealed record StatusFinanceiroValidacao(
             prazos,
             dataReferencia);
 
+        var aplicado = EstagioAplicadoRegua.Calcular(
+            calculado, prazos, dados.ModoAplicacaoEstagios,
+            dados.EstagioConfirmado, dados.AdiarEfeitoFimSemana,
+            dataReferencia);
         return new StatusFinanceiroValidacao(
-            calculado.Estagio,
-            calculado.StatusFinanceiro,
+            aplicado.Estagio,
+            aplicado.StatusFinanceiro,
             calculado.VencimentoTituloQueManda,
             dados.QuantidadeContratada,
             dados.PrazoXDias,
             calculado.DiasAtraso,
             calculado.ProximoMarcoEm,
-            calculado.Estagio switch
+            aplicado.Estagio switch
             {
                 4 => MensagemLicencaSuspensa,
                 5 => MensagemLicencaCancelada,
                 _ => null,
-            });
+            },
+            calculado.Estagio,
+            calculado.StatusFinanceiro,
+            aplicado.AguardandoConfirmacao,
+            aplicado.EfeitoAdiadoAte);
     }
 
     /// <summary>

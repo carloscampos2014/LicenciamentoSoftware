@@ -91,12 +91,15 @@ public sealed class CriarContratoHandler
         // Régua do contrato: escolha do vendedor ou sugestão global
         // semeada (decisão 0.1). Compra única não tem periodicidade
         // para herdar padrão: usa a sugestão mensal se o vendedor
-        // não informar prazos próprios.
+        // não informar prazos próprios. Cancelamento e encargos
+        // (E5/E3, tarefa 2.6) seguem a mesma regra: o que o
+        // vendedor não escolheu nasce com a sugestão semeada
+        // (90 dias, multa 2%, juros 1% ao mês).
+        var padrao = await _repo.BuscarReguaGlobalAsync(
+            command.Periodicidade ?? "mensal", ct);
         var regua = command.Regua;
         if (regua is null)
         {
-            var padrao = await _repo.BuscarReguaGlobalAsync(
-                command.Periodicidade ?? "mensal", ct);
             if (padrao is null)
                 return new CriarContratoResult.Invalido(
                     ["Informe os prazos da régua do contrato."]);
@@ -104,17 +107,36 @@ public sealed class CriarContratoHandler
                 padrao.DiasCarencia, padrao.DiasAteRestrito,
                 padrao.DiasAteSuspensao, padrao.PrazoXDias);
         }
+        var diasAteCancelamento = regua.DiasAteCancelamento
+            ?? padrao?.DiasAteCancelamento ?? 90;
+        var multaPercentual = regua.MultaPercentual
+            ?? padrao?.MultaPercentual ?? 2;
+        var jurosMensalPercentual = regua.JurosMensalPercentual
+            ?? padrao?.JurosMensalPercentual ?? 1;
+
+        // Aplicação dos estágios duros (E2, tarefa 2.6): contrato
+        // novo nasce com a sugestão manual pré-selecionada quando
+        // o vendedor não escolhe; contratos existentes mantêm o
+        // automático que já estava no ar. Adiamento de fim de
+        // semana (E7): sugestão desligada.
+        var modoAplicacaoEstagios =
+            command.ModoAplicacaoEstagios ?? "manual";
+        var adiarEfeitoFimSemana =
+            command.AdiarEfeitoFimSemana ?? false;
 
         await _uow.BeginAsync(cancellationToken: ct);
         try
         {
             await _repo.InserirContratoAsync(
-                _uow.Connection, _uow.Transaction, contrato, ct);
+                _uow.Connection, _uow.Transaction, contrato,
+                modoAplicacaoEstagios, adiarEfeitoFimSemana, ct);
             await _repo.InserirConfiguracaoReguaAsync(
                 _uow.Connection, _uow.Transaction,
                 contrato.Id, command.IdCliente, command.Periodicidade,
                 regua.DiasCarencia, regua.DiasAteRestrito,
-                regua.DiasAteSuspensao, regua.PrazoXDias, ct);
+                regua.DiasAteSuspensao, regua.PrazoXDias,
+                diasAteCancelamento, multaPercentual,
+                jurosMensalPercentual, ct);
 
             var dadosDepois = JsonSerializer.Serialize(new
             {
@@ -132,6 +154,11 @@ public sealed class CriarContratoHandler
                 contrato.RegraAmpliacao,
                 contrato.RegraTransferencia,
                 contrato.PoliticaDevolucao,
+                ModoAplicacaoEstagios = modoAplicacaoEstagios,
+                AdiarEfeitoFimSemana = adiarEfeitoFimSemana,
+                DiasAteCancelamento = diasAteCancelamento,
+                MultaPercentual = multaPercentual,
+                JurosMensalPercentual = jurosMensalPercentual,
             });
 
             await _repo.InserirEventoTrilhaAsync(

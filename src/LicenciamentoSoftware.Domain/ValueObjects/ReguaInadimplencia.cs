@@ -162,6 +162,10 @@ public static class ReguaInadimplencia
         return diasAtraso == 1 ? 1 : 2;
     }
 
+    /// <summary>Nome do status financeiro de um estágio aplicado.</summary>
+    public static string StatusDoEstagio(int estagio) =>
+        StatusFinanceiro(estagio);
+
     private static string StatusFinanceiro(int estagio) => estagio switch
     {
         0 => "a_vencer",
@@ -171,4 +175,181 @@ public static class ReguaInadimplencia
         4 => "suspensa",
         _ => "cancelada",
     };
+}
+
+
+/// <summary>
+/// Estágio aplicado (efeito que já vale) derivado do calculado
+/// (tarefa 2.6, decisões E1/E2/E7): no modo manual, estágio duro
+/// (3/4/5) só vale com confirmação gravada do vendedor — sem ela,
+/// o aplicado fica no teto do último confirmado (ou em 2,
+/// tolerância, quando nada foi confirmado); no automático, o
+/// aplicado acompanha o calculado, exceto o cancelamento (5),
+/// que sempre pede confirmação. Com o adiamento de fim de
+/// semana/feriado ligado pelo vendedor (E7, sugestão desligada),
+/// o efeito de um estágio duro que começaria em sábado, domingo
+/// ou feriado nacional só vale no próximo dia útil — o calculado
+/// e os encargos não mudam. AguardandoConfirmacao diz que há
+/// estágio duro calculado ainda sem clique; EfeitoAdiadoAte diz
+/// quando o efeito adiado passa a valer.
+/// </summary>
+public sealed record ResultadoEstagioAplicado(
+    int Estagio,
+    string StatusFinanceiro,
+    bool AguardandoConfirmacao,
+    DateTime? EfeitoAdiadoAte);
+
+public static class EstagioAplicadoRegua
+{
+    public static ResultadoEstagioAplicado Calcular(
+        ResultadoRegua calculado,
+        PrazosRegua prazos,
+        string modoAplicacaoEstagios,
+        int? estagioConfirmado,
+        bool adiarEfeitoFimSemana,
+        DateTime dataReferencia)
+    {
+        var estagioCalculado = calculado.Estagio;
+        int aplicado;
+        if (estagioCalculado <= 2)
+        {
+            aplicado = estagioCalculado;
+        }
+        else if (modoAplicacaoEstagios == "manual")
+        {
+            var teto = Math.Max(2, estagioConfirmado ?? 2);
+            aplicado = Math.Min(estagioCalculado, teto);
+        }
+        else
+        {
+            // Automático (comportamento desde a tarefa 0.7):
+            // acompanha o calculado; só o 5 espera confirmação.
+            aplicado = estagioCalculado < 5
+                || (estagioConfirmado ?? 0) >= 5
+                ? estagioCalculado
+                : 4;
+        }
+
+        DateTime? efeitoAdiadoAte = null;
+        if (adiarEfeitoFimSemana
+            && aplicado >= 3
+            && calculado.VencimentoTituloQueManda is { } vencimento)
+        {
+            var inicioEstagio = vencimento.Date.AddDays(
+                LimiarDoEstagio(aplicado, prazos));
+            var efetiva = ProximoDiaUtil(inicioEstagio);
+            if (dataReferencia.Date < efetiva)
+            {
+                efeitoAdiadoAte = efetiva;
+                aplicado = Math.Max(aplicado - 1, 2);
+            }
+        }
+
+        var aguardando = estagioCalculado >= 3
+            && aplicado < estagioCalculado
+            && efeitoAdiadoAte is null;
+        return new ResultadoEstagioAplicado(
+            aplicado,
+            ReguaInadimplencia.StatusDoEstagio(aplicado),
+            aguardando,
+            efeitoAdiadoAte);
+    }
+
+    private static int LimiarDoEstagio(int estagio, PrazosRegua prazos) =>
+        estagio switch
+        {
+            3 => prazos.DiasCarencia + 1,
+            4 => prazos.DiasAteSuspensao,
+            _ => prazos.DiasAteCancelamento,
+        };
+
+    private static DateTime ProximoDiaUtil(DateTime data)
+    {
+        var dia = data.Date;
+        while (dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday
+               || EhFeriadoNacional(dia))
+        {
+            dia = dia.AddDays(1);
+        }
+        return dia;
+    }
+
+    // Feriados nacionais (decisão E7): fixos mais Sexta-feira
+    // Santa e Corpus Christi, derivados da Páscoa pelo computus
+    // — sem API externa. A spec previa tabela de dados; a lista
+    // nacional em código entrega o mesmo efeito sem tabela para
+    // manter (ambiguidade registrada na PR da tarefa 2.6).
+    private static bool EhFeriadoNacional(DateTime data)
+    {
+        if ((data.Month, data.Day) is (1, 1) or (4, 21) or (5, 1)
+            or (9, 7) or (10, 12) or (11, 2) or (11, 15)
+            or (11, 20) or (12, 25))
+        {
+            return true;
+        }
+        var pascoa = DomingoDePascoa(data.Year);
+        return data.Date == pascoa.AddDays(-2)   // Sexta-feira Santa
+            || data.Date == pascoa.AddDays(60);  // Corpus Christi
+    }
+
+    private static DateTime DomingoDePascoa(int ano)
+    {
+        var a = ano % 19;
+        var b = ano / 100;
+        var c = ano % 100;
+        var d = b / 4;
+        var e = b % 4;
+        var f = (b + 8) / 25;
+        var g = (b - f + 1) / 3;
+        var h = (19 * a + b - d - g + 15) % 30;
+        var i = c / 4;
+        var k = c % 4;
+        var l = (32 + 2 * e + 2 * i - h - k) % 7;
+        var m = (a + 11 * h + 22 * l) / 451;
+        var mes = (h + l - 7 * m + 114) / 31;
+        var dia = (h + l - 7 * m + 114) % 31 + 1;
+        return new DateTime(ano, mes, dia);
+    }
+}
+
+/// <summary>
+/// Devolução proporcional do cancelamento por inadimplência
+/// (decisões 0.4/E5, tarefa 2.6): a plataforma calcula e
+/// registra o valor a acertar; quem paga é o vendedor, fora da
+/// plataforma. Política "sem_devolucao" do contrato devolve
+/// zero. Na proporcional, devolve-se a fração do principal já
+/// baixado (líquido de estornos) correspondente ao tempo não
+/// usado do horizonte contratado — compra única: os meses das
+/// parcelas desde o início; assinatura: o período corrente.
+/// A fórmula exata não estava fechada na spec (só "proporcional
+/// ao período não usado"); esta leitura está registrada como
+/// ambiguidade na PR da tarefa 2.6 para o Carlos conferir.
+/// </summary>
+public static class DevolucaoProporcional
+{
+    public static long CalcularCentavos(
+        string? politicaDevolucao,
+        long totalPagoPrincipalCentavos,
+        DateTime horizonteInicio,
+        DateTime horizonteFimExclusivo,
+        DateTime dataCancelamento)
+    {
+        if (politicaDevolucao != "proporcional"
+            || totalPagoPrincipalCentavos <= 0)
+        {
+            return 0;
+        }
+        var diasHorizonte =
+            (horizonteFimExclusivo.Date - horizonteInicio.Date).Days;
+        if (diasHorizonte <= 0)
+            return 0;
+        var diasUsados = Math.Clamp(
+            (dataCancelamento.Date - horizonteInicio.Date).Days,
+            0, diasHorizonte);
+        var diasNaoUsados = diasHorizonte - diasUsados;
+        return (long)Math.Round(
+            (decimal)totalPagoPrincipalCentavos
+                * diasNaoUsados / diasHorizonte,
+            MidpointRounding.AwayFromZero);
+    }
 }

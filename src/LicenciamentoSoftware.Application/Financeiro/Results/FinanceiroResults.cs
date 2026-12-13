@@ -21,7 +21,13 @@ public sealed record ReguaSugestaoResult(
     int DiasCarencia,
     int DiasAteRestrito,
     int DiasAteSuspensao,
-    int PrazoXDias);
+    int PrazoXDias,
+    // Sugestões da Fase 2 (tarefa 2.6): cancelamento (E5) e
+    // encargos (E3), lidas dos padrões globais semeados — a tela
+    // de cadastro pré-seleciona; o vendedor pode mudar ou zerar.
+    int DiasAteCancelamento = 90,
+    decimal MultaPercentual = 2,
+    decimal JurosMensalPercentual = 1);
 
 /// <summary>
 /// Licença existente do vendedor ainda não vinculada a nenhum
@@ -109,7 +115,18 @@ public sealed record ContratoDetalheResult(
     // Redução registrada e ainda não vigente (tarefa 1.5, D6):
     // entra no uso e na cobrança quando o próximo título é
     // gerado. Null = nenhuma redução pendente.
-    int? QuantidadePendente = null);
+    int? QuantidadePendente = null,
+    // Escolhas da régua gravadas no contrato (tarefa 2.6):
+    // modo de aplicação dos estágios duros (E2), adiamento de
+    // fim de semana (E7), cancelamento e encargos vigentes
+    // (E5/E3) e a devolução proporcional registrada no
+    // cancelamento confirmado (E5), quando houver.
+    string? ModoAplicacaoEstagios = null,
+    bool AdiarEfeitoFimSemana = false,
+    int? ReguaDiasAteCancelamento = null,
+    decimal? ReguaMultaPercentual = null,
+    decimal? ReguaJurosMensalPercentual = null,
+    long? DevolucaoProporcionalCentavos = null);
 
 /// <summary>Evento da trilha de auditoria do contrato (seção 4.7 da spec).</summary>
 public sealed record EventoTrilhaResult(
@@ -271,7 +288,18 @@ public sealed record DadosReguaContratoResult(
     IReadOnlyList<TituloAbertoRegua> TitulosAbertos,
     decimal MultaPercentual = 0,
     decimal JurosMensalPercentual = 0,
-    IReadOnlyList<LancamentoTituloRegua>? Lancamentos = null);
+    IReadOnlyList<LancamentoTituloRegua>? Lancamentos = null,
+    // Confirmação ativa do estágio duro (tarefa 2.6, E1/E2):
+    // estágio aplicado confirmado pelo vendedor, quando houver.
+    int? EstagioConfirmado = null,
+    Guid? ConfirmacaoId = null,
+    DateTime? ConfirmadoEm = null,
+    string? ConfirmacaoMotivo = null,
+    // Identificação para a lista de inadimplência (2.6).
+    Guid ContratoId = default,
+    string? ClienteNome = null,
+    string? AplicativoTitulo = null,
+    long? DevolucaoProporcionalCentavos = null);
 
 /// <summary>
 /// Lançamento (baixa/estorno) de um título aberto do contrato,
@@ -330,4 +358,64 @@ public sealed record ReguaContratoResult(
     bool AdiarEfeitoFimSemana,
     long MultaTituloQueMandaCentavos = 0,
     long JurosTituloQueMandaCentavos = 0,
-    long TotalDevidoTituloQueMandaCentavos = 0);
+    long TotalDevidoTituloQueMandaCentavos = 0,
+    // Estágio aplicado e confirmação (tarefa 2.6, E1/E2/E7):
+    // Estagio acima é o calculado; o aplicado é o efeito que já
+    // vale. AguardandoConfirmacao = estágio duro calculado sem
+    // clique do vendedor (modo manual, ou o 5 em qualquer modo).
+    int EstagioAplicado = 0,
+    string StatusFinanceiroAplicado = "a_vencer",
+    bool AguardandoConfirmacao = false,
+    DateTime? EfeitoAdiadoAte = null,
+    int? EstagioConfirmado = null,
+    DateTime? ConfirmadoEm = null,
+    string? ConfirmacaoMotivo = null,
+    decimal MultaPercentual = 0,
+    decimal JurosMensalPercentual = 0,
+    long? DevolucaoProporcionalCentavos = null,
+    // Desde quando o estágio calculado atual vale (vencimento
+    // do título que manda + limiar do estágio).
+    DateTime? EstagioCalculadoDesde = null);
+
+/// <summary>
+/// Contrato na lista de inadimplência do vendedor (tarefa 2.6):
+/// estágio calculado e aplicado, dias de atraso, devido com
+/// encargos abertos de todos os títulos vencidos, próximo marco
+/// e o selo de aguardando confirmação quando calculado difere
+/// do aplicado por falta de clique (decisões E1/E2).
+/// </summary>
+public sealed record InadimplenciaItemResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string StatusContrato,
+    string ModoAplicacaoEstagios,
+    int EstagioCalculado,
+    string StatusFinanceiroCalculado,
+    int EstagioAplicado,
+    string StatusFinanceiroAplicado,
+    bool AguardandoConfirmacao,
+    DateTime? EfeitoAdiadoAte,
+    int DiasAtraso,
+    DateTime? VencimentoTituloQueManda,
+    DateTime? EstagioCalculadoDesde,
+    long SaldoPrincipalCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    DateTime? ProximoMarcoEm,
+    int? ProximoEstagio);
+
+/// <summary>
+/// Dados crus para o cancelamento confirmado (tarefa 2.6,
+/// decisão E5): política de devolução do contrato, horizonte
+/// contratado e principal já baixado, para a plataforma
+/// calcular e registrar a devolução proporcional a acertar.
+/// </summary>
+public sealed record DadosCancelamentoResult(
+    string Tipo,
+    string? Periodicidade,
+    int? NumeroParcelas,
+    DateTime DataInicio,
+    string? PoliticaDevolucao,
+    long TotalPagoPrincipalCentavos);

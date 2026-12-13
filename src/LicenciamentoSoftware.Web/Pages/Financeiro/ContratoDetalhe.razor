@@ -120,10 +120,152 @@ else if (_contrato is not null)
                     Primeiro título: @(_contrato.GerarPrimeiroTituloAutomatico
                         ? "automático ao salvar" : "gerado manualmente")
                 </div>
+                <div class="item-card-row">
+                    Estágios duros: @(_contrato.ModoAplicacaoEstagios == "manual"
+                        ? "manual, só com a sua confirmação"
+                        : "automáticos (cancelamento sempre confirma)")
+                    · cancelamento com @_contrato.ReguaDiasAteCancelamento dias
+                    · multa @_contrato.ReguaMultaPercentual%
+                    · juros @_contrato.ReguaJurosMensalPercentual% ao mês
+                    @if (_contrato.AdiarEfeitoFimSemana)
+                    {
+                        <span>· efeito adiado em fim de semana/feriado</span>
+                    }
+                </div>
+                @if (_contrato.DevolucaoProporcionalCentavos is not null)
+                {
+                    <div class="item-card-row">
+                        Devolução proporcional registrada:
+                        <strong>@FormatarReais(_contrato.DevolucaoProporcionalCentavos.Value)</strong>
+                        <small class="text-muted">a acertar fora da plataforma</small>
+                    </div>
+                }
             </div>
         </div>
     </div>
 
+
+    @if (_regua is not null)
+    {
+        <div class="item-card mt-3">
+            <div class="item-card-body">
+                <p class="item-card-title">Régua de inadimplência</p>
+                <div class="item-card-row">
+                    Calculado: <strong>@_regua.Estagio · @StatusFinanceiroTexto(_regua.StatusFinanceiro)</strong>
+                    @if (_regua.EstagioCalculadoDesde is not null)
+                    {
+                        <span>desde @_regua.EstagioCalculadoDesde?.ToString("dd/MM/yyyy")</span>
+                    }
+                    · aplicado: <strong>@_regua.EstagioAplicado · @StatusFinanceiroTexto(_regua.StatusFinanceiroAplicado)</strong>
+                    @if (_regua.AguardandoConfirmacao)
+                    {
+                        <span class="badge bg-warning text-dark">aguardando confirmação</span>
+                    }
+                    @if (_regua.EfeitoAdiadoAte is not null)
+                    {
+                        <span class="badge bg-secondary">
+                            efeito a partir de @_regua.EfeitoAdiadoAte?.ToString("dd/MM/yyyy")
+                        </span>
+                    }
+                </div>
+                <div class="item-card-row">
+                    <small class="text-muted">
+                        Prazos vigentes: carência @_regua.DiasCarencia dias ·
+                        restrito até @_regua.DiasAteRestrito ·
+                        suspensão com @_regua.DiasAteSuspensao ·
+                        prazo X @_regua.PrazoXDias ·
+                        cancelamento com @_regua.DiasAteCancelamento ·
+                        modo @(_regua.ModoAplicacaoEstagios == "manual"
+                            ? "manual com confirmação" : "automático")
+                        @if (_regua.ProximoMarcoEm is not null)
+                        {
+                            <span>
+                                · próximo marco @_regua.ProximoMarcoEm?.ToString("dd/MM/yyyy")
+                                (estágio @_regua.ProximoEstagio)
+                            </span>
+                        }
+                    </small>
+                </div>
+                @if (_regua.TotalDevidoTituloQueMandaCentavos > 0)
+                {
+                    <div class="item-card-row">
+                        <small class="text-danger">
+                            Título que manda: principal
+                            @FormatarReais(_regua.SaldoTituloQueMandaCentavos ?? 0) +
+                            multa @FormatarReais(_regua.MultaTituloQueMandaCentavos) +
+                            juros @FormatarReais(_regua.JurosTituloQueMandaCentavos) =
+                            <strong>@FormatarReais(_regua.TotalDevidoTituloQueMandaCentavos)</strong>
+                            devidos hoje (@_regua.DiasAtraso dia(s) de atraso)
+                        </small>
+                    </div>
+                }
+                @if (_regua.EstagioConfirmado is not null)
+                {
+                    <div class="item-card-row">
+                        <small class="text-muted">
+                            Estágio @_regua.EstagioConfirmado confirmado em
+                            @_regua.ConfirmadoEm?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                            — motivo: @_regua.ConfirmacaoMotivo
+                        </small>
+                    </div>
+                }
+                @if (_regua.AguardandoConfirmacao
+                     || (_regua.EstagioConfirmado is not null
+                         && _contrato.Status is not ("cancelado" or "encerrado")))
+                {
+                    <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:end;margin-top:.5rem">
+                        <div>
+                            <label class="form-label">Motivo (obrigatório)</label>
+                            <input type="text" class="form-control" maxlength="500"
+                                   @bind="_motivoRegua" />
+                        </div>
+                        @if (_regua.AguardandoConfirmacao)
+                        {
+                            @if (_regua.Estagio >= 5)
+                            {
+                                <AuthorizeView Roles="AdministradorCliente">
+                                    <button class="btn btn-danger"
+                                            @onclick="ConfirmarEstagio"
+                                            disabled="@_agindoRegua">
+                                        Confirmar cancelamento
+                                    </button>
+                                </AuthorizeView>
+                            }
+                            else
+                            {
+                                <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                                    <button class="btn btn-primary"
+                                            @onclick="ConfirmarEstagio"
+                                            disabled="@_agindoRegua">
+                                        Confirmar estágio @_regua.Estagio
+                                    </button>
+                                </AuthorizeView>
+                            }
+                        }
+                        @if (_regua.EstagioConfirmado is not null
+                             && _contrato.Status is not ("cancelado" or "encerrado"))
+                        {
+                            <AuthorizeView Roles="AdministradorCliente">
+                                <button class="btn btn-outline-secondary"
+                                        @onclick="ReverterConfirmacao"
+                                        disabled="@_agindoRegua">
+                                    Reverter confirmação
+                                </button>
+                            </AuthorizeView>
+                        }
+                    </div>
+                }
+                @if (_erroRegua is not null)
+                {
+                    <div class="alert alert-danger mt-2">@_erroRegua</div>
+                }
+                @if (_sucessoRegua is not null)
+                {
+                    <div class="alert alert-success mt-2">@_sucessoRegua</div>
+                }
+            </div>
+        </div>
+    }
 
     @if (_contrato.Status is not ("cancelado" or "encerrado"))
     {
@@ -292,6 +434,11 @@ else if (_contrato is not null)
     private ContratoDetalheResult? _contrato;
     private List<EventoTrilhaResult> _trilha = [];
     private List<TituloResult> _titulos = [];
+    private ReguaContratoResult? _regua;
+    private string? _motivoRegua;
+    private bool _agindoRegua;
+    private string? _erroRegua;
+    private string? _sucessoRegua;
     private DateTime _vencimentoNovoTitulo = DateTime.Today;
     private bool _gerando;
     private string? _erroGeracao;
@@ -323,6 +470,7 @@ else if (_contrato is not null)
             var trilha = await Service.TrilhaContratoAsync(Id);
             _trilha = trilha?.ToList() ?? [];
             _quantidadeNova = _contrato.QuantidadeContratada;
+            _regua = await Service.ReguaContratoAsync(Id);
             await RecarregarTitulos();
         }
         catch { _erro = "Erro ao conectar com o servidor."; }
@@ -371,10 +519,83 @@ else if (_contrato is not null)
     private async Task RecarregarTudo()
     {
         _contrato = await Service.BuscarContratoAsync(Id) ?? _contrato;
+        _regua = await Service.ReguaContratoAsync(Id) ?? _regua;
         await RecarregarTitulos();
         var trilha = await Service.TrilhaContratoAsync(Id);
         _trilha = trilha?.ToList() ?? _trilha;
     }
+
+    private async Task ConfirmarEstagio()
+    {
+        if (_regua is null) return;
+        if (string.IsNullOrWhiteSpace(_motivoRegua))
+        {
+            _erroRegua = "Informe o motivo da confirmação.";
+            return;
+        }
+        _agindoRegua = true;
+        _erroRegua = null;
+        _sucessoRegua = null;
+        try
+        {
+            var (sucesso, regua, erro) = await Service.ConfirmarEstagioAsync(
+                Id, _regua.Estagio, _motivoRegua);
+            if (!sucesso || regua is null)
+            {
+                _erroRegua = erro ?? "Não foi possível confirmar o estágio.";
+                return;
+            }
+            _sucessoRegua = regua.EstagioAplicado >= 5
+                ? "Cancelamento confirmado. Devolução proporcional " +
+                  $"registrada: {FormatarReais(regua.DevolucaoProporcionalCentavos ?? 0)} " +
+                  "a acertar fora da plataforma."
+                : $"Estágio {regua.EstagioAplicado} confirmado e aplicado.";
+            _motivoRegua = null;
+            await RecarregarTudo();
+        }
+        catch { _erroRegua = "Erro ao conectar com o servidor."; }
+        finally { _agindoRegua = false; }
+    }
+
+    private async Task ReverterConfirmacao()
+    {
+        if (string.IsNullOrWhiteSpace(_motivoRegua))
+        {
+            _erroRegua = "Informe o motivo da reversão.";
+            return;
+        }
+        _agindoRegua = true;
+        _erroRegua = null;
+        _sucessoRegua = null;
+        try
+        {
+            var (sucesso, regua, erro) = await Service.ReverterConfirmacaoAsync(
+                Id, _motivoRegua);
+            if (!sucesso || regua is null)
+            {
+                _erroRegua = erro ?? "Não foi possível reverter a confirmação.";
+                return;
+            }
+            _sucessoRegua =
+                "Confirmação revertida; o estágio calculado continua " +
+                "aguardando nova confirmação.";
+            _motivoRegua = null;
+            await RecarregarTudo();
+        }
+        catch { _erroRegua = "Erro ao conectar com o servidor."; }
+        finally { _agindoRegua = false; }
+    }
+
+    private static string StatusFinanceiroTexto(string status) => status switch
+    {
+        "a_vencer" => "a vencer",
+        "vencida" => "vencida",
+        "tolerancia" => "tolerância",
+        "restrita" => "restrita",
+        "suspensa" => "suspensa",
+        "cancelada" => "cancelada",
+        _ => status,
+    };
 
     private async Task GerarProximoTitulo()
     {

@@ -10,7 +10,10 @@ public sealed record ReguaSugestaoResult(
     int DiasCarencia,
     int DiasAteRestrito,
     int DiasAteSuspensao,
-    int PrazoXDias);
+    int PrazoXDias,
+    int DiasAteCancelamento = 90,
+    decimal MultaPercentual = 2,
+    decimal JurosMensalPercentual = 1);
 
 /// <summary>Licença existente sem contrato, para o cadastro (D1).</summary>
 public sealed record LicencaDisponivelResult(
@@ -84,7 +87,13 @@ public sealed record ContratoDetalheResult(
     int? ReguaPrazoXDias,
     DateTime CriadoEm,
     bool LicencaProvisoria = false,
-    int? QuantidadePendente = null);
+    int? QuantidadePendente = null,
+    string? ModoAplicacaoEstagios = null,
+    bool AdiarEfeitoFimSemana = false,
+    int? ReguaDiasAteCancelamento = null,
+    decimal? ReguaMultaPercentual = null,
+    decimal? ReguaJurosMensalPercentual = null,
+    long? DevolucaoProporcionalCentavos = null);
 
 public sealed record EventoTrilhaResult(
     Guid Id,
@@ -116,13 +125,84 @@ public sealed record CriarContratoRequest(
     string RegraAmpliacao = "proximo_titulo",
     string RegraTransferencia = "transferencia_gratuita",
     string PoliticaDevolucao = "proporcional",
-    ReguaEscolhaRequest? Regua = null);
+    ReguaEscolhaRequest? Regua = null,
+    string? ModoAplicacaoEstagios = null,
+    bool? AdiarEfeitoFimSemana = null);
 
 public sealed record ReguaEscolhaRequest(
     int DiasCarencia,
     int DiasAteRestrito,
     int DiasAteSuspensao,
-    int PrazoXDias);
+    int PrazoXDias,
+    int? DiasAteCancelamento = null,
+    decimal? MultaPercentual = null,
+    decimal? JurosMensalPercentual = null);
+
+/// <summary>
+/// Régua do contrato (tarefas 2.1/2.6): estágio calculado e
+/// aplicado, prazos vigentes, encargos do título que manda e
+/// confirmação ativa, quando houver.
+/// </summary>
+public sealed record ReguaContratoResult(
+    Guid ContratoId,
+    string StatusContrato,
+    DateTime DataReferencia,
+    int Estagio,
+    string StatusFinanceiro,
+    int DiasAtraso,
+    Guid? TituloQueMandaId,
+    DateTime? VencimentoTituloQueManda,
+    long? SaldoTituloQueMandaCentavos,
+    DateTime? ProximoMarcoEm,
+    int? ProximoEstagio,
+    int DiasCarencia,
+    int DiasAteRestrito,
+    int DiasAteSuspensao,
+    int PrazoXDias,
+    int DiasAteCancelamento,
+    string ModoAplicacaoEstagios,
+    bool AdiarEfeitoFimSemana,
+    long MultaTituloQueMandaCentavos = 0,
+    long JurosTituloQueMandaCentavos = 0,
+    long TotalDevidoTituloQueMandaCentavos = 0,
+    int EstagioAplicado = 0,
+    string StatusFinanceiroAplicado = "a_vencer",
+    bool AguardandoConfirmacao = false,
+    DateTime? EfeitoAdiadoAte = null,
+    int? EstagioConfirmado = null,
+    DateTime? ConfirmadoEm = null,
+    string? ConfirmacaoMotivo = null,
+    decimal MultaPercentual = 0,
+    decimal JurosMensalPercentual = 0,
+    long? DevolucaoProporcionalCentavos = null,
+    DateTime? EstagioCalculadoDesde = null);
+
+/// <summary>Contrato na lista de inadimplência (tarefa 2.6).</summary>
+public sealed record InadimplenciaItemResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string StatusContrato,
+    string ModoAplicacaoEstagios,
+    int EstagioCalculado,
+    string StatusFinanceiroCalculado,
+    int EstagioAplicado,
+    string StatusFinanceiroAplicado,
+    bool AguardandoConfirmacao,
+    DateTime? EfeitoAdiadoAte,
+    int DiasAtraso,
+    DateTime? VencimentoTituloQueManda,
+    DateTime? EstagioCalculadoDesde,
+    long SaldoPrincipalCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    DateTime? ProximoMarcoEm,
+    int? ProximoEstagio);
+
+public sealed record ConfirmarEstagioRequest(int Estagio, string Motivo);
+
+public sealed record ReverterConfirmacaoRequest(string Motivo);
 
 /// <summary>
 /// Título a receber (tarefa 1.3): situação exibida com a_vencer/

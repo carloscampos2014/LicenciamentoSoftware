@@ -91,8 +91,9 @@ public class ModuloFinanceiroMigrationTests : IDisposable
         var depois = SnapshotLicencas(conn);
         depois.Should().BeEquivalentTo(antes);
 
-        // Flag nasce desligada para vendedor existente e nenhum
-        // contrato retroativo é criado.
+        // Vendedor existente mantém a flag desligada mesmo com a
+        // V018 (correção de 13/12/2026 vale só para conta nova)
+        // e nenhum contrato retroativo é criado.
         conn.QuerySingle<bool>(
             "SELECT modulo_financeiro_ativo FROM cliente WHERE id = @Id",
             new { Id = vendedor.Cliente }).Should().BeFalse();
@@ -108,6 +109,37 @@ public class ModuloFinanceiroMigrationTests : IDisposable
         conn.QuerySingle<int>(
             @"SELECT COUNT(*) FROM configuracao_regua
               WHERE contrato_id IS NULL AND id_cliente IS NULL").Should().Be(5);
+    }
+
+    // ------------------------------------------------------------------
+    // Correção do Carlos (13/12/2026, tarefa 2.6): conta nova nasce
+    // com o módulo financeiro ligado; conta existente mantém o
+    // estado atual da flag, sem ligar retroativamente.
+    // ------------------------------------------------------------------
+    [Fact]
+    public void ContaNova_NasceComModuloFinanceiroLigado_ExistenteMantemEstado()
+    {
+        new DatabaseMigrator(_connectionString).MigrateUp();
+        using var conn = Abrir();
+
+        // Existente com flag desligada continua desligada.
+        var existente = SemearVendedorComLicenca(
+            conn, TipoPermanente, moduloFinanceiroAtivo: false);
+        conn.QuerySingle<bool>(
+            "SELECT modulo_financeiro_ativo FROM cliente WHERE id = @Id",
+            new { Id = existente.Cliente }).Should().BeFalse();
+
+        // Conta nova: INSERT sem a flag (como o cadastro público,
+        // via ClienteRepository) nasce ligada pelo DEFAULT da V018.
+        var nova = Guid.NewGuid();
+        var sufixo = nova.ToString("N")[..8];
+        conn.Execute(
+            @"INSERT INTO cliente (id, razao_social, tipo_inscricao, numero_inscricao, email)
+              VALUES (@Id, 'Conta Nova', 1, @Doc, @Email)",
+            new { Id = nova, Doc = sufixo, Email = $"nova{sufixo}@teste.local" });
+        conn.QuerySingle<bool>(
+            "SELECT modulo_financeiro_ativo FROM cliente WHERE id = @Id",
+            new { Id = nova }).Should().BeTrue();
     }
 
     // ------------------------------------------------------------------
@@ -246,7 +278,8 @@ public class ModuloFinanceiroMigrationTests : IDisposable
                         && !n.Contains("V014", StringComparison.Ordinal)
                         && !n.Contains("V015", StringComparison.Ordinal)
                         && !n.Contains("V016", StringComparison.Ordinal)
-                        && !n.Contains("V017", StringComparison.Ordinal)))
+                        && !n.Contains("V017", StringComparison.Ordinal)
+                        && !n.Contains("V018", StringComparison.Ordinal)))
             .ToList();
 
         scripts.Should().NotBeEmpty();

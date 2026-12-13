@@ -157,4 +157,99 @@ public class ReguaInadimplenciaTests
         ReguaInadimplencia.DataReferencia(agoraUtc)
             .Should().Be(new DateTime(2026, 12, 12));
     }
+
+    // T2.6.1/T2.6.2 — matriz do estágio aplicado: manual sem
+    // confirmação fica em tolerância; confirmado 3 com calculado
+    // 4 aplica 3 aguardando; automático acompanha 3/4 e segura
+    // o 5 em suspenso até confirmar.
+    [Theory]
+    [InlineData("manual", 4, null, 2, true)]
+    [InlineData("manual", 4, 3, 3, true)]
+    [InlineData("manual", 4, 4, 4, false)]
+    [InlineData("manual", 3, null, 2, true)]
+    [InlineData("automatico", 3, null, 3, false)]
+    [InlineData("automatico", 4, null, 4, false)]
+    [InlineData("automatico", 5, null, 4, true)]
+    [InlineData("automatico", 5, 5, 5, false)]
+    [InlineData("manual", 5, null, 2, true)]
+    public void T26_EstagioAplicado_MatrizManualAutomatico(
+        string modo, int diasAtrasoEstagio, int? confirmado,
+        int aplicadoEsperado, bool aguardandoEsperado)
+    {
+        var prazos = new PrazosRegua(5, 14, 15, 15, 90);
+        var diasAtraso = diasAtrasoEstagio switch
+        {
+            3 => 10,
+            4 => 15,
+            _ => 90,
+        };
+        var calculado = ReguaInadimplencia.Calcular(
+            "ativo", [Titulo(Vencimento)], prazos,
+            Vencimento.AddDays(diasAtraso));
+        calculado.Estagio.Should().Be(diasAtrasoEstagio);
+
+        var aplicado = EstagioAplicadoRegua.Calcular(
+            calculado, prazos, modo, confirmado,
+            adiarEfeitoFimSemana: false,
+            Vencimento.AddDays(diasAtraso));
+
+        aplicado.Estagio.Should().Be(aplicadoEsperado);
+        aplicado.AguardandoConfirmacao.Should().Be(aguardandoEsperado);
+    }
+
+    // E7: suspensão que começaria no sábado 26/12/2026 só vale
+    // na segunda 28/12 com o adiamento ligado; desligado, vale
+    // no sábado. Feriado de 25/12 também adia para 28/12.
+    [Fact]
+    public void E7_AdiamentoFimSemanaEFeriado_EfeitoNoProximoDiaUtil()
+    {
+        var prazos = new PrazosRegua(5, 14, 15, 15, 90);
+        var vencimentoSabado = new DateTime(2026, 12, 11);
+        var calculado = ReguaInadimplencia.Calcular(
+            "ativo", [Titulo(vencimentoSabado)], prazos,
+            new DateTime(2026, 12, 26));
+        calculado.Estagio.Should().Be(4);
+
+        var adiado = EstagioAplicadoRegua.Calcular(
+            calculado, prazos, "automatico", null,
+            adiarEfeitoFimSemana: true, new DateTime(2026, 12, 26));
+        adiado.Estagio.Should().Be(3);
+        adiado.EfeitoAdiadoAte.Should().Be(new DateTime(2026, 12, 28));
+
+        var semAdiamento = EstagioAplicadoRegua.Calcular(
+            calculado, prazos, "automatico", null,
+            adiarEfeitoFimSemana: false, new DateTime(2026, 12, 26));
+        semAdiamento.Estagio.Should().Be(4);
+
+        var vencimentoFeriado = new DateTime(2026, 12, 10);
+        var calculadoFeriado = ReguaInadimplencia.Calcular(
+            "ativo", [Titulo(vencimentoFeriado)], prazos,
+            new DateTime(2026, 12, 25));
+        var adiadoFeriado = EstagioAplicadoRegua.Calcular(
+            calculadoFeriado, prazos, "automatico", null,
+            adiarEfeitoFimSemana: true, new DateTime(2026, 12, 25));
+        adiadoFeriado.Estagio.Should().Be(3);
+        adiadoFeriado.EfeitoAdiadoAte.Should()
+            .Be(new DateTime(2026, 12, 28));
+    }
+
+    // E5/0.4: devolução proporcional ao não usado sobre o
+    // principal pago; sem_devolucao devolve zero.
+    [Fact]
+    public void E5_DevolucaoProporcional_ContaExata()
+    {
+        var inicio = new DateTime(2026, 1, 1);
+        var fim = new DateTime(2026, 7, 1);
+        DevolucaoProporcional.CalcularCentavos(
+                "proporcional", 54_000, inicio, fim,
+                new DateTime(2026, 5, 30))
+            .Should().Be(9_547);
+        DevolucaoProporcional.CalcularCentavos(
+                "sem_devolucao", 54_000, inicio, fim,
+                new DateTime(2026, 5, 30))
+            .Should().Be(0);
+        DevolucaoProporcional.CalcularCentavos(
+                "proporcional", 54_000, inicio, fim, fim)
+            .Should().Be(0);
+    }
 }

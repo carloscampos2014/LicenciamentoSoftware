@@ -87,7 +87,7 @@ public class ValidacaoFinanceiroTests : IDisposable
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
-        await CriarContratoMensalAsync(conn, vendedor, licenca);
+        var contrato = await CriarContratoMensalAsync(conn, vendedor, licenca);
 
         var aVencer = await ValidarAsync(licenca, Inicio);
         aVencer.Financeiro!.Estagio.Should().Be(0);
@@ -121,7 +121,29 @@ public class ValidacaoFinanceiroTests : IDisposable
         suspensa.Financeiro.ProximoMarcoEm.Should()
             .Be(Inicio.AddDays(90));
 
+        // Tarefa 2.6 (E2): mesmo no automático, o cancelamento
+        // pede confirmação — sem clique, devolve suspensa
+        // aguardando confirmação; confirmado, vira cancelada.
         _clock.Agora = Inicio.AddDays(90).AddHours(15);
+        var aguardando = (await HandlerLogin().HandleAsync(
+                new ValidarLoginCommand(licenca, "usuario@empresa.com")))
+            .Should().BeOfType<ValidarLoginResult.LicencaSuspensa>()
+            .Subject;
+        aguardando.Financeiro!.Estagio.Should().Be(4);
+        aguardando.Financeiro.EstagioCalculado.Should().Be(5);
+        aguardando.Financeiro.AguardandoConfirmacao.Should().BeTrue();
+
+        var factory = new DbConnectionFactory(_connectionString);
+        using (var uow = new UnitOfWork(factory))
+        {
+            var confirmar = new ConfirmarEstagioHandler(
+                new ContratoRepository(factory), uow);
+            (await confirmar.HandleAsync(
+                    vendedor.Cliente, null, contrato.Id, 5,
+                    "90 dias sem pagamento", Inicio.AddDays(90)))
+                .Should().BeOfType<ConfirmarEstagioResult.Sucesso>();
+        }
+
         var cancelada = (await HandlerLogin().HandleAsync(
                 new ValidarLoginCommand(licenca, "usuario@empresa.com")))
             .Should().BeOfType<ValidarLoginResult.LicencaCancelada>()
@@ -330,7 +352,10 @@ public class ValidacaoFinanceiroTests : IDisposable
             RegraAmpliacao: "proximo_titulo",
             RegraTransferencia: "transferencia_gratuita",
             PoliticaDevolucao: "proporcional",
-            Regua: null));
+            Regua: null,
+            // Estes testes provam o modo automático (E2): 3/4
+            // acompanham o calculado sem clique.
+            ModoAplicacaoEstagios: "automatico"));
         return resultado.Should()
             .BeOfType<CriarContratoResult.Sucesso>().Subject.Contrato;
     }

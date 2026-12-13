@@ -202,6 +202,15 @@ public sealed class RegistrarBaixaHandler
             command.IdCliente, titulo.ContratoId, ct);
         if (contrato is null)
             return new RegistrarBaixaResult.NaoEncontrado();
+        // Cancelado não reativa por baixa (decisão E5, tarefa
+        // 2.6): a dívida segue visível e cobrável nos títulos,
+        // mas o acerto é fora do fluxo de baixa — cliente que
+        // volta ganha licença e contrato novos (D1).
+        if (contrato.Status == "cancelado")
+            return new RegistrarBaixaResult.Invalido(
+                ["Contrato cancelado por inadimplência não aceita " +
+                 "baixa: a dívida continua registrada nos títulos, " +
+                 "mas o contrato não reativa por pagamento."]);
 
         var decomposicao = EncargosAtraso.Decompor(
             command.ValorCentavos, composicao);
@@ -255,6 +264,50 @@ public sealed class RegistrarBaixaHandler
                     "quitacao",
                     $"Título {titulo.Numero} quitado.",
                     command.IdUsuario, dadosDepois, ct);
+            }
+
+            // Baixa que tira o atraso encerra o estágio aplicado
+            // confirmado na mesma transação (decisões E1/E2,
+            // tarefa 2.6): recalcula a régua já com o lançamento
+            // gravado e, se o calculado caiu abaixo do
+            // confirmado, encerra a confirmação com trilha.
+            // Parcial que mantém o estágio não encerra nada.
+            var dadosRegua = await _repo.ObterDadosReguaTransacaoAsync(
+                _uow.Connection, _uow.Transaction,
+                command.IdCliente, contrato.Id, ct);
+            if (dadosRegua?.EstagioConfirmado is { } confirmado)
+            {
+                var referencia = ReguaInadimplencia.DataReferencia(
+                    DateTimeOffset.UtcNow);
+                var calculado = ReguaInadimplencia.Calcular(
+                    dadosRegua.StatusContrato,
+                    dadosRegua.TitulosAbertos,
+                    new PrazosRegua(
+                        dadosRegua.DiasCarencia,
+                        dadosRegua.DiasAteRestrito,
+                        dadosRegua.DiasAteSuspensao,
+                        dadosRegua.PrazoXDias,
+                        dadosRegua.DiasAteCancelamento),
+                    referencia);
+                if (calculado.Estagio < confirmado)
+                {
+                    await _repo.EncerrarConfirmacaoAtivaAsync(
+                        _uow.Connection, _uow.Transaction, contrato.Id,
+                        "baixa_reverteu_estagio", ct);
+                    await _repo.InserirEventoTrilhaAsync(
+                        _uow.Connection, _uow.Transaction, contrato.Id,
+                        "estagio_revertido_baixa",
+                        $"Baixa reverteu o estágio aplicado {confirmado}: " +
+                        $"estágio calculado agora é {calculado.Estagio} " +
+                        $"({calculado.StatusFinanceiro}).",
+                        command.IdUsuario,
+                        JsonSerializer.Serialize(new
+                        {
+                            EstagioConfirmadoEncerrado = confirmado,
+                            EstagioCalculado = calculado.Estagio,
+                            BaixaId = baixaId,
+                        }), ct);
+                }
             }
 
             vigenciaFim = await RecalculoVigencia.RecalcularAsync(
@@ -349,6 +402,11 @@ public sealed class EstornarBaixaHandler
             command.IdCliente, baixa.ContratoId, ct);
         if (titulo is null || contrato is null)
             return new EstornarBaixaResult.NaoEncontrado();
+        if (contrato.Status == "cancelado")
+            return new EstornarBaixaResult.Invalido(
+                ["Contrato cancelado por inadimplência não aceita " +
+                 "estorno: o cancelamento confirmado não reverte " +
+                 "pelo fluxo financeiro."]);
 
         Guid estornoId;
         DateTime vigenciaFim;

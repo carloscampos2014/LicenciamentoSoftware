@@ -259,8 +259,8 @@ public sealed class ValidacaoController : ControllerBase
             ValidarInstalacaoResult.InstalacaoNovaRecusadaFinanceiro r =>
                 UnprocessableEntity(ValidacaoErroResponse.De(
                     "Nova instalação recusada: licença com pendência " +
-                    $"financeira (estágio {r.Financeiro.Estagio} — " +
-                    $"{r.Financeiro.StatusFinanceiro}). Regularize o " +
+                    $"financeira (estágio {r.Financeiro.EstagioCalculado} — " +
+                    $"{r.Financeiro.StatusFinanceiroCalculado}). Regularize o " +
                     "título vencido para instalar em uma máquina nova; " +
                     "máquinas já registradas seguem validando e a " +
                     "troca de máquina continua permitida.",
@@ -427,7 +427,11 @@ public sealed record ValidarInstalacaoRequest(
 /// Nomes em português, serializados em camelCase como o
 /// restante da API: estagio, statusFinanceiro, vencimento,
 /// quantidadeContratada, prazoXDias, diasAtraso,
-/// proximoMarcoEm e mensagem (só nos estágios 4 e 5).
+/// proximoMarcoEm e mensagem (só nos estágios 4 e 5). Desde a
+/// tarefa 2.6, estagio/statusFinanceiro são o APLICADO (efeito
+/// que já vale) e estagioCalculado/aguardandoConfirmacao/
+/// efeitoAdiadoEm dizem o calculado pendente de clique do
+/// vendedor ou de dia útil (decisões E2/E7).
 /// Datas sem hora, no formato AAAA-MM-DD.
 /// </summary>
 public abstract record ValidacaoFinanceiroResponse
@@ -456,6 +460,15 @@ public abstract record ValidacaoFinanceiroResponse
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Mensagem { get; private set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? EstagioCalculado { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AguardandoConfirmacao { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? EfeitoAdiadoEm { get; private set; }
+
     protected void PreencherFinanceiro(StatusFinanceiroValidacao? financeiro)
     {
         if (financeiro is null)
@@ -472,6 +485,11 @@ public abstract record ValidacaoFinanceiroResponse
             ? DateOnly.FromDateTime(marco)
             : null;
         Mensagem = financeiro.Mensagem;
+        EstagioCalculado = financeiro.EstagioCalculado;
+        AguardandoConfirmacao = financeiro.AguardandoConfirmacao;
+        EfeitoAdiadoEm = financeiro.EfeitoAdiadoAte is { } adiado
+            ? DateOnly.FromDateTime(adiado)
+            : null;
     }
 }
 

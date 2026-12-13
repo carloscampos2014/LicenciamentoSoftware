@@ -173,7 +173,7 @@ public sealed class ValidarInstalacaoHandler
             // leitura seguinte e a recusa some sozinha (E1).
             var trocaConsumida = await _instalacaoRepo
                 .ConsumirTrocaDisponivelAsync(command.IdLicenca, ct);
-            if (financeiro is { Estagio: >= 2 } && !trocaConsumida)
+            if (financeiro is { EstagioCalculado: >= 2 } && !trocaConsumida)
             {
                 await _uow.RollbackAsync(ct);
                 await GravarLogAsync(command.IdLicenca, "erro",

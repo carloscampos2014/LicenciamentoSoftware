@@ -488,7 +488,8 @@ public class BaixaFinanceiroTests : IDisposable
         RegraAmpliacao: "proximo_titulo",
         RegraTransferencia: "transferencia_gratuita",
         PoliticaDevolucao: "proporcional",
-        Regua: null);
+        Regua: null,
+        ModoAplicacaoEstagios: "automatico");
 
     private async Task<RegistrarBaixaResult> BaixarAsync(
         Guid vendedor, Guid tituloId, long valorCentavos,

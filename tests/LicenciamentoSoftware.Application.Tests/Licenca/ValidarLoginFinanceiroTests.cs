@@ -92,7 +92,7 @@ public class ValidarLoginFinanceiroTests
 
     private static readonly DateTime Vencimento = new(2026, 12, 10);
 
-    private void SemearRegua(int diasAtraso)
+    private void SemearRegua(int diasAtraso, int? estagioConfirmado = null)
     {
         _clock.UtcNow.Returns(
             Vencimento.AddDays(diasAtraso).AddHours(15));
@@ -101,7 +101,8 @@ public class ValidarLoginFinanceiroTests
             .Returns(new DadosReguaValidacao(
                 "ativo", 3, 5, 6, 15, 15, 90,
                 [new TituloAbertoRegua(
-                    Guid.NewGuid(), 1, Vencimento, 27_000, "aberto")]));
+                    Guid.NewGuid(), 1, Vencimento, 27_000, "aberto")],
+                EstagioConfirmado: estagioConfirmado));
     }
 
     // T2.3.1/T2.3.2 — estágio 3 (restrito): autoriza com aviso
@@ -151,13 +152,32 @@ public class ValidarLoginFinanceiroTests
             .Be(Vencimento.AddDays(90));
     }
 
-    // T2.3.2 — estágio 5: cancelada, também com mensagem.
+    // T2.6.2 — estágio 5 calculado sem confirmação: mesmo no
+    // automático, devolve suspensa aguardando confirmação.
+    [Fact]
+    public async Task Handle_CancelamentoSemConfirmacao_SuspensaAguardando()
+    {
+        _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
+            .Returns(LicencaInfo(flagAtiva: true, suspensaFinanceiro: true));
+        SemearRegua(diasAtraso: 90);
+
+        var resultado = await CriarHandler().HandleAsync(
+            new ValidarLoginCommand(IdLicenca, "usuario@empresa.com"));
+
+        var suspensa = resultado.Should()
+            .BeOfType<ValidarLoginResult.LicencaSuspensa>().Subject;
+        suspensa.Financeiro!.Estagio.Should().Be(4);
+        suspensa.Financeiro.EstagioCalculado.Should().Be(5);
+        suspensa.Financeiro.AguardandoConfirmacao.Should().BeTrue();
+    }
+
+    // T2.3.2 + 2.6 — estágio 5 confirmado: cancelada, com mensagem.
     [Fact]
     public async Task Handle_Cancelado_RetornaLicencaCancelada()
     {
         _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
             .Returns(LicencaInfo(flagAtiva: true, suspensaFinanceiro: true));
-        SemearRegua(diasAtraso: 90);
+        SemearRegua(diasAtraso: 90, estagioConfirmado: 5);
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarLoginCommand(IdLicenca, "usuario@empresa.com"));

@@ -52,6 +52,32 @@ public interface IContratoRepository
     Task<DadosReguaContratoResult?> ObterDadosReguaAsync(
         Guid idCliente, Guid contratoId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Dados da régua de todos os contratos do vendedor, para a
+    /// lista de inadimplência (tarefa 2.6): prazos, modo,
+    /// confirmação ativa e títulos abertos de cada contrato.
+    /// </summary>
+    Task<IReadOnlyList<DadosReguaContratoResult>>
+        ListarDadosReguaContratosAsync(
+            Guid idCliente, CancellationToken ct = default);
+
+    /// <summary>
+    /// Mesma leitura da régua dentro da transação da unidade de
+    /// trabalho (baixa que encerra confirmação, tarefa 2.6):
+    /// enxerga o lançamento recém-gravado.
+    /// </summary>
+    Task<DadosReguaContratoResult?> ObterDadosReguaTransacaoAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid idCliente, Guid contratoId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Dados do cancelamento confirmado (tarefa 2.6, E5):
+    /// política de devolução, horizonte e principal já baixado.
+    /// Contrato de outro vendedor devolve null.
+    /// </summary>
+    Task<DadosCancelamentoResult?> ObterDadosCancelamentoAsync(
+        Guid idCliente, Guid contratoId, CancellationToken ct = default);
+
     /// <summary>Flag do módulo financeiro do vendedor (cliente).</summary>
     Task<bool> ModuloFinanceiroAtivoAsync(Guid idCliente, CancellationToken ct = default);
 
@@ -127,13 +153,43 @@ public interface IContratoRepository
     /// </exception>
     Task InserirContratoAsync(
         IDbConnection connection, IDbTransaction transaction,
-        Contrato contrato, CancellationToken ct = default);
+        Contrato contrato,
+        string modoAplicacaoEstagios = "manual",
+        bool adiarEfeitoFimSemana = false,
+        CancellationToken ct = default);
 
     Task InserirConfiguracaoReguaAsync(
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, Guid idCliente, string? periodicidade,
         int diasCarencia, int diasAteRestrito, int diasAteSuspensao,
-        int prazoXDias, CancellationToken ct = default);
+        int prazoXDias,
+        int diasAteCancelamento = 90,
+        decimal multaPercentual = 2,
+        decimal jurosMensalPercentual = 1,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Grava a confirmação do estágio duro aplicado (tarefa 2.6,
+    /// E1/E2) na transação, com autor, motivo e a devolução
+    /// proporcional registrada quando é cancelamento (E5).
+    /// Devolve o id da confirmação.
+    /// </summary>
+    Task<Guid> InserirConfirmacaoEstagioAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, int estagio, Guid? confirmadoPorUsuarioId,
+        string motivo, long? devolucaoProporcionalCentavos,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Encerra a confirmação ativa do contrato (reversão,
+    /// substituição por estágio maior ou baixa que tira o
+    /// atraso — tarefa 2.6), na transação. Devolve o estágio
+    /// encerrado, ou null se não havia confirmação ativa.
+    /// </summary>
+    Task<int?> EncerrarConfirmacaoAtivaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string motivoEncerramento,
+        CancellationToken ct = default);
 
     Task InserirEventoTrilhaAsync(
         IDbConnection connection, IDbTransaction transaction,
