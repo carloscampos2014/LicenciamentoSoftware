@@ -520,8 +520,8 @@ public sealed class RenegociarTituloHandler
         return descricao;
     }
 
-    private static RenegociarTituloResult Invalido(string erro) =>
-        new RenegociarTituloResult.Invalido([erro]);
+    private static RenegociarTituloResult.Invalido Invalido(string erro) =>
+        new([erro]);
 }
 
 public abstract record RenegociarTituloResult
