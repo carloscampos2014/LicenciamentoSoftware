@@ -91,8 +91,12 @@ public class QuantidadeFinanceiroTests : IDisposable
             vendedor.Cliente, licenca, "assinatura", "mensal",
             quantidade: 5, dataInicio: inicio, diaVencimento: inicio.Day));
 
+        // Data da ampliação no dia seguinte ao vencimento
+        // (estágio 1): do estágio 2 em diante a tarefa 2.4
+        // recusa ampliação devendo — esse cenário é o
+        // T24_AmpliacaoRecusada_ReducaoPermitida.
         var ampliacao = await AlterarQuantidadeAsync(
-            vendedor.Cliente, contrato.Id, 8);
+            vendedor.Cliente, contrato.Id, 8, inicio.AddDays(1));
         var sucesso = ampliacao.Should()
             .BeOfType<AlterarQuantidadeResult.Sucesso>().Subject.Resultado;
         sucesso.Efeito.Should().Be("imediata_proximo_titulo");
@@ -138,8 +142,14 @@ public class QuantidadeFinanceiroTests : IDisposable
             quantidade: 5, dataInicio: inicio, diaVencimento: inicio.Day,
             regraAmpliacao: "pro_rata"));
 
+        // Data da ampliação no dia seguinte ao vencimento
+        // (estágio 1): do estágio 2 em diante a tarefa 2.4
+        // recusa ampliação devendo — esse cenário é o
+        // T24_AmpliacaoRecusada_ReducaoPermitida. O pro-rata
+        // conta os dias restantes a partir dessa data.
+        var dataAmpliacao = inicio.AddDays(1);
         var ampliacao = await AlterarQuantidadeAsync(
-            vendedor.Cliente, contrato.Id, 8);
+            vendedor.Cliente, contrato.Id, 8, dataAmpliacao);
         var sucesso = ampliacao.Should()
             .BeOfType<AlterarQuantidadeResult.Sucesso>().Subject.Resultado;
         sucesso.Efeito.Should().Be("imediata_pro_rata");
@@ -147,7 +157,7 @@ public class QuantidadeFinanceiroTests : IDisposable
 
         var periodoFim = inicio.AddMonths(1).AddDays(-1);
         var diasPeriodo = (periodoFim - inicio).Days + 1;
-        var diasRestantes = (periodoFim - hoje).Days + 1;
+        var diasRestantes = (periodoFim - dataAmpliacao).Days + 1;
         var esperado = (long)Math.Round(
             3m * 10_000 * diasRestantes / diasPeriodo,
             0, MidpointRounding.AwayFromZero);
@@ -162,7 +172,8 @@ public class QuantidadeFinanceiroTests : IDisposable
         // Quitar o pro-rata não estende vigência: segue só o
         // teste declarado (início + 7 dias).
         var baixa = await BaixarAsync(
-            vendedor.Cliente, proRata.Id, proRata.ValorCentavos, hoje);
+            vendedor.Cliente, proRata.Id, proRata.ValorCentavos,
+            dataAmpliacao);
         var baixaOk = baixa.Should()
             .BeOfType<RegistrarBaixaResult.Sucesso>().Subject.Resultado;
         baixaOk.VigenciaFim.Should().Be(inicio.AddDays(7));
@@ -330,7 +341,8 @@ public class QuantidadeFinanceiroTests : IDisposable
     }
 
     private async Task<AlterarQuantidadeResult> AlterarQuantidadeAsync(
-        Guid vendedor, Guid contratoId, int quantidadeNova)
+        Guid vendedor, Guid contratoId, int quantidadeNova,
+        DateTime? data = null)
     {
         var factory = new DbConnectionFactory(_connectionString);
         using var uow = new UnitOfWork(factory);
@@ -338,7 +350,7 @@ public class QuantidadeFinanceiroTests : IDisposable
             new ContratoRepository(factory), uow);
         return await handler.HandleAsync(new AlterarQuantidadeCommand(
             vendedor, null, contratoId, quantidadeNova,
-            Data: null, Motivo: "teste T1.5", VencimentoTitulo: null));
+            Data: data, Motivo: "teste T1.5", VencimentoTitulo: null));
     }
 
     private async Task<GerarProximoTituloResult> GerarProximoAsync(

@@ -345,6 +345,52 @@ public class QuantidadeHandlerTests
         fim2.Should().Be(new DateTime(2027, 2, 10));
     }
 
+
+    // T2.4 (efeito por instalação): ampliação recusada do
+    // estágio 2 em diante — título vencido em 11/12, alteração
+    // em 13/12 (2 dias de atraso, tolerância). Nada grava.
+    [Fact]
+    public async Task Handle_AmpliacaoEmTolerancia_Recusada()
+    {
+        _repo.ObterDadosReguaAsync(
+                Vendedor, ContratoId, Arg.Any<CancellationToken>())
+            .Returns(new DadosReguaContratoResult(
+                "ativo", 5, 6, 15, 15, 90, "automatico", false,
+                [new TituloAbertoRegua(
+                    Guid.NewGuid(), 1, Inicio, 50_000, "aberto")]));
+
+        var resultado = await _handler.HandleAsync(
+            Comando(8) with { Data = Inicio.AddDays(2) });
+
+        var invalido = resultado.Should()
+            .BeOfType<AlterarQuantidadeResult.Invalido>().Subject;
+        invalido.Erros.Should().ContainSingle()
+            .Which.Should().Contain("estágio 2");
+        await _repo.DidNotReceive().AtualizarQuantidadeContratoAsync(
+            Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
+            Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<long>(),
+            Arg.Any<int?>(), Arg.Any<CancellationToken>());
+    }
+
+    // T2.4: redução continua permitida devendo — a recusa é
+    // só para crescer (ampliação/instalação nova).
+    [Fact]
+    public async Task Handle_ReducaoEmTolerancia_Permitida()
+    {
+        _repo.ObterDadosReguaAsync(
+                Vendedor, ContratoId, Arg.Any<CancellationToken>())
+            .Returns(new DadosReguaContratoResult(
+                "ativo", 5, 6, 15, 15, 90, "automatico", false,
+                [new TituloAbertoRegua(
+                    Guid.NewGuid(), 1, Inicio, 50_000, "aberto")]));
+
+        var resultado = await _handler.HandleAsync(
+            Comando(3) with { Data = Inicio.AddDays(2) });
+
+        resultado.Should().BeOfType<AlterarQuantidadeResult.Sucesso>()
+            .Which.Resultado.QuantidadePendente.Should().Be(3);
+    }
+
     private static AlterarQuantidadeCommand Comando(int quantidadeNova) => new(
         IdCliente: Vendedor,
         IdUsuario: Guid.NewGuid(),

@@ -16,6 +16,8 @@ public static class MotivoErroValidacao
     public const string LicencaExpirada     = "licenca_expirada";
     public const string LicencaSuspensa     = "licenca_suspensa";
     public const string LicencaCancelada    = "licenca_cancelada";
+    public const string InstalacaoRecusadaInadimplencia =
+        "instalacao_recusada_inadimplencia";
 }
 
 /// <summary>

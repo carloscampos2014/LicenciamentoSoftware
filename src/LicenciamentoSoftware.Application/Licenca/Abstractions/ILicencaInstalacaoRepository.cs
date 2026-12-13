@@ -42,6 +42,17 @@ public interface ILicencaInstalacaoRepository
         Domain.Entities.LicencaInstalacaoRegistrada instalacao, CancellationToken ct = default);
 
     /// <summary>
+    /// Consome um crédito de troca de máquina da licença
+    /// (tarefa 2.4, decisão 0.3/B1): liberar uma instalação
+    /// gera o crédito; o registro seguinte o consome, uma vez
+    /// só. Retorna <c>true</c> se havia crédito disponível.
+    /// Deve ser chamado dentro de transação serializável, na
+    /// mesma transação do registro da nova instalação.
+    /// </summary>
+    Task<bool> ConsumirTrocaDisponivelAsync(
+        Guid idLicenca, CancellationToken ct = default);
+
+    /// <summary>
     /// Atualiza data_ultima_validacao de uma instalação registrada.
     /// Chamado após cada validação bem-sucedida (login de instalação ou heartbeat).
     /// </summary>

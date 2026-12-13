@@ -102,8 +102,8 @@ Valida ou registra uma instalação na máquina.
 |---|---|
 | `401` | Token inválido ou expirado |
 | `404` | Licença não encontrada |
-| `422` | Dados inválidos, licença inativa/expirada ou suspensa/cancelada pela régua financeira (estágios 4 e 5) |
-| `429` | Rate limit excedido |
+| `422` | Dados inválidos, licença inativa/expirada, suspensa/cancelada pela régua financeira (estágios 4 e 5) ou instalação nova recusada por pendência financeira (estágio 2 em diante) |
+| `429` | Limite de instalações atingido ou rate limit excedido |
 
 ## Status financeiro na validação (módulo financeiro)
 
@@ -174,3 +174,51 @@ Em 25/12, a mesma chamada responde 422:
     (ou o 422). Sem essa leitura na integração, o bloqueio por
     usuário não acontece. Baixado o título, a validação seguinte já
     volta a autorizar.
+
+## Efeito por instalação (módulo financeiro)
+
+No contrato por instalação, a régua também fecha a porta de
+crescimento enquanto houver título vencido:
+
+- **Estágio 2 (tolerância) em diante — instalação nova recusada.**
+  Registrar uma máquina adicional responde `422` com motivo
+  financeiro explícito no campo `erro`, mais os campos do status
+  financeiro (`estagio`, `statusFinanceiro`, `vencimento`,
+  `diasAtraso`, `proximoMarcoEm`). É um erro distinto do limite de
+  instalações atingido (`429`): aqui há vaga contratada livre, o
+  que falta é regularizar o título vencido.
+- **Quem já está registrado não é cortado.** Máquinas registradas
+  seguem validando normalmente nos estágios 2 e 3, com o aviso de
+  pendência; só recebem `422` de licença suspensa no estágio 4 (e
+  cancelada no 5), como no comportamento por estágio acima.
+- **Troca de máquina continua permitida.** Liberar a instalação
+  antiga e registrar a nova é o mesmo posto em outra máquina, não
+  uma instalação adicional: a troca é aceita mesmo com a pendência,
+  sem passar da quantidade contratada, e cada liberação vale para
+  uma substituição.
+- **Ampliação de quantidade também é recusada** a partir do estágio
+  2: não dá para contratar mais instalações (ou usuários) devendo.
+  Redução continua permitida.
+- **Pagou, destrava na hora.** Quitado o título vencido mais antigo,
+  o estágio é recalculado na consulta seguinte e a instalação nova
+  volta a ser aceita, sem ninguém mexer na licença.
+
+Exemplo — mensal por instalação, título vencido em 10/12/2026. Em
+12/12 (2 dias de atraso, tolerância), instalar numa máquina nova
+responde `422`:
+
+```json
+{
+  "erro": "Nova instalação recusada: licença com pendência financeira (estágio 2 — tolerancia). Regularize o título vencido para instalar em uma máquina nova; máquinas já registradas seguem validando e a troca de máquina continua permitida.",
+  "estagio": 2,
+  "statusFinanceiro": "tolerancia",
+  "vencimento": "2026-12-10",
+  "quantidadeContratada": 3,
+  "prazoXDias": 15,
+  "diasAtraso": 2,
+  "proximoMarcoEm": "2026-12-16"
+}
+```
+
+Sem contrato financeiro, ou com o módulo desligado para o vendedor,
+nada disso se aplica: a instalação registra como sempre registrou.

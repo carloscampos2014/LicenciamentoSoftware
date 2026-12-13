@@ -10,13 +10,15 @@ using NSubstitute;
 namespace LicenciamentoSoftware.Application.Tests.Licenca;
 
 /// <summary>
-/// Validação de instalação e módulo financeiro (tarefa 2.3,
-/// decisão E6): mesmos campos aditivos do login — estágios 0
-/// a 3 autorizam com aviso, 422 só em suspenso (4) e
-/// cancelado (5), sem contrato ou com a flag desligada o
-/// resultado é idêntico ao anterior ao módulo (T2.3.1 a
-/// T2.3.3). A recusa de instalação nova a partir da
-/// tolerância é a tarefa 2.4, não esta.
+/// Validação de instalação e módulo financeiro (tarefas 2.3
+/// e 2.4, decisão E6): mesmos campos aditivos do login —
+/// estágios 0 a 3 autorizam quem já está registrado, com
+/// aviso; 422 em suspenso (4) e cancelado (5); sem contrato
+/// ou com a flag desligada o resultado é idêntico ao
+/// anterior ao módulo (T2.3.1 a T2.3.3). Do estágio 2 em
+/// diante, instalação nova é recusada com motivo financeiro
+/// (T2.4.1), mas a troca de máquina — liberar a antiga e
+/// registrar a nova, decisão 0.3/B1 — continua permitida.
 /// </summary>
 public class ValidarInstalacaoFinanceiroTests
 {
@@ -63,8 +65,8 @@ public class ValidarInstalacaoFinanceiroTests
                 Vencimento, true));
     }
 
-    // T2.3.2 — estágio 2 (tolerância): registrada autoriza com
-    // aviso; recusar instalação nova é a tarefa 2.4.
+    // T2.3.2/T2.4.1 — estágio 2 (tolerância): registrada
+    // autoriza com aviso; quem é recusada é a instalação nova.
     [Fact]
     public async Task Handle_Tolerancia_AutorizaComAviso()
     {
@@ -111,5 +113,117 @@ public class ValidarInstalacaoFinanceiroTests
         sucesso.Financeiro.Should().BeNull();
         await _validacaoRepo.DidNotReceive().BuscarReguaFinanceiraAsync(
             Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    private void SemearMaquinaNova(
+        bool flagAtiva, int diasAtraso, bool trocaDisponivel = false)
+    {
+        Semear(flagAtiva, diasAtraso);
+        _instalacaoRepo.BuscarRegistradaAtivaAsync(
+                IdLicenca, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((InstalacaoRegistradaResult?)null);
+        _instalacaoRepo.ContarAtivasAsync(
+                IdLicenca, Arg.Any<CancellationToken>())
+            .Returns(1);
+        _instalacaoRepo.ConsumirTrocaDisponivelAsync(
+                IdLicenca, Arg.Any<CancellationToken>())
+            .Returns(trocaDisponivel);
+    }
+
+    // T2.4.1 — estágio 2 (tolerância): instalação nova é
+    // recusada com o status financeiro, mesmo com vaga livre
+    // (1 de 3 registradas) — distinto do limite atingido.
+    [Fact]
+    public async Task Handle_NovaEmTolerancia_RecusadaFinanceiro()
+    {
+        SemearMaquinaNova(flagAtiva: true, diasAtraso: 3);
+
+        var resultado = await CriarHandler().HandleAsync(
+            new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
+
+        var recusada = resultado.Should().BeOfType<
+            ValidarInstalacaoResult.InstalacaoNovaRecusadaFinanceiro>()
+            .Subject;
+        recusada.Financeiro.Estagio.Should().Be(2);
+        recusada.Financeiro.StatusFinanceiro.Should().Be("tolerancia");
+        recusada.Financeiro.DiasAtraso.Should().Be(3);
+        await _instalacaoRepo.DidNotReceive().InserirRegistradaAsync(
+            Arg.Any<Domain.Entities.LicencaInstalacaoRegistrada>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    // T2.4.1 — estágio 3 (restrito): nova continua recusada;
+    // registrada segue validando com aviso.
+    [Fact]
+    public async Task Handle_Restrito_NovaRecusadaRegistradaValida()
+    {
+        SemearMaquinaNova(flagAtiva: true, diasAtraso: 10);
+
+        var nova = await CriarHandler().HandleAsync(
+            new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
+        nova.Should().BeOfType<
+                ValidarInstalacaoResult.InstalacaoNovaRecusadaFinanceiro>()
+            .Which.Financeiro.Estagio.Should().Be(3);
+
+        Semear(flagAtiva: true, diasAtraso: 10);
+        var registrada = await CriarHandler().HandleAsync(
+            new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-01"));
+        registrada.Should()
+            .BeOfType<ValidarInstalacaoResult.Sucesso>()
+            .Which.Financeiro!.Estagio.Should().Be(3);
+    }
+
+    // T2.4.1 — estágio 1 (vencido, primeiro dia): instalação
+    // nova ainda registra; a recusa começa na tolerância.
+    [Fact]
+    public async Task Handle_NovaEmVencido_Registra()
+    {
+        SemearMaquinaNova(flagAtiva: true, diasAtraso: 1);
+
+        var resultado = await CriarHandler().HandleAsync(
+            new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
+
+        var sucesso = resultado.Should()
+            .BeOfType<ValidarInstalacaoResult.Sucesso>().Subject;
+        sucesso.JaRegistrada.Should().BeFalse();
+        sucesso.Financeiro!.Estagio.Should().Be(1);
+    }
+
+    // Troca de máquina (0.3/B1, decisão de Carlos em
+    // 13/12/2026): com crédito de liberação disponível, o
+    // registro em tolerância é substituição do posto, não
+    // instalação nova — permitido.
+    [Fact]
+    public async Task Handle_TrocaDeMaquinaEmTolerancia_Permitida()
+    {
+        SemearMaquinaNova(
+            flagAtiva: true, diasAtraso: 3, trocaDisponivel: true);
+
+        var resultado = await CriarHandler().HandleAsync(
+            new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
+
+        var sucesso = resultado.Should()
+            .BeOfType<ValidarInstalacaoResult.Sucesso>().Subject;
+        sucesso.JaRegistrada.Should().BeFalse();
+        sucesso.Financeiro!.Estagio.Should().Be(2);
+        await _instalacaoRepo.Received(1).InserirRegistradaAsync(
+            Arg.Any<Domain.Entities.LicencaInstalacaoRegistrada>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    // T2.3.3 — flag desligada: instalação nova registra como
+    // antes do módulo, sem campo financeiro, mesmo com o
+    // título vencido além do cancelamento.
+    [Fact]
+    public async Task Handle_NovaFlagDesligada_RegistraSemFinanceiro()
+    {
+        SemearMaquinaNova(flagAtiva: false, diasAtraso: 90);
+
+        var resultado = await CriarHandler().HandleAsync(
+            new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
+
+        var sucesso = resultado.Should()
+            .BeOfType<ValidarInstalacaoResult.Sucesso>().Subject;
+        sucesso.Financeiro.Should().BeNull();
     }
 }

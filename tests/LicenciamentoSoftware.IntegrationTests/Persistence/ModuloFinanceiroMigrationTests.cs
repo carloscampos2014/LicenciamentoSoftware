@@ -239,12 +239,14 @@ public class ModuloFinanceiroMigrationTests : IDisposable
                     || n.Contains("V014", StringComparison.Ordinal)
                     || n.Contains("V015", StringComparison.Ordinal)
                     || n.Contains("V016", StringComparison.Ordinal)
+                    || n.Contains("V017", StringComparison.Ordinal)
                 : !excluirV012
                     || (!n.Contains("V012", StringComparison.Ordinal)
                         && !n.Contains("V013", StringComparison.Ordinal)
                         && !n.Contains("V014", StringComparison.Ordinal)
                         && !n.Contains("V015", StringComparison.Ordinal)
-                        && !n.Contains("V016", StringComparison.Ordinal)))
+                        && !n.Contains("V016", StringComparison.Ordinal)
+                        && !n.Contains("V017", StringComparison.Ordinal)))
             .ToList();
 
         scripts.Should().NotBeEmpty();

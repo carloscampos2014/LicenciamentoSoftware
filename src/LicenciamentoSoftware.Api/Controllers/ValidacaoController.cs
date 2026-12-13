@@ -256,6 +256,16 @@ public sealed class ValidacaoController : ControllerBase
                 UnprocessableEntity(ValidacaoErroResponse.De(
                     "Licença expirada. Renove o período para continuar.", e.Financeiro)),
 
+            ValidarInstalacaoResult.InstalacaoNovaRecusadaFinanceiro r =>
+                UnprocessableEntity(ValidacaoErroResponse.De(
+                    "Nova instalação recusada: licença com pendência " +
+                    $"financeira (estágio {r.Financeiro.Estagio} — " +
+                    $"{r.Financeiro.StatusFinanceiro}). Regularize o " +
+                    "título vencido para instalar em uma máquina nova; " +
+                    "máquinas já registradas seguem validando e a " +
+                    "troca de máquina continua permitida.",
+                    r.Financeiro)),
+
             ValidarInstalacaoResult.LimiteInstalacoesAtingido l =>
                 StatusCode(StatusCodes.Status429TooManyRequests,
                     ValidacaoErroResponse.De(
