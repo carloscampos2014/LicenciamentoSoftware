@@ -358,7 +358,12 @@ public sealed class EstornarBaixaHandler
             estornoId = await _repo.InserirBaixaAsync(
                 _uow.Connection, _uow.Transaction,
                 baixa.TituloId, "estorno", -baixa.ValorCentavos,
-                DateTime.UtcNow.Date, baixa.FormaRecebimento,
+                // Data do estorno é o "hoje" em America/Sao_Paulo
+                // (decisão E7), a mesma referência da composição
+                // exibida — data UTC à noite já é amanhã em SP e
+                // o lançamento sumiria da leitura do dia.
+                ReguaInadimplencia.DataReferencia(DateTimeOffset.UtcNow),
+                baixa.FormaRecebimento,
                 "manual", command.Motivo.Trim(), command.IdUsuario,
                 estornoDeId: baixa.Id,
                 baixa.ValorJurosCentavos,
