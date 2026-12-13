@@ -50,8 +50,9 @@ public class CriarContratoHandlerTests
         resultado.Should().BeOfType<CriarContratoResult.ModuloInativo>();
         await _repo.DidNotReceive().InserirContratoAsync(
             Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
-            Arg.Any<Contrato>(), Arg.Any<CancellationToken>(),
-            Arg.Any<string>(), Arg.Any<bool>());
+            Arg.Any<Contrato>(),
+            Arg.Any<string>(), Arg.Any<bool>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -96,12 +97,13 @@ public class CriarContratoHandlerTests
         string? modoGravado = null;
         _repo.When(r => r.InserirContratoAsync(
                 Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
-                Arg.Any<Contrato>(), Arg.Any<CancellationToken>(),
-                Arg.Any<string>(), Arg.Any<bool>()))
+                Arg.Any<Contrato>(),
+                Arg.Any<string>(), Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()))
             .Do(call =>
             {
                 gravado = call.Arg<Contrato>();
-                modoGravado = call.ArgAt<string>(4);
+                modoGravado = call.ArgAt<string>(3);
             });
 
         var resultado = await _handler.HandleAsync(Comando());
@@ -120,7 +122,7 @@ public class CriarContratoHandlerTests
         await _repo.Received(1).InserirConfiguracaoReguaAsync(
             Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
             gravado.Id, Vendedor, "anual", 15, 59, 60, 60,
-            Arg.Any<CancellationToken>(), 90, 2m, 1m);
+            90, 2m, 1m, Arg.Any<CancellationToken>());
 
         // D2: primeiro título automático ao salvar, na transação.
         await _repo.Received(1).InserirTituloAsync(
@@ -166,8 +168,9 @@ public class CriarContratoHandlerTests
     {
         _repo.InserirContratoAsync(
                 Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
-                Arg.Any<Contrato>(), Arg.Any<CancellationToken>(),
-                Arg.Any<string>(), Arg.Any<bool>())
+                Arg.Any<Contrato>(),
+                Arg.Any<string>(), Arg.Any<bool>(),
+                Arg.Any<CancellationToken>())
             .Returns<Task>(_ => throw new LicencaJaVinculadaException());
 
         var resultado = await _handler.HandleAsync(Comando());

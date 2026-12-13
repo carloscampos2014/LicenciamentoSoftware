@@ -620,9 +620,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
 
     public async Task InserirContratoAsync(
         IDbConnection connection, IDbTransaction transaction,
-        Contrato contrato, CancellationToken ct = default,
+        Contrato contrato,
         string modoAplicacaoEstagios = "manual",
-        bool adiarEfeitoFimSemana = false)
+        bool adiarEfeitoFimSemana = false,
+        CancellationToken ct = default)
     {
         const string sql = """
             INSERT INTO contrato
@@ -685,10 +686,11 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, Guid idCliente, string? periodicidade,
         int diasCarencia, int diasAteRestrito, int diasAteSuspensao,
-        int prazoXDias, CancellationToken ct = default,
+        int prazoXDias,
         int diasAteCancelamento = 90,
         decimal multaPercentual = 2,
-        decimal jurosMensalPercentual = 1)
+        decimal jurosMensalPercentual = 1,
+        CancellationToken ct = default)
     {
         const string sql = """
             INSERT INTO configuracao_regua

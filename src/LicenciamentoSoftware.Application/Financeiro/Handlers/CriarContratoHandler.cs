@@ -128,15 +128,15 @@ public sealed class CriarContratoHandler
         try
         {
             await _repo.InserirContratoAsync(
-                _uow.Connection, _uow.Transaction, contrato, ct,
-                modoAplicacaoEstagios, adiarEfeitoFimSemana);
+                _uow.Connection, _uow.Transaction, contrato,
+                modoAplicacaoEstagios, adiarEfeitoFimSemana, ct);
             await _repo.InserirConfiguracaoReguaAsync(
                 _uow.Connection, _uow.Transaction,
                 contrato.Id, command.IdCliente, command.Periodicidade,
                 regua.DiasCarencia, regua.DiasAteRestrito,
-                regua.DiasAteSuspensao, regua.PrazoXDias, ct,
+                regua.DiasAteSuspensao, regua.PrazoXDias,
                 diasAteCancelamento, multaPercentual,
-                jurosMensalPercentual);
+                jurosMensalPercentual, ct);
 
             var dadosDepois = JsonSerializer.Serialize(new
             {
