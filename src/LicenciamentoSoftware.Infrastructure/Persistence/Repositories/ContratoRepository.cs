@@ -32,6 +32,104 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         return ativo ?? false;
     }
 
+    /// <summary>
+    /// Dados da régua de um contrato do vendedor (tarefa 2.1):
+    /// prazos vigentes da configuracao_regua do contrato (a
+    /// versão mais recente em vigência — mudar prazo é gravar
+    /// versão nova, e a leitura seguinte já recalcula), modo
+    /// de aplicação (E2), adiamento de fim de semana (E7) e
+    /// títulos abertos com saldo. Tenant-scoped: contrato de
+    /// outro vendedor é null, sem vazar existência.
+    /// </summary>
+    public async Task<DadosReguaContratoResult?> ObterDadosReguaAsync(
+        Guid idCliente, Guid contratoId, CancellationToken ct = default)
+    {
+        const string sqlContrato = """
+            SELECT c.status                    AS "StatusContrato",
+                   cr.dias_carencia            AS "DiasCarencia",
+                   cr.dias_ate_restrito        AS "DiasAteRestrito",
+                   cr.dias_ate_suspensao       AS "DiasAteSuspensao",
+                   cr.prazo_x_dias             AS "PrazoXDias",
+                   cr.dias_ate_cancelamento    AS "DiasAteCancelamento",
+                   c.modo_aplicacao_estagios   AS "ModoAplicacaoEstagios",
+                   c.adiar_efeito_fim_semana   AS "AdiarEfeitoFimSemana"
+            FROM contrato c
+            LEFT JOIN LATERAL (
+                SELECT dias_carencia, dias_ate_restrito,
+                       dias_ate_suspensao, prazo_x_dias,
+                       dias_ate_cancelamento
+                FROM configuracao_regua
+                WHERE contrato_id = c.id
+                  AND (vigencia_fim IS NULL OR vigencia_fim >= CURRENT_DATE)
+                ORDER BY vigencia_inicio DESC, criado_em DESC
+                LIMIT 1
+            ) cr ON TRUE
+            WHERE c.id = @ContratoId AND c.id_cliente = @IdCliente
+            LIMIT 1
+            """;
+        const string sqlTitulos = """
+            SELECT t.id              AS "Id",
+                   t.numero          AS "Numero",
+                   t.vencimento::timestamp AS "Vencimento",
+                   (t.valor_centavos - COALESCE((
+                       SELECT SUM(b.valor_centavos) FROM baixa b
+                       WHERE b.titulo_id = t.id), 0))::bigint
+                                     AS "SaldoCentavos",
+                   t.status          AS "Status"
+            FROM titulo t
+            WHERE t.contrato_id = @ContratoId
+              AND t.status = 'aberto'
+              AND t.valor_centavos - COALESCE((
+                      SELECT SUM(b.valor_centavos) FROM baixa b
+                      WHERE b.titulo_id = t.id), 0) > 0
+            ORDER BY t.vencimento, t.numero
+            """;
+        using var conn = _factory.CreateConnection();
+        var linha = await conn.QueryFirstOrDefaultAsync<LinhaDadosRegua>(
+            new CommandDefinition(sqlContrato,
+                new { IdCliente = idCliente, ContratoId = contratoId },
+                cancellationToken: ct));
+        if (linha is null
+            || linha.DiasCarencia is null
+            || linha.DiasAteRestrito is null
+            || linha.DiasAteSuspensao is null
+            || linha.PrazoXDias is null
+            || linha.DiasAteCancelamento is null)
+        {
+            return null;
+        }
+
+        var titulos = (await conn.QueryAsync<TituloAbertoRegua>(
+            new CommandDefinition(sqlTitulos,
+                new { ContratoId = contratoId },
+                cancellationToken: ct))).AsList();
+
+        return new DadosReguaContratoResult(
+            linha.StatusContrato,
+            linha.DiasCarencia.Value,
+            linha.DiasAteRestrito.Value,
+            linha.DiasAteSuspensao.Value,
+            linha.PrazoXDias.Value,
+            linha.DiasAteCancelamento.Value,
+            linha.ModoAplicacaoEstagios,
+            linha.AdiarEfeitoFimSemana,
+            titulos);
+    }
+
+    // Público porque o Dapper materializa por reflexão de outro
+    // assembly — tipo privado aninhado não é acessível a ele.
+    // Prazos anuláveis: contrato sem régua gravada devolve null
+    // no método, nunca estágio com prazo inventado.
+    public sealed record LinhaDadosRegua(
+        string StatusContrato,
+        int? DiasCarencia,
+        int? DiasAteRestrito,
+        int? DiasAteSuspensao,
+        int? PrazoXDias,
+        int? DiasAteCancelamento,
+        string ModoAplicacaoEstagios,
+        bool AdiarEfeitoFimSemana);
+
     public async Task<IReadOnlyList<ReguaSugestaoResult>> ListarReguaGlobalAsync(
         CancellationToken ct = default)
     {
