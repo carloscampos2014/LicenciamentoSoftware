@@ -84,6 +84,19 @@ else
                         Valor: <strong>@FormatarReais(titulo.ValorCentavos)</strong>
                         · Saldo em aberto: @FormatarReais(titulo.SaldoCentavos)
                     </div>
+                    @if (titulo.MultaCentavos + titulo.JurosCentavos > 0)
+                    {
+                        <div class="item-card-row">
+                            <small class="text-danger">
+                                @titulo.DiasAtraso dia(s) de atraso ·
+                                principal @FormatarReais(titulo.SaldoCentavos) +
+                                multa @FormatarReais(titulo.MultaCentavos) +
+                                juros @FormatarReais(titulo.JurosCentavos) =
+                                <strong>@FormatarReais(titulo.TotalDevidoCentavos)</strong>
+                                devidos hoje
+                            </small>
+                        </div>
+                    }
                     @if (titulo.QuantidadeFotografada is not null)
                     {
                         <div class="item-card-row">

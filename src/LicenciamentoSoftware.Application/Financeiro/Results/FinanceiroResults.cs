@@ -122,9 +122,15 @@ public sealed record EventoTrilhaResult(
 /// <summary>
 /// Título a receber do vendedor (tarefa 1.3). Status é o gravado
 /// (aberto/baixado/cancelado); SituacaoExibida acrescenta a_vencer
-/// e vencido, calculados da data — "renegociado" só na Fase 2.
-/// Saldo = valor - baixas (parcial abate, quitação zera). Os
-/// componentes fotografados mostram a conta aberta do valor (D4).
+/// e vencido, calculados da data. SaldoCentavos é o saldo de
+/// PRINCIPAL (valor menos o principal abatido pelas baixas);
+/// Multa/Juros são os encargos abertos recalculados no dia da
+/// consulta (tarefa 2.2, decisão E3) e TotalDevidoCentavos é
+/// principal + encargos — a composição aberta que toda tela de
+/// cobrança mostra. Título a vencer não tem encargo; título
+/// fechado não acumula (o encargo dele é o que a decomposição
+/// das baixas registrou). Os componentes fotografados mostram
+/// a conta aberta do valor (D4).
 /// </summary>
 public sealed record TituloResult(
     Guid Id,
@@ -144,14 +150,22 @@ public sealed record TituloResult(
     long? PrecoUnitarioCentavos,
     int? MesesFotografados,
     decimal? DescontoPercentual,
-    DateTime CriadoEm);
+    DateTime CriadoEm,
+    int DiasAtraso = 0,
+    long MultaCentavos = 0,
+    long JurosCentavos = 0,
+    long TotalDevidoCentavos = 0);
 
 /// <summary>
 /// Lançamento de baixa ou estorno de um título (tarefa 1.4,
 /// decisão D5). Imutável: correção é um novo lançamento de
 /// estorno (valor negativo, EstornoDeId apontando a baixa
 /// original), nunca edição. Origem "manual" nesta fase — webhook
-/// é a Fase 4.
+/// é a Fase 4. A decomposição (tarefa 2.2, decisão E3) diz
+/// quanto do valor abateu juros, multa e principal, nessa
+/// ordem; no estorno ela repete a da baixa original e o sinal
+/// vem do tipo. Null = lançamento anterior à Fase 2, sem
+/// decomposição registrada.
 /// </summary>
 public sealed record BaixaResult(
     Guid Id,
@@ -165,7 +179,10 @@ public sealed record BaixaResult(
     string? Observacao,
     Guid? RegistradoPor,
     Guid? EstornoDeId,
-    DateTime CriadoEm);
+    DateTime CriadoEm,
+    long? ValorJurosCentavos = null,
+    long? ValorMultaCentavos = null,
+    long? ValorPrincipalCentavos = null);
 
 /// <summary>
 /// Resultado de registrar baixa ou estorno: o lançamento gravado,
@@ -200,17 +217,24 @@ public sealed record QuantidadeAlteradaResult(
 
 /// <summary>
 /// Uma faixa da previsão simples de entradas (tarefa 1.6): soma
-/// dos SALDOS dos títulos abertos cuja data de vencimento cai na
-/// faixa — baixa parcial já abateu, título baixado/cancelado não
-/// entra. Inicio/Fim delimitam a faixa (null = aberta naquele
-/// lado: vencidos não têm início). Sem encargos nesta fase —
-/// multa e juros são a Fase 2, o resumo não finge valor atualizado.
+/// dos saldos de PRINCIPAL dos títulos abertos cuja data de
+/// vencimento cai na faixa — baixa parcial já abateu, título
+/// baixado/cancelado não entra. Inicio/Fim delimitam a faixa
+/// (null = aberta naquele lado: vencidos não têm início).
+/// Multa/Juros são os encargos abertos dos títulos da faixa,
+/// recalculados no dia (tarefa 2.2, decisão E3), e
+/// TotalDevidoCentavos é principal + encargos: o resumo fala a
+/// mesma conta das telas de título, sem fingir que o vencido
+/// vale só o principal.
 /// </summary>
 public sealed record FaixaResumoResult(
     long TotalCentavos,
     int QuantidadeTitulos,
     DateTime? Inicio,
-    DateTime? Fim);
+    DateTime? Fim,
+    long MultaCentavos = 0,
+    long JurosCentavos = 0,
+    long TotalDevidoCentavos = 0);
 
 /// <summary>
 /// Resumo do vendedor (tarefa 1.6): previsão simples de entradas
@@ -244,7 +268,38 @@ public sealed record DadosReguaContratoResult(
     int DiasAteCancelamento,
     string ModoAplicacaoEstagios,
     bool AdiarEfeitoFimSemana,
-    IReadOnlyList<TituloAbertoRegua> TitulosAbertos);
+    IReadOnlyList<TituloAbertoRegua> TitulosAbertos,
+    decimal MultaPercentual = 0,
+    decimal JurosMensalPercentual = 0,
+    IReadOnlyList<LancamentoTituloRegua>? Lancamentos = null);
+
+/// <summary>
+/// Lançamento (baixa/estorno) de um título aberto do contrato,
+/// na decomposição da decisão E3 — entrada do cálculo de
+/// encargos abertos do título que manda na régua (tarefa 2.2).
+/// </summary>
+public sealed record LancamentoTituloRegua(
+    Guid TituloId,
+    LancamentoEncargos Lancamento);
+
+/// <summary>
+/// Dados crus para calcular os encargos de um título do
+/// vendedor numa data (tarefa 2.2): valor, vencimento, status,
+/// percentuais vigentes do contrato e lançamentos já gravados.
+/// É a entrada da função pura de domínio — a baixa decompõe o
+/// valor recebido sobre a composição da data da baixa, não a
+/// de hoje. Título de outro vendedor devolve null.
+/// </summary>
+public sealed record DadosEncargosTituloResult(
+    Guid TituloId,
+    Guid ContratoId,
+    int Numero,
+    long ValorCentavos,
+    DateTime Vencimento,
+    string Status,
+    decimal MultaPercentual,
+    decimal JurosMensalPercentual,
+    IReadOnlyList<LancamentoEncargos> Lancamentos);
 
 /// <summary>
 /// Régua de inadimplência do contrato calculada na leitura
@@ -272,4 +327,7 @@ public sealed record ReguaContratoResult(
     int PrazoXDias,
     int DiasAteCancelamento,
     string ModoAplicacaoEstagios,
-    bool AdiarEfeitoFimSemana);
+    bool AdiarEfeitoFimSemana,
+    long MultaTituloQueMandaCentavos = 0,
+    long JurosTituloQueMandaCentavos = 0,
+    long TotalDevidoTituloQueMandaCentavos = 0);

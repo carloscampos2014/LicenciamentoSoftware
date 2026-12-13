@@ -36,10 +36,21 @@ else if (_resumo is not null)
                 </div>
                 <div class="item-card-row">
                     <small class="text-muted">
-                        Saldo em aberto com vencimento antes de
-                        @_resumo.DataReferencia.ToString("dd/MM/yyyy"), sem encargos
+                        Principal em aberto com vencimento antes de
+                        @_resumo.DataReferencia.ToString("dd/MM/yyyy")
                     </small>
                 </div>
+                @if (_resumo.Vencidos.MultaCentavos + _resumo.Vencidos.JurosCentavos > 0)
+                {
+                    <div class="item-card-row">
+                        <small class="text-danger">
+                            + multa @FormatarReais(_resumo.Vencidos.MultaCentavos)
+                            + juros @FormatarReais(_resumo.Vencidos.JurosCentavos) =
+                            <strong>@FormatarReais(_resumo.Vencidos.TotalDevidoCentavos)</strong>
+                            devidos hoje
+                        </small>
+                    </div>
+                }
                 <button class="btn btn-outline-secondary btn-sm mt-2"
                         @onclick='() => Nav.NavigateTo("/financeiro/titulos?situacao=vencido")'>
                     Ver títulos vencidos
@@ -96,8 +107,9 @@ else if (_resumo is not null)
         <small>
             As faixas são janelas de leitura sobre os títulos em aberto e
             podem se sobrepor: um título do início do mês seguinte também
-            está nos próximos 30 dias. Valores são o saldo em aberto, sem
-            multa nem juros nesta fase.
+            está nos próximos 30 dias. Valores grandes são o principal
+            em aberto; nos vencidos, multa e juros abertos de hoje vêm
+            separados logo abaixo.
         </small>
     </p>
 }

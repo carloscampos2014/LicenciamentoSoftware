@@ -177,9 +177,22 @@ public interface IContratoRepository
         Guid idCliente, Guid tituloId, CancellationToken ct = default);
 
     /// <summary>
+    /// Dados crus dos encargos de um título do vendedor (tarefa
+    /// 2.2, decisão E3): valor, vencimento, percentuais vigentes
+    /// e lançamentos, para a função pura de domínio calcular a
+    /// composição aberta em qualquer data. Título de outro
+    /// vendedor devolve null.
+    /// </summary>
+    Task<DadosEncargosTituloResult?> ObterDadosEncargosTituloAsync(
+        Guid idCliente, Guid tituloId, CancellationToken ct = default);
+
+    /// <summary>
     /// Grava o lançamento (baixa positiva ou estorno negativo) na
-    /// transação da unidade de trabalho e devolve o id. A trigger
-    /// da V012 mantém o status do título e rejeita excesso.
+    /// transação da unidade de trabalho e devolve o id, com a
+    /// decomposição juros/multa/principal da decisão E3 (null
+    /// nos três = sem decomposição). A trigger mantém o status
+    /// do título pelo principal abatido e rejeita excesso de
+    /// principal, estorno acima do baixado ou título cancelado.
     /// </summary>
     /// <exception cref="BaixaRejeitadaException">
     /// Saldo excedido, estorno acima do baixado ou título cancelado.
@@ -189,6 +202,8 @@ public interface IContratoRepository
         Guid tituloId, string tipo, long valorCentavos,
         DateTime dataBaixa, string? formaRecebimento, string origem,
         string? observacao, Guid? registradoPor, Guid? estornoDeId,
+        long? valorJurosCentavos, long? valorMultaCentavos,
+        long? valorPrincipalCentavos,
         CancellationToken ct = default);
 
     /// <summary>

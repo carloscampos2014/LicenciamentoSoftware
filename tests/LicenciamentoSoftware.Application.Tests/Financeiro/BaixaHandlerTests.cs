@@ -41,11 +41,22 @@ public class BaixaHandlerTests
             .Returns(Titulo());
         _repo.BuscarPorIdAsync(Vendedor, ContratoId, Arg.Any<CancellationToken>())
             .Returns(Detalhe());
+        // Encargos da E3 com os percentuais da sugestão; a baixa
+        // dos testes é no dia do vencimento, sem atraso — a
+        // composição é só o principal e as asserções da 1.4
+        // seguem valendo.
+        _repo.ObterDadosEncargosTituloAsync(
+                Vendedor, TituloId, Arg.Any<CancellationToken>())
+            .Returns(new DadosEncargosTituloResult(
+                TituloId, ContratoId, 1, 20_000,
+                new DateTime(2026, 12, 11), "aberto",
+                2m, 1m, []));
         _repo.InserirBaixaAsync(
                 Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<long>(),
                 Arg.Any<DateTime>(), Arg.Any<string?>(), Arg.Any<string>(),
                 Arg.Any<string?>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(),
+                Arg.Any<long?>(), Arg.Any<long?>(), Arg.Any<long?>(),
                 Arg.Any<CancellationToken>())
             .Returns(BaixaId);
         _repo.BuscarBaixaDoVendedorAsync(
@@ -71,6 +82,7 @@ public class BaixaHandlerTests
             Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<long>(),
             Arg.Any<DateTime>(), Arg.Any<string?>(), Arg.Any<string>(),
             Arg.Any<string?>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(),
+            Arg.Any<long?>(), Arg.Any<long?>(), Arg.Any<long?>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -123,6 +135,7 @@ public class BaixaHandlerTests
             Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<long>(),
             Arg.Any<DateTime>(), Arg.Any<string?>(), Arg.Any<string>(),
             Arg.Any<string?>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(),
+            Arg.Any<long?>(), Arg.Any<long?>(), Arg.Any<long?>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -134,6 +147,7 @@ public class BaixaHandlerTests
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<long>(),
                 Arg.Any<DateTime>(), Arg.Any<string?>(), Arg.Any<string>(),
                 Arg.Any<string?>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(),
+                Arg.Any<long?>(), Arg.Any<long?>(), Arg.Any<long?>(),
                 Arg.Any<CancellationToken>())
             .Returns<Guid>(_ => throw new BaixaRejeitadaException(
                 "Valor acima do saldo do título. Excedente não vira baixa."));
@@ -245,6 +259,7 @@ public class BaixaHandlerTests
             TituloId, "estorno", -20_000,
             Arg.Any<DateTime>(), Arg.Any<string?>(), "manual",
             "valor lançado errado", Arg.Any<Guid?>(), BaixaId,
+            Arg.Any<long?>(), Arg.Any<long?>(), Arg.Any<long?>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -252,7 +267,7 @@ public class BaixaHandlerTests
         IdCliente: Vendedor,
         IdUsuario: Guid.NewGuid(),
         TituloId: TituloId,
-        DataBaixa: DateTime.UtcNow.Date,
+        DataBaixa: new DateTime(2026, 12, 11),
         ValorCentavos: valorCentavos,
         FormaRecebimento: "pix_manual",
         Observacao: null);

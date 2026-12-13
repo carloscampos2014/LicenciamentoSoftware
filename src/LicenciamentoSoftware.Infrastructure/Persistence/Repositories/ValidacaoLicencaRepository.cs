@@ -37,6 +37,9 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
                 -- e suspensão pela régua do contrato ativo da licença.
                 -- Com a flag desligada, a suspensão é sempre false e a
                 -- validação é idêntica à anterior ao módulo (T0.7.2).
+                -- Saldo em aberto é o de PRINCIPAL (tarefa 2.2,
+                -- decisão E3): pagar só encargos não quita o título
+                -- nem reverte a suspensão.
                 c.modulo_financeiro_ativo     AS "ModuloFinanceiroAtivo",
                 (c.modulo_financeiro_ativo AND EXISTS (
                     SELECT 1
@@ -45,7 +48,11 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
                     WHERE ct.licenca_id = l.id
                       AND ct.status = 'ativo'
                       AND t.status IN ('aberto', 'vencido')
-                      AND (SELECT COALESCE(SUM(b.valor_centavos), 0)
+                      AND (SELECT COALESCE(SUM(COALESCE(
+                               CASE WHEN b.tipo = 'estorno'
+                                    THEN -b.valor_principal_centavos
+                                    ELSE b.valor_principal_centavos END,
+                               b.valor_centavos)), 0)
                            FROM baixa b WHERE b.titulo_id = t.id) < t.valor_centavos
                       AND CURRENT_DATE - t.vencimento >= COALESCE((
                             SELECT cr.dias_ate_suspensao

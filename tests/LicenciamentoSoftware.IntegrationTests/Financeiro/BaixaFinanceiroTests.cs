@@ -164,9 +164,13 @@ public class BaixaFinanceiroTests : IDisposable
         var titulo2 = (await TitulosDoContratoAsync(
                 vendedor.Cliente, contrato2.Id))
             .Should().ContainSingle().Subject;
+        // Quitar título atrasado é pagar o total devido com
+        // encargos (tarefa 2.2, decisão E3), na data de hoje em
+        // America/Sao_Paulo — a mesma referência da composição
+        // exibida no título.
         var atrasada = await BaixarAsync(
-            vendedor.Cliente, titulo2.Id, titulo2.ValorCentavos,
-            dataBaixa: DateTime.UtcNow.Date);
+            vendedor.Cliente, titulo2.Id, titulo2.TotalDevidoCentavos,
+            dataBaixa: HojeSaoPaulo());
         atrasada.Should().BeOfType<RegistrarBaixaResult.Sucesso>()
             .Which.Resultado.VigenciaFim
             .Should().Be(inicioPassado.AddDays(7).AddMonths(1));
@@ -346,9 +350,11 @@ public class BaixaFinanceiroTests : IDisposable
         antes!.ModuloFinanceiroAtivo.Should().BeTrue();
         antes.LicencaSuspensaFinanceiro.Should().BeTrue();
 
+        // Quitação com encargos (tarefa 2.2, decisão E3): pagar
+        // só o principal deixaria saldo e a suspensão de pé.
         var baixa = await BaixarAsync(
-            vendedor.Cliente, titulo.Id, titulo.ValorCentavos,
-            dataBaixa: DateTime.UtcNow.Date);
+            vendedor.Cliente, titulo.Id, titulo.TotalDevidoCentavos,
+            dataBaixa: HojeSaoPaulo());
         baixa.Should().BeOfType<RegistrarBaixaResult.Sucesso>();
 
         var depois = await validacao.BuscarParaValidacaoAsync(licenca);
@@ -537,6 +543,11 @@ public class BaixaFinanceiroTests : IDisposable
         return resultado.Should()
             .BeOfType<ListarBaixasTituloResult.Sucesso>().Subject.Baixas;
     }
+
+    private static DateTime HojeSaoPaulo()
+        => TimeZoneInfo.ConvertTime(
+            DateTimeOffset.UtcNow,
+            TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo")).Date;
 
     private static DateTime VigenciaFimNoBanco(
         NpgsqlConnection conn, Guid licencaId)

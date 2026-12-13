@@ -161,7 +161,11 @@ public class ReguaInadimplenciaTests : IDisposable
         var titulos = await TitulosDoContratoAsync(vendedor.Cliente, contrato.Id);
         var primeiro = titulos[0];
 
-        // Baixa parcial de R$ 100,00: saldo cai, estágio não.
+        // Baixa parcial de R$ 100,00 um dia após o vencimento:
+        // saldo cai, estágio não. Com encargos (tarefa 2.2,
+        // decisão E3), a parcial abate juros de 1 dia (R$ 0,09)
+        // e multa (R$ 5,40) antes do principal: principal
+        // abatido R$ 94,51, saldo de principal R$ 175,49.
         var baixa = await BaixarAsync(
             vendedor.Cliente, primeiro.Id, 10_000, Inicio.AddDays(1));
         baixa.Should().BeOfType<RegistrarBaixaResult.Sucesso>();
@@ -170,7 +174,7 @@ public class ReguaInadimplenciaTests : IDisposable
             vendedor.Cliente, contrato.Id, Inicio.AddDays(15));
         aposParcial.Estagio.Should().Be(4);
         aposParcial.DiasAtraso.Should().Be(15);
-        aposParcial.SaldoTituloQueMandaCentavos.Should().Be(17_000);
+        aposParcial.SaldoTituloQueMandaCentavos.Should().Be(17_549);
         aposParcial.TituloQueMandaId.Should().Be(primeiro.Id);
 
         // Segundo título gerado e também vencido: quem manda
