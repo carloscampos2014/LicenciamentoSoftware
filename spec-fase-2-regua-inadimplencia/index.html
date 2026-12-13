@@ -2001,6 +2001,15 @@
 </tr>
 </tbody>
 </table>
+<blockquote>
+<p><strong>Correção registrada em 13/12/2026 (tarefa 2.6):</strong> conta nova nasce
+com o módulo financeiro <strong>habilitado por padrão</strong> — a flag
+<code>cliente.modulo_financeiro_ativo</code> passa a ter DEFAULT ligado na
+migração V018, substituindo o "desligado por padrão" da tarefa
+0.7/D7 só para contas novas. Contas existentes mantêm o estado
+atual da flag (nenhuma linha é alterada) e a administração da
+plataforma continua podendo desligar por vendedor.</p>
+</blockquote>
 <h2 id="1-contexto-e-objetivo">1. Contexto e objetivo<a class="headerlink" href="#1-contexto-e-objetivo" title="Permanent link">&para;</a></h2>
 <p>A Fase 1 está concluída e em produção (PRs #312 a #318, mergeadas por Carlos, deploys saudáveis): contrato sobre licença existente, título com valor fotografado, baixa manual e estorno com vigência derivada, ampliação/redução de quantidade, resumo do vendedor — tudo atrás da flag por vendedor e provado pela matriz 6 periodicidades × 2 contagens. A <code>configuracao_regua</code> já existe desde a V012, versionada por contrato/vendedor/global e semeada com os prazos da decisão 0.1. E o encanamento da suspensão já funciona desde a tarefa 0.7: flag ligada e título vencido além de <code>dias_ate_suspensao</code>, a validação devolve licença suspensa (HTTP 422) — comportamento que Carlos confirmou manter durante a Fase 1.</p>
 <p><strong>Objetivo da Fase 2:</strong> o atraso vira régua completa. O estágio da licença (0 a vencer, 1 vencido, 2 tolerância, 3 restrito, 4 suspenso, 5 cancelado) é <strong>sempre calculado</strong> a partir dos títulos e dos prazos do contrato, os encargos aparecem abertos em toda tela de cobrança, a validação devolve estágio, vencimento, quantidade e prazo X, e os estágios duros (3, 4 e 5) entram conforme o modo escolhido pelo vendedor no contrato — sugestão pré-selecionada: <strong>confirmação manual</strong>, com motivo na trilha (E2). Renegociar devolve a licença ao estágio normal na hora do registro. Ao final, em teste, uma licença atrasada percorre os estágios 0 a 5 nos prazos da sua periodicidade, a compra única quitada nunca entra na régua e qualquer baixa reverte o estágio imediatamente (marco de saída do cronograma).</p>

@@ -1623,9 +1623,30 @@ antigas não quebram.</p>
 <td><code>mensagem</code></td>
 <td>Mensagem-padrão nos estágios 4 e 5 (<code>Licença suspensa.</code> / <code>Licença cancelada.</code>)</td>
 </tr>
+<tr>
+<td><code>estagioCalculado</code></td>
+<td>Estágio calculado pela régua, antes de confirmação do vendedor (tarefa 2.6)</td>
+</tr>
+<tr>
+<td><code>aguardandoConfirmacao</code></td>
+<td><code>true</code> quando há estágio duro calculado sem o clique do vendedor</td>
+</tr>
+<tr>
+<td><code>efeitoAdiadoEm</code></td>
+<td>Data em que o efeito adiado por fim de semana/feriado passa a valer (<code>AAAA-MM-DD</code>), quando o vendedor ligou o adiamento</td>
+</tr>
 </tbody>
 </table>
-<p>Comportamento por estágio:</p>
+<p>Desde a tarefa 2.6, <code>estagio</code>/<code>statusFinanceiro</code> são o estágio
+<strong>aplicado</strong> — o efeito que já vale. No modo manual (sugestão para
+contratos novos), estágio duro sem confirmação do vendedor não
+suspende nem cancela: a resposta traz o teto aplicado (tolerância ou
+o último estágio confirmado) com <code>estagioCalculado</code> e
+<code>aguardandoConfirmacao: true</code>. No modo automático, aplicado
+acompanha o calculado, exceto o cancelamento (5), que sempre pede
+confirmação: sem ela, devolve <code>suspensa</code> aguardando confirmação, e
+só vira <code>cancelada</code> depois do clique do administrador do vendedor.</p>
+<p>Comportamento por estágio aplicado:</p>
 <ul>
 <li><strong>Estágios 0 a 3 — HTTP 200 com aviso.</strong> A licença valida; os campos
   dizem a pendência e quando ela vira suspensão (<code>proximoMarcoEm</code>),
