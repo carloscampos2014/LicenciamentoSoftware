@@ -227,7 +227,11 @@ public class ValidarLoginFinanceiroTests
 
         var erroSemContrato = JsonSerializer.Serialize(
             ValidacaoErroResponse.De("Licença suspensa.", null), OpcoesJson);
-        erroSemContrato.Should().Be("{\"erro\":\"Licença suspensa.\"}");
+        // O encoder padrão do System.Text.Json escapa o "ç"
+        // como \u00E7 no fio (JSON válido, SDKs leem igual);
+        // é o mesmo corpo de erro de antes do módulo.
+        erroSemContrato.Should().Be(
+            "{\"erro\":\"Licen\\u00E7a suspensa.\"}");
     }
 
     [Fact]
