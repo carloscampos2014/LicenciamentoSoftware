@@ -195,7 +195,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 cancellationToken: ct));
     }
 
-    private async Task<DadosReguaContratoResult?> ObterDadosReguaCoreAsync(
+    private static async Task<DadosReguaContratoResult?> ObterDadosReguaCoreAsync(
         IDbConnection conn, IDbTransaction? transaction,
         Guid idCliente, Guid contratoId, CancellationToken ct)
     {
