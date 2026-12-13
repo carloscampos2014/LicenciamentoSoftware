@@ -175,6 +175,34 @@ Em 25/12, a mesma chamada responde 422:
     usuário não acontece. Baixado o título, a validação seguinte já
     volta a autorizar.
 
+## Efeito por usuário (módulo financeiro)
+
+No contrato por usuário, a fronteira é o status devolvido — a
+plataforma não cadastra usuários do software do vendedor, não tem
+papel para eles e não bloqueia login por conta própria:
+
+- **Estágios 1 a 3 — login permitido.** A validação responde `200`
+  com a pendência (`vencida`, `tolerancia`, `restrita`), os dias de
+  atraso e o prazo X (`prazoXDias`): o software avisa o usuário e
+  deixa entrar.
+- **A partir de X dias — suspensa.** No estágio 4 a resposta é `422`
+  com `statusFinanceiro: "suspensa"` e a mensagem-padrão em
+  `mensagem` (`Licença suspensa.`), para o software do vendedor
+  bloquear o login mostrando essa mensagem. No estágio 5, o mesmo
+  com `cancelada`.
+- **Baixou, volta a permitir.** Quitado o título vencido mais
+  antigo, a validação seguinte já autoriza de novo, sem ninguém
+  mexer na licença nem no usuário.
+
+Exemplo — mensal por usuário, X = 15 dias, título vencido em
+10/12/2026: em 24/12 (14 dias de atraso) o login ainda responde
+`200` com `restrita`; em 25/12 responde `422` com `suspensa` e a
+mensagem-padrão. Se o título for baixado em 25/12, o login seguinte
+já volta a responder `200`.
+
+Sem contrato financeiro, ou com o módulo desligado para o vendedor,
+nada disso se aplica: o login valida como sempre validou.
+
 ## Efeito por instalação (módulo financeiro)
 
 No contrato por instalação, a régua também fecha a porta de

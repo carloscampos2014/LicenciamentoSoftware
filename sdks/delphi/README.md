@@ -93,3 +93,22 @@ end.
 O SDK é uma única unit Pascal (`LicenseManagerSdk.pas`).
 Baixe diretamente de:
 https://github.com/carloscampos2014/LicenciamentoSoftware/releases
+
+## Inadimplência e bloqueio por usuário (módulo financeiro)
+
+Quando a licença tem contrato financeiro e o módulo está ativo para
+o vendedor, a resposta de validação traz campos aditivos de estágio
+da régua de inadimplência (`estagio`, `statusFinanceiro`,
+`vencimento`, `quantidadeContratada`, `prazoXDias`, `diasAtraso`,
+`proximoMarcoEm`, `mensagem`). Nos estágios 1 a 3 a resposta é
+`200` com a pendência — login permitido, aviso é com a sua
+aplicação. A partir do prazo X (estágio 4), a resposta é `422` com
+`statusFinanceiro: "suspensa"` e a mensagem-padrão em `mensagem`.
+
+A plataforma devolve o status; ela não cadastra usuários nem
+bloqueia login por conta própria. **Bloquear o login após X dias,
+mostrando `mensagem`, é comportamento da sua integração** ao ler
+`suspensa`/`cancelada` (ou o `422`) — sem essa leitura, o bloqueio
+por usuário não acontece. Baixado o título vencido, a validação
+seguinte já volta a autorizar. Detalhes e exemplos na documentação
+da API de validação (`docs/api-validacao.md` no repositório).
