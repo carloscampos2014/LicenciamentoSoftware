@@ -1,3 +1,5 @@
+using LicenciamentoSoftware.Domain.ValueObjects;
+
 namespace LicenciamentoSoftware.Application.Licenca.Abstractions;
 
 // UUIDs dos tipos de licença (seed V001)
@@ -37,6 +39,26 @@ public sealed record LicencaValidacaoInfo(
     bool LicencaSuspensaFinanceiro = false);
 
 /// <summary>
+/// Dados crus da régua do contrato financeiro da licença
+/// (spec Fase 2, tarefa 2.3): status e quantidade contratada
+/// do contrato, prazos vigentes da configuracao_regua
+/// (contrato, depois vendedor, depois global — a mesma
+/// resolução da suspensão desde a tarefa 0.7) e os títulos
+/// abertos com saldo de principal. É a entrada do cálculo
+/// puro de domínio; estágio nenhum vem gravado daqui
+/// (decisão E1).
+/// </summary>
+public sealed record DadosReguaValidacao(
+    string StatusContrato,
+    int QuantidadeContratada,
+    int DiasCarencia,
+    int DiasAteRestrito,
+    int DiasAteSuspensao,
+    int PrazoXDias,
+    int DiasAteCancelamento,
+    IReadOnlyList<TituloAbertoRegua> TitulosAbertos);
+
+/// <summary>
 /// Porta de leitura enriquecida para o fluxo de validação de licença.
 /// Consolida licença + tipo + detalhe em uma única roundtrip ao banco.
 /// </summary>
@@ -47,6 +69,20 @@ public interface IValidacaoLicencaRepository
     /// Retorna <c>null</c> se a licença não existir.
     /// </summary>
     Task<LicencaValidacaoInfo?> BuscarParaValidacaoAsync(
+        Guid idLicenca,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Busca os dados da régua do contrato financeiro ligado à
+    /// licença (tarefa 2.3, decisão E6). Retorna <c>null</c>
+    /// quando a licença não tem contrato financeiro ou os
+    /// prazos não são legíveis — nesse caso a validação
+    /// responde exatamente como antes do módulo, sem os
+    /// campos aditivos. Só é chamado com a flag do vendedor
+    /// ligada; com a flag desligada, nenhum estágio vaza
+    /// (T2.3.3).
+    /// </summary>
+    Task<DadosReguaValidacao?> BuscarReguaFinanceiraAsync(
         Guid idLicenca,
         CancellationToken ct = default);
 }

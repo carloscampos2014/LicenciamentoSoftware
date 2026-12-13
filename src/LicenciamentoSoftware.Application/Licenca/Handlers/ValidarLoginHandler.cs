@@ -67,11 +67,36 @@ public sealed class ValidarLoginHandler
             return new ValidarLoginResult.LicencaInativa();
         }
 
-        // Módulo financeiro (Fase 0, tarefa 0.7): só interfere com a flag
-        // do vendedor ligada e a licença suspensa pela régua do contrato
-        // ativo. Com a flag desligada, o resultado é idêntico ao de hoje.
-        if (licenca.ModuloFinanceiroAtivo && licenca.LicencaSuspensaFinanceiro)
+        // Módulo financeiro (tarefa 2.3, decisão E6): com a flag
+        // do vendedor ligada e contrato financeiro, a resposta
+        // ganha estágio, vencimento, quantidade contratada,
+        // prazo X, dias de atraso e próximo marco. Estágios 0 a
+        // 3 validam com aviso; 422 só em suspenso (4) e
+        // cancelado (5), com a mensagem-padrão. Sem contrato ou
+        // com a flag desligada, o resultado é idêntico ao de
+        // antes do módulo (T2.3.1/T2.3.3). O efeito acompanha o
+        // estágio calculado, como a suspensão automática desde
+        // a tarefa 0.7; a confirmação do vendedor é a 2.6.
+        var financeiro = await StatusFinanceiroValidacao.ObterAsync(
+            _validacaoRepo, licenca, _clock.UtcNow, ct);
+        if (financeiro is { Estagio: >= 4 })
         {
+            var cancelada = financeiro.Estagio >= 5;
+            await GravarLogAsync(command.IdLicenca, TipoOperacaoValidacao.Login, "erro",
+                cancelada
+                    ? MotivoErroValidacao.LicencaCancelada
+                    : MotivoErroValidacao.LicencaSuspensa,
+                command.IpOrigem, ct);
+            return cancelada
+                ? new ValidarLoginResult.LicencaCancelada(financeiro)
+                : new ValidarLoginResult.LicencaSuspensa(financeiro);
+        }
+        if (financeiro is null
+            && licenca.ModuloFinanceiroAtivo
+            && licenca.LicencaSuspensaFinanceiro)
+        {
+            // Contrato sem régua legível: mantém a suspensão
+            // automática da tarefa 0.7, sem campos aditivos.
             await GravarLogAsync(command.IdLicenca, TipoOperacaoValidacao.Login, "erro",
                 MotivoErroValidacao.LicencaSuspensa, command.IpOrigem, ct);
             return new ValidarLoginResult.LicencaSuspensa();
@@ -81,12 +106,12 @@ public sealed class ValidarLoginHandler
         {
             await GravarLogAsync(command.IdLicenca, TipoOperacaoValidacao.Login, "sucesso",
                 null, command.IpOrigem, ct);
-            return new ValidarLoginResult.Sucesso(IdSessao: null);
+            return new ValidarLoginResult.Sucesso(IdSessao: null, financeiro);
         }
 
         if (licenca.IdTipoLicenca == TiposLicencaIds.Periodo)
         {
-            var r = ValidarPeriodo(licenca);
+            var r = ValidarPeriodo(licenca, financeiro);
             var motivo = r is ValidarLoginResult.LicencaExpirada ? MotivoErroValidacao.LicencaExpirada : null;
             await GravarLogAsync(command.IdLicenca, TipoOperacaoValidacao.Login,
                 motivo is null ? "sucesso" : "erro", motivo, command.IpOrigem, ct);
@@ -95,25 +120,29 @@ public sealed class ValidarLoginHandler
 
         if (licenca.IdTipoLicenca == TiposLicencaIds.Usuarios)
             return await ValidarUsuariosAsync(licenca, command.IdentificadorUsuario,
-                command.IpOrigem, ct);
+                command.IpOrigem, financeiro, ct);
 
         await GravarLogAsync(command.IdLicenca, TipoOperacaoValidacao.Login, "erro",
             MotivoErroValidacao.InstalacaoInvalida, command.IpOrigem, ct);
         return new ValidarLoginResult.TipoLicencaIncompativel(
-            "Licença Por Instalação não suporta validação de login. Use o endpoint POST /validacao/instalacao.");
+            "Licença Por Instalação não suporta validação de login. Use o endpoint POST /validacao/instalacao.",
+            financeiro);
     }
 
-    private ValidarLoginResult ValidarPeriodo(LicencaValidacaoInfo licenca)
+    private ValidarLoginResult ValidarPeriodo(
+        LicencaValidacaoInfo licenca,
+        StatusFinanceiroValidacao? financeiro)
     {
         if (licenca.DataFim is null || licenca.DataFim.Value < _clock.UtcNow)
-            return new ValidarLoginResult.LicencaExpirada();
-        return new ValidarLoginResult.Sucesso(IdSessao: null);
+            return new ValidarLoginResult.LicencaExpirada(financeiro);
+        return new ValidarLoginResult.Sucesso(IdSessao: null, financeiro);
     }
 
     private async Task<ValidarLoginResult> ValidarUsuariosAsync(
         LicencaValidacaoInfo licenca,
         string identificadorUsuario,
         string? ipOrigem,
+        StatusFinanceiroValidacao? financeiro,
         CancellationToken ct)
     {
         var quantidadeMaxima     = licenca.QuantidadeMaximaUsuarios!.Value;
@@ -128,7 +157,7 @@ public sealed class ValidarLoginHandler
                 await _uow.RollbackAsync(ct);
                 await GravarLogAsync(licenca.Id, TipoOperacaoValidacao.Login, "erro",
                     MotivoErroValidacao.LimiteExcedido, ipOrigem, ct);
-                return new ValidarLoginResult.LimiteUsuariosAtingido(quantidadeMaxima);
+                return new ValidarLoginResult.LimiteUsuariosAtingido(quantidadeMaxima, financeiro);
             }
 
             var sessoesDoUsuario = await _sessaoRepo.ContarAtivasPorUsuarioAsync(
@@ -138,7 +167,7 @@ public sealed class ValidarLoginHandler
                 await _uow.RollbackAsync(ct);
                 await GravarLogAsync(licenca.Id, TipoOperacaoValidacao.Login, "erro",
                     MotivoErroValidacao.LimiteExcedido, ipOrigem, ct);
-                return new ValidarLoginResult.LimiteSessionsPorUsuarioAtingido(maxSessoesPorUsuario);
+                return new ValidarLoginResult.LimiteSessionsPorUsuarioAtingido(maxSessoesPorUsuario, financeiro);
             }
 
             Domain.Entities.LicencaSessao sessao;
@@ -154,7 +183,7 @@ public sealed class ValidarLoginHandler
 
             await GravarLogAsync(licenca.Id, TipoOperacaoValidacao.Login, "sucesso",
                 null, ipOrigem, ct);
-            return new ValidarLoginResult.Sucesso(IdSessao: sessao.Id);
+            return new ValidarLoginResult.Sucesso(IdSessao: sessao.Id, financeiro);
         }
         catch { await _uow.RollbackAsync(ct); throw; }
     }

@@ -92,33 +92,43 @@ public sealed class ValidacaoController : ControllerBase
         return resultado switch
         {
             ValidarLoginResult.Sucesso s =>
-                Ok(new { Autorizado = true, IdSessao = s.IdSessao }),
+                Ok(ValidacaoLoginResponse.De(s)),
 
             ValidarLoginResult.Invalido i =>
                 UnprocessableEntity(new { Erros = i.Erros }),
 
             ValidarLoginResult.LicencaNaoEncontrada =>
-                NotFound(new { Erro = "Licença não encontrada." }),
+                NotFound(ValidacaoErroResponse.De("Licença não encontrada.", null)),
 
             ValidarLoginResult.LicencaInativa =>
-                UnprocessableEntity(new { Erro = "Licença inativa." }),
+                UnprocessableEntity(ValidacaoErroResponse.De("Licença inativa.", null)),
 
-            ValidarLoginResult.LicencaSuspensa =>
-                UnprocessableEntity(new { Erro = "Licença suspensa." }),
+            ValidarLoginResult.LicencaSuspensa s =>
+                UnprocessableEntity(ValidacaoErroResponse.De(
+                    StatusFinanceiroValidacao.MensagemLicencaSuspensa, s.Financeiro)),
 
-            ValidarLoginResult.LicencaExpirada =>
-                UnprocessableEntity(new { Erro = "Licença expirada. Renove o período para continuar." }),
+            ValidarLoginResult.LicencaCancelada c =>
+                UnprocessableEntity(ValidacaoErroResponse.De(
+                    StatusFinanceiroValidacao.MensagemLicencaCancelada, c.Financeiro)),
+
+            ValidarLoginResult.LicencaExpirada e =>
+                UnprocessableEntity(ValidacaoErroResponse.De(
+                    "Licença expirada. Renove o período para continuar.", e.Financeiro)),
 
             ValidarLoginResult.LimiteUsuariosAtingido l =>
                 StatusCode(StatusCodes.Status429TooManyRequests,
-                    new { Erro = $"Limite de {l.QuantidadeMaxima} usuário(s) simultâneo(s) atingido." }),
+                    ValidacaoErroResponse.De(
+                        $"Limite de {l.QuantidadeMaxima} usuário(s) simultâneo(s) atingido.",
+                        l.Financeiro)),
 
             ValidarLoginResult.LimiteSessionsPorUsuarioAtingido l =>
                 StatusCode(StatusCodes.Status429TooManyRequests,
-                    new { Erro = $"Limite de {l.MaxSessoesPorUsuario} sessão(ões) por usuário atingido." }),
+                    ValidacaoErroResponse.De(
+                        $"Limite de {l.MaxSessoesPorUsuario} sessão(ões) por usuário atingido.",
+                        l.Financeiro)),
 
             ValidarLoginResult.TipoLicencaIncompativel t =>
-                UnprocessableEntity(new { Erro = t.Motivo }),
+                UnprocessableEntity(ValidacaoErroResponse.De(t.Motivo, t.Financeiro)),
 
             _ => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
@@ -223,29 +233,37 @@ public sealed class ValidacaoController : ControllerBase
         return resultado switch
         {
             ValidarInstalacaoResult.Sucesso s =>
-                Ok(new { Autorizado = true, IdInstalacao = s.IdInstalacao, JaRegistrada = s.JaRegistrada }),
+                Ok(ValidacaoInstalacaoResponse.De(s)),
 
             ValidarInstalacaoResult.Invalido i =>
                 UnprocessableEntity(new { Erros = i.Erros }),
 
             ValidarInstalacaoResult.LicencaNaoEncontrada =>
-                NotFound(new { Erro = "Licença não encontrada." }),
+                NotFound(ValidacaoErroResponse.De("Licença não encontrada.", null)),
 
             ValidarInstalacaoResult.LicencaInativa =>
-                UnprocessableEntity(new { Erro = "Licença inativa." }),
+                UnprocessableEntity(ValidacaoErroResponse.De("Licença inativa.", null)),
 
-            ValidarInstalacaoResult.LicencaSuspensa =>
-                UnprocessableEntity(new { Erro = "Licença suspensa." }),
+            ValidarInstalacaoResult.LicencaSuspensa s =>
+                UnprocessableEntity(ValidacaoErroResponse.De(
+                    StatusFinanceiroValidacao.MensagemLicencaSuspensa, s.Financeiro)),
 
-            ValidarInstalacaoResult.LicencaExpirada =>
-                UnprocessableEntity(new { Erro = "Licença expirada. Renove o período para continuar." }),
+            ValidarInstalacaoResult.LicencaCancelada c =>
+                UnprocessableEntity(ValidacaoErroResponse.De(
+                    StatusFinanceiroValidacao.MensagemLicencaCancelada, c.Financeiro)),
+
+            ValidarInstalacaoResult.LicencaExpirada e =>
+                UnprocessableEntity(ValidacaoErroResponse.De(
+                    "Licença expirada. Renove o período para continuar.", e.Financeiro)),
 
             ValidarInstalacaoResult.LimiteInstalacoesAtingido l =>
                 StatusCode(StatusCodes.Status429TooManyRequests,
-                    new { Erro = $"Limite de {l.QuantidadeMaxima} instalação(ões) atingido." }),
+                    ValidacaoErroResponse.De(
+                        $"Limite de {l.QuantidadeMaxima} instalação(ões) atingido.",
+                        l.Financeiro)),
 
             ValidarInstalacaoResult.TipoLicencaIncompativel t =>
-                UnprocessableEntity(new { Erro = t.Motivo }),
+                UnprocessableEntity(ValidacaoErroResponse.De(t.Motivo, t.Financeiro)),
 
             _ => Problem("Ocorreu um erro inesperado. Tente novamente mais tarde.", statusCode: 500, title: "Erro interno do servidor"),
         };
@@ -385,3 +403,123 @@ public sealed record ValidarInstalacaoRequest(
     Guid IdLicenca,
     string IdentificadorMaquina);
 
+
+// =========================================================================
+// Response DTOs — campos financeiros aditivos (tarefa 2.3, decisão E6)
+// =========================================================================
+
+/// <summary>
+/// Campos do status financeiro na resposta de validação
+/// (decisão E6): presentes só quando há contrato financeiro
+/// com a flag do vendedor ligada. Sem contrato, todos vêm
+/// nulos e são omitidos do JSON — o corpo fica idêntico ao
+/// anterior ao módulo (T2.3.1), e SDKs antigos não quebram.
+/// Nomes em português, serializados em camelCase como o
+/// restante da API: estagio, statusFinanceiro, vencimento,
+/// quantidadeContratada, prazoXDias, diasAtraso,
+/// proximoMarcoEm e mensagem (só nos estágios 4 e 5).
+/// Datas sem hora, no formato AAAA-MM-DD.
+/// </summary>
+public abstract record ValidacaoFinanceiroResponse
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Estagio { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? StatusFinanceiro { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? Vencimento { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? QuantidadeContratada { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PrazoXDias { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DiasAtraso { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? ProximoMarcoEm { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Mensagem { get; private set; }
+
+    protected void PreencherFinanceiro(StatusFinanceiroValidacao? financeiro)
+    {
+        if (financeiro is null)
+            return;
+        Estagio = financeiro.Estagio;
+        StatusFinanceiro = financeiro.StatusFinanceiro;
+        Vencimento = financeiro.Vencimento is { } vencimento
+            ? DateOnly.FromDateTime(vencimento)
+            : null;
+        QuantidadeContratada = financeiro.QuantidadeContratada;
+        PrazoXDias = financeiro.PrazoXDias;
+        DiasAtraso = financeiro.DiasAtraso;
+        ProximoMarcoEm = financeiro.ProximoMarcoEm is { } marco
+            ? DateOnly.FromDateTime(marco)
+            : null;
+        Mensagem = financeiro.Mensagem;
+    }
+}
+
+/// <summary>Resposta 200 de POST /api/validacao/login.</summary>
+public sealed record ValidacaoLoginResponse : ValidacaoFinanceiroResponse
+{
+    public bool Autorizado { get; init; }
+    public Guid? IdSessao { get; init; }
+
+    public static ValidacaoLoginResponse De(ValidarLoginResult.Sucesso sucesso)
+    {
+        var resposta = new ValidacaoLoginResponse
+        {
+            Autorizado = true,
+            IdSessao = sucesso.IdSessao,
+        };
+        resposta.PreencherFinanceiro(sucesso.Financeiro);
+        return resposta;
+    }
+}
+
+/// <summary>Resposta 200 de POST /api/validacao/instalacao.</summary>
+public sealed record ValidacaoInstalacaoResponse : ValidacaoFinanceiroResponse
+{
+    public bool Autorizado { get; init; }
+    public Guid IdInstalacao { get; init; }
+    public bool JaRegistrada { get; init; }
+
+    public static ValidacaoInstalacaoResponse De(
+        ValidarInstalacaoResult.Sucesso sucesso)
+    {
+        var resposta = new ValidacaoInstalacaoResponse
+        {
+            Autorizado = true,
+            IdInstalacao = sucesso.IdInstalacao,
+            JaRegistrada = sucesso.JaRegistrada,
+        };
+        resposta.PreencherFinanceiro(sucesso.Financeiro);
+        return resposta;
+    }
+}
+
+/// <summary>
+/// Corpo de erro da validação: o campo erro de sempre, mais
+/// os campos financeiros aditivos quando há contrato com a
+/// flag ligada. Nos estágios 4 e 5, erro e mensagem trazem a
+/// mensagem-padrão ("Licença suspensa." / "Licença
+/// cancelada.") para o software do vendedor mostrar.
+/// </summary>
+public sealed record ValidacaoErroResponse : ValidacaoFinanceiroResponse
+{
+    public string Erro { get; init; } = string.Empty;
+
+    public static ValidacaoErroResponse De(
+        string erro, StatusFinanceiroValidacao? financeiro)
+    {
+        var resposta = new ValidacaoErroResponse { Erro = erro };
+        resposta.PreencherFinanceiro(financeiro);
+        return resposta;
+    }
+}

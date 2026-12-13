@@ -72,11 +72,35 @@ public sealed class ValidarInstalacaoHandler
             return new ValidarInstalacaoResult.LicencaInativa();
         }
 
-        // Módulo financeiro (Fase 0, tarefa 0.7): só interfere com a flag
-        // do vendedor ligada e a licença suspensa pela régua do contrato
-        // ativo. Com a flag desligada, o resultado é idêntico ao de hoje.
-        if (licenca.ModuloFinanceiroAtivo && licenca.LicencaSuspensaFinanceiro)
+        // Módulo financeiro (tarefa 2.3, decisão E6): com a flag
+        // do vendedor ligada e contrato financeiro, a resposta
+        // ganha estágio, vencimento, quantidade contratada,
+        // prazo X, dias de atraso e próximo marco. Estágios 0 a
+        // 3 validam com aviso; 422 só em suspenso (4) e
+        // cancelado (5), com a mensagem-padrão. Sem contrato ou
+        // com a flag desligada, o resultado é idêntico ao de
+        // antes do módulo (T2.3.1/T2.3.3). A recusa de
+        // instalação nova a partir da tolerância é a tarefa 2.4.
+        var financeiro = await StatusFinanceiroValidacao.ObterAsync(
+            _validacaoRepo, licenca, _clock.UtcNow, ct);
+        if (financeiro is { Estagio: >= 4 })
         {
+            var cancelada = financeiro.Estagio >= 5;
+            await GravarLogAsync(command.IdLicenca, "erro",
+                cancelada
+                    ? MotivoErroValidacao.LicencaCancelada
+                    : MotivoErroValidacao.LicencaSuspensa,
+                command.IpOrigem, ct);
+            return cancelada
+                ? new ValidarInstalacaoResult.LicencaCancelada(financeiro)
+                : new ValidarInstalacaoResult.LicencaSuspensa(financeiro);
+        }
+        if (financeiro is null
+            && licenca.ModuloFinanceiroAtivo
+            && licenca.LicencaSuspensaFinanceiro)
+        {
+            // Contrato sem régua legível: mantém a suspensão
+            // automática da tarefa 0.7, sem campos aditivos.
             await GravarLogAsync(command.IdLicenca, "erro",
                 MotivoErroValidacao.LicencaSuspensa, command.IpOrigem, ct);
             return new ValidarInstalacaoResult.LicencaSuspensa();
@@ -88,7 +112,8 @@ public sealed class ValidarInstalacaoHandler
             await GravarLogAsync(command.IdLicenca, "erro",
                 MotivoErroValidacao.InstalacaoInvalida, command.IpOrigem, ct);
             return new ValidarInstalacaoResult.TipoLicencaIncompativel(
-                "Esta licença não é do tipo Por Instalação. Use o endpoint POST /validacao/login.");
+                "Esta licença não é do tipo Por Instalação. Use o endpoint POST /validacao/login.",
+                financeiro);
         }
 
         // 4. Verificar expiração de período
@@ -96,7 +121,7 @@ public sealed class ValidarInstalacaoHandler
         {
             await GravarLogAsync(command.IdLicenca, "erro",
                 MotivoErroValidacao.LicencaExpirada, command.IpOrigem, ct);
-            return new ValidarInstalacaoResult.LicencaExpirada();
+            return new ValidarInstalacaoResult.LicencaExpirada(financeiro);
         }
 
         var quantidadeMaxima = licenca.QuantidadeMaximaInstalacoes!.Value;
@@ -116,7 +141,7 @@ public sealed class ValidarInstalacaoHandler
                 // Atualiza última validação fora da transação (fire-and-forget seguro)
                 _ = AtualizarUltimaValidacaoSafeAsync(existente.Id, ct);
                 await GravarLogAsync(command.IdLicenca, "sucesso", null, command.IpOrigem, ct);
-                return new ValidarInstalacaoResult.Sucesso(existente.Id, JaRegistrada: true);
+                return new ValidarInstalacaoResult.Sucesso(existente.Id, JaRegistrada: true, financeiro);
             }
 
             // 5b. Verificar limite
@@ -126,7 +151,7 @@ public sealed class ValidarInstalacaoHandler
                 await _uow.RollbackAsync(ct);
                 await GravarLogAsync(command.IdLicenca, "erro",
                     MotivoErroValidacao.LimiteExcedido, command.IpOrigem, ct);
-                return new ValidarInstalacaoResult.LimiteInstalacoesAtingido(quantidadeMaxima);
+                return new ValidarInstalacaoResult.LimiteInstalacoesAtingido(quantidadeMaxima, financeiro);
             }
 
             // 5c. Registrar nova instalação
@@ -148,7 +173,7 @@ public sealed class ValidarInstalacaoHandler
             // Atualiza última validação imediatamente após inserção
             _ = AtualizarUltimaValidacaoSafeAsync(instalacao.Id, ct);
             await GravarLogAsync(command.IdLicenca, "sucesso", null, command.IpOrigem, ct);
-            return new ValidarInstalacaoResult.Sucesso(instalacao.Id, JaRegistrada: false);
+            return new ValidarInstalacaoResult.Sucesso(instalacao.Id, JaRegistrada: false, financeiro);
         }
         catch
         {
