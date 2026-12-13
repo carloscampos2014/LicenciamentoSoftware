@@ -71,13 +71,14 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
 
     private static async Task<List<LinhaLancamento>> ObterLancamentosAsync(
         System.Data.IDbConnection conn, Guid[] tituloIds,
-        CancellationToken ct)
+        CancellationToken ct, IDbTransaction? transaction = null)
     {
         if (tituloIds.Length == 0)
             return [];
         var itens = await conn.QueryAsync<LinhaLancamento>(
             new CommandDefinition(SqlLancamentos,
-                new { Ids = tituloIds }, cancellationToken: ct));
+                new { Ids = tituloIds }, transaction: transaction,
+                cancellationToken: ct));
         return itens.AsList();
     }
 
@@ -114,6 +115,90 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     public async Task<DadosReguaContratoResult?> ObterDadosReguaAsync(
         Guid idCliente, Guid contratoId, CancellationToken ct = default)
     {
+        using var conn = _factory.CreateConnection();
+        return await ObterDadosReguaCoreAsync(
+            conn, null, idCliente, contratoId, ct);
+    }
+
+    public async Task<DadosReguaContratoResult?>
+        ObterDadosReguaTransacaoAsync(
+            IDbConnection connection, IDbTransaction transaction,
+            Guid idCliente, Guid contratoId,
+            CancellationToken ct = default)
+        => await ObterDadosReguaCoreAsync(
+            connection, transaction, idCliente, contratoId, ct);
+
+    /// <summary>
+    /// Contratos do vendedor para a lista de inadimplência
+    /// (tarefa 2.6): mesma leitura da régua de cada contrato —
+    /// calculado/aplicado são derivados no handler.
+    /// </summary>
+    public async Task<IReadOnlyList<DadosReguaContratoResult>>
+        ListarDadosReguaContratosAsync(
+            Guid idCliente, CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT id FROM contrato
+            WHERE id_cliente = @IdCliente AND status <> 'encerrado'
+            ORDER BY criado_em
+            """;
+        using var conn = _factory.CreateConnection();
+        var ids = (await conn.QueryAsync<Guid>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente },
+                cancellationToken: ct))).AsList();
+        var itens = new List<DadosReguaContratoResult>();
+        foreach (var contratoId in ids)
+        {
+            var dados = await ObterDadosReguaAsync(
+                idCliente, contratoId, ct);
+            if (dados is not null)
+                itens.Add(dados);
+        }
+        return itens;
+    }
+
+    /// <summary>
+    /// Dados do cancelamento confirmado (tarefa 2.6, E5):
+    /// política de devolução, horizonte do contrato e principal
+    /// já baixado líquido de estornos, para a devolução
+    /// proporcional registrada. Tenant-scoped.
+    /// </summary>
+    public async Task<DadosCancelamentoResult?>
+        ObterDadosCancelamentoAsync(
+            Guid idCliente, Guid contratoId,
+            CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT c.tipo                AS "Tipo",
+                   c.periodicidade       AS "Periodicidade",
+                   c.numero_parcelas     AS "NumeroParcelas",
+                   c.data_inicio::timestamp AS "DataInicio",
+                   c.politica_devolucao  AS "PoliticaDevolucao",
+                   COALESCE((SELECT SUM(COALESCE(
+                       CASE WHEN b.tipo = 'estorno'
+                            THEN -b.valor_principal_centavos
+                            ELSE b.valor_principal_centavos END,
+                       b.valor_centavos))
+                       FROM baixa b
+                       JOIN titulo t ON t.id = b.titulo_id
+                       WHERE t.contrato_id = c.id), 0)::bigint
+                                         AS "TotalPagoPrincipalCentavos"
+            FROM contrato c
+            WHERE c.id = @ContratoId AND c.id_cliente = @IdCliente
+            LIMIT 1
+            """;
+        using var conn = _factory.CreateConnection();
+        return await conn.QueryFirstOrDefaultAsync<DadosCancelamentoResult>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, ContratoId = contratoId },
+                cancellationToken: ct));
+    }
+
+    private async Task<DadosReguaContratoResult?> ObterDadosReguaCoreAsync(
+        IDbConnection conn, IDbTransaction? transaction,
+        Guid idCliente, Guid contratoId, CancellationToken ct)
+    {
         const string sqlContrato = """
             SELECT c.status                    AS "StatusContrato",
                    cr.dias_carencia            AS "DiasCarencia",
@@ -124,8 +209,26 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    c.modo_aplicacao_estagios   AS "ModoAplicacaoEstagios",
                    c.adiar_efeito_fim_semana   AS "AdiarEfeitoFimSemana",
                    cr.multa_percentual         AS "MultaPercentual",
-                   cr.juros_mensal_percentual  AS "JurosMensalPercentual"
+                   cr.juros_mensal_percentual  AS "JurosMensalPercentual",
+                   ce.estagio                  AS "EstagioConfirmado",
+                   ce.id                       AS "ConfirmacaoId",
+                   ce.confirmado_em            AS "ConfirmadoEm",
+                   ce.motivo                   AS "ConfirmacaoMotivo",
+                   c.cliente_nome              AS "ClienteNome",
+                   a.titulo                    AS "AplicativoTitulo",
+                   ce.devolucao_proporcional_centavos
+                                               AS "DevolucaoProporcionalCentavos"
             FROM contrato c
+            LEFT JOIN licenca l   ON l.id = c.licenca_id
+            LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
+            LEFT JOIN LATERAL (
+                SELECT id, estagio, confirmado_em, motivo,
+                       devolucao_proporcional_centavos
+                FROM confirmacao_estagio
+                WHERE contrato_id = c.id AND encerrado_em IS NULL
+                ORDER BY confirmado_em DESC
+                LIMIT 1
+            ) ce ON TRUE
             LEFT JOIN LATERAL (
                 SELECT dias_carencia, dias_ate_restrito,
                        dias_ate_suspensao, prazo_x_dias,
@@ -156,11 +259,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                   > 0
             ORDER BY t.vencimento, t.numero
             """;
-        using var conn = _factory.CreateConnection();
         var linha = await conn.QueryFirstOrDefaultAsync<LinhaDadosRegua>(
             new CommandDefinition(sqlContrato,
                 new { IdCliente = idCliente, ContratoId = contratoId },
-                cancellationToken: ct));
+                transaction: transaction, cancellationToken: ct));
         if (linha is null
             || linha.DiasCarencia is null
             || linha.DiasAteRestrito is null
@@ -174,10 +276,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         var titulos = (await conn.QueryAsync<TituloAbertoRegua>(
             new CommandDefinition(sqlTitulos,
                 new { ContratoId = contratoId },
-                cancellationToken: ct))).AsList();
+                transaction: transaction, cancellationToken: ct))).AsList();
 
         var lancamentos = await ObterLancamentosAsync(
-            conn, titulos.Select(t => t.Id).ToArray(), ct);
+            conn, titulos.Select(t => t.Id).ToArray(), ct, transaction);
 
         return new DadosReguaContratoResult(
             linha.StatusContrato,
@@ -197,7 +299,15 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                     new LancamentoEncargos(
                         l.Data, l.JurosCentavos, l.MultaCentavos,
                         l.PrincipalCentavos)))
-                .ToList());
+                .ToList(),
+            linha.EstagioConfirmado,
+            linha.ConfirmacaoId,
+            linha.ConfirmadoEm,
+            linha.ConfirmacaoMotivo,
+            contratoId,
+            linha.ClienteNome,
+            linha.AplicativoTitulo,
+            linha.DevolucaoProporcionalCentavos);
     }
 
     // Público porque o Dapper materializa por reflexão de outro
@@ -214,7 +324,14 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         string ModoAplicacaoEstagios,
         bool AdiarEfeitoFimSemana,
         decimal? MultaPercentual,
-        decimal? JurosMensalPercentual);
+        decimal? JurosMensalPercentual,
+        int? EstagioConfirmado,
+        Guid? ConfirmacaoId,
+        DateTime? ConfirmadoEm,
+        string? ConfirmacaoMotivo,
+        string? ClienteNome,
+        string? AplicativoTitulo,
+        long? DevolucaoProporcionalCentavos);
 
     public async Task<IReadOnlyList<ReguaSugestaoResult>> ListarReguaGlobalAsync(
         CancellationToken ct = default)
@@ -224,7 +341,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    dias_carencia    AS "DiasCarencia",
                    dias_ate_restrito AS "DiasAteRestrito",
                    dias_ate_suspensao AS "DiasAteSuspensao",
-                   prazo_x_dias     AS "PrazoXDias"
+                   prazo_x_dias     AS "PrazoXDias",
+                   dias_ate_cancelamento AS "DiasAteCancelamento",
+                   multa_percentual AS "MultaPercentual",
+                   juros_mensal_percentual AS "JurosMensalPercentual"
             FROM configuracao_regua
             WHERE contrato_id IS NULL
               AND id_cliente IS NULL
@@ -246,7 +366,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    dias_carencia    AS "DiasCarencia",
                    dias_ate_restrito AS "DiasAteRestrito",
                    dias_ate_suspensao AS "DiasAteSuspensao",
-                   prazo_x_dias     AS "PrazoXDias"
+                   prazo_x_dias     AS "PrazoXDias",
+                   dias_ate_cancelamento AS "DiasAteCancelamento",
+                   multa_percentual AS "MultaPercentual",
+                   juros_mensal_percentual AS "JurosMensalPercentual"
             FROM configuracao_regua
             WHERE contrato_id IS NULL
               AND id_cliente IS NULL
@@ -436,14 +559,26 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                                   WHERE t.contrato_id = c.id
                                     AND t.status <> 'baixado')
                    ))                          AS "LicencaProvisoria",
-                   c.quantidade_pendente       AS "QuantidadePendente"
+                   c.quantidade_pendente       AS "QuantidadePendente",
+                   c.modo_aplicacao_estagios   AS "ModoAplicacaoEstagios",
+                   c.adiar_efeito_fim_semana   AS "AdiarEfeitoFimSemana",
+                   cr.dias_ate_cancelamento    AS "ReguaDiasAteCancelamento",
+                   cr.multa_percentual         AS "ReguaMultaPercentual",
+                   cr.juros_mensal_percentual  AS "ReguaJurosMensalPercentual",
+                   (SELECT ce.devolucao_proporcional_centavos
+                    FROM confirmacao_estagio ce
+                    WHERE ce.contrato_id = c.id AND ce.estagio = 5
+                    ORDER BY ce.confirmado_em DESC
+                    LIMIT 1)                   AS "DevolucaoProporcionalCentavos"
             FROM contrato c
             LEFT JOIN licenca l        ON l.id = c.licenca_id
             LEFT JOIN aplicacao a      ON a.id = l.id_aplicativo
             LEFT JOIN licenca_periodo lp ON lp.licenca_id = l.id
             LEFT JOIN LATERAL (
                 SELECT dias_carencia, dias_ate_restrito,
-                       dias_ate_suspensao, prazo_x_dias
+                       dias_ate_suspensao, prazo_x_dias,
+                       dias_ate_cancelamento, multa_percentual,
+                       juros_mensal_percentual
                 FROM configuracao_regua
                 WHERE contrato_id = c.id
                   AND (vigencia_fim IS NULL OR vigencia_fim >= CURRENT_DATE)
@@ -485,7 +620,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
 
     public async Task InserirContratoAsync(
         IDbConnection connection, IDbTransaction transaction,
-        Contrato contrato, CancellationToken ct = default)
+        Contrato contrato, CancellationToken ct = default,
+        string modoAplicacaoEstagios = "manual",
+        bool adiarEfeitoFimSemana = false)
     {
         const string sql = """
             INSERT INTO contrato
@@ -497,7 +634,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                  periodo_teste_dias, numero_parcelas,
                  gerar_primeiro_titulo_automatico, politica_pos_quitacao,
                  regra_ampliacao, regra_transferencia, politica_devolucao,
-                 referencia_fiscal, status, criado_em)
+                 referencia_fiscal, status, criado_em,
+                 modo_aplicacao_estagios, adiar_efeito_fim_semana)
             VALUES
                 (@Id, @IdCliente, @ClienteFinalId, @ClienteNome,
                  @ClienteDocumento, @ClienteContato, @LicencaId, @Tipo,
@@ -507,11 +645,33 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                  @PeriodoTesteDias, @NumeroParcelas,
                  @GerarPrimeiroTituloAutomatico, @PoliticaPosQuitacao,
                  @RegraAmpliacao, @RegraTransferencia, @PoliticaDevolucao,
-                 @ReferenciaFiscal, @Status, @CriadoEm)
+                 @ReferenciaFiscal, @Status, @CriadoEm,
+                 @ModoAplicacaoEstagios, @AdiarEfeitoFimSemana)
             """;
         try
         {
-            await connection.ExecuteAsync(new CommandDefinition(sql, contrato,
+            await connection.ExecuteAsync(new CommandDefinition(sql,
+                new
+                {
+                    contrato.Id, contrato.IdCliente,
+                    contrato.ClienteFinalId, contrato.ClienteNome,
+                    contrato.ClienteDocumento, contrato.ClienteContato,
+                    contrato.LicencaId, contrato.Tipo,
+                    contrato.Periodicidade, contrato.TipoContagem,
+                    contrato.QuantidadeContratada,
+                    contrato.PrecoUnitarioCentavos,
+                    contrato.DescontoPercentual,
+                    contrato.ValorPeriodoCentavos, contrato.DataInicio,
+                    contrato.DiaVencimento, contrato.PeriodoTesteDias,
+                    contrato.NumeroParcelas,
+                    contrato.GerarPrimeiroTituloAutomatico,
+                    contrato.PoliticaPosQuitacao, contrato.RegraAmpliacao,
+                    contrato.RegraTransferencia,
+                    contrato.PoliticaDevolucao, contrato.ReferenciaFiscal,
+                    contrato.Status, contrato.CriadoEm,
+                    ModoAplicacaoEstagios = modoAplicacaoEstagios,
+                    AdiarEfeitoFimSemana = adiarEfeitoFimSemana,
+                },
                 transaction: transaction, cancellationToken: ct));
         }
         catch (PostgresException ex) when (ex.SqlState == "23505")
@@ -525,17 +685,22 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, Guid idCliente, string? periodicidade,
         int diasCarencia, int diasAteRestrito, int diasAteSuspensao,
-        int prazoXDias, CancellationToken ct = default)
+        int prazoXDias, CancellationToken ct = default,
+        int diasAteCancelamento = 90,
+        decimal multaPercentual = 2,
+        decimal jurosMensalPercentual = 1)
     {
         const string sql = """
             INSERT INTO configuracao_regua
                 (contrato_id, id_cliente, periodicidade, dias_carencia,
                  dias_ate_restrito, dias_ate_suspensao, prazo_x_dias,
-                 vigencia_inicio)
+                 vigencia_inicio, dias_ate_cancelamento,
+                 multa_percentual, juros_mensal_percentual)
             VALUES
                 (@ContratoId, @IdCliente, @Periodicidade, @DiasCarencia,
                  @DiasAteRestrito, @DiasAteSuspensao, @PrazoXDias,
-                 CURRENT_DATE)
+                 CURRENT_DATE, @DiasAteCancelamento,
+                 @MultaPercentual, @JurosMensalPercentual)
             """;
         await connection.ExecuteAsync(new CommandDefinition(sql,
             new
@@ -544,8 +709,71 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 Periodicidade = periodicidade, DiasCarencia = diasCarencia,
                 DiasAteRestrito = diasAteRestrito,
                 DiasAteSuspensao = diasAteSuspensao, PrazoXDias = prazoXDias,
+                DiasAteCancelamento = diasAteCancelamento,
+                MultaPercentual = multaPercentual,
+                JurosMensalPercentual = jurosMensalPercentual,
             },
             transaction: transaction, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// Confirmação do estágio duro aplicado (tarefa 2.6, E1/E2),
+    /// na transação da trilha. Devolução proporcional só no
+    /// cancelamento confirmado (E5).
+    /// </summary>
+    public async Task<Guid> InserirConfirmacaoEstagioAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, int estagio, Guid? confirmadoPorUsuarioId,
+        string motivo, long? devolucaoProporcionalCentavos,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            INSERT INTO confirmacao_estagio
+                (contrato_id, estagio, confirmado_por_usuario_id,
+                 motivo, devolucao_proporcional_centavos)
+            VALUES
+                (@ContratoId, @Estagio, @ConfirmadoPorUsuarioId,
+                 @Motivo, @DevolucaoProporcionalCentavos)
+            RETURNING id
+            """;
+        return await connection.QuerySingleAsync<Guid>(
+            new CommandDefinition(sql,
+                new
+                {
+                    ContratoId = contratoId, Estagio = estagio,
+                    ConfirmadoPorUsuarioId = confirmadoPorUsuarioId,
+                    Motivo = motivo,
+                    DevolucaoProporcionalCentavos =
+                        devolucaoProporcionalCentavos,
+                },
+                transaction: transaction, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// Encerra a confirmação ativa (reversão do administrador,
+    /// substituição por estágio maior ou baixa que tira o
+    /// atraso — tarefa 2.6). Devolve o estágio encerrado.
+    /// </summary>
+    public async Task<int?> EncerrarConfirmacaoAtivaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string motivoEncerramento,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            UPDATE confirmacao_estagio
+            SET encerrado_em = now(),
+                encerrado_motivo = @MotivoEncerramento
+            WHERE contrato_id = @ContratoId AND encerrado_em IS NULL
+            RETURNING estagio
+            """;
+        return await connection.QueryFirstOrDefaultAsync<int?>(
+            new CommandDefinition(sql,
+                new
+                {
+                    ContratoId = contratoId,
+                    MotivoEncerramento = motivoEncerramento,
+                },
+                transaction: transaction, cancellationToken: ct));
     }
 
     public async Task InserirEventoTrilhaAsync(

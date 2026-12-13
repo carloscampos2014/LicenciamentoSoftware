@@ -14,7 +14,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// financeiro (decisão D7). Papéis: Leitor consulta, OperadorCliente
 /// cadastra contrato, gera título, dá baixa e altera quantidade;
 /// estorno é só do
-/// AdministradorCliente. IdCliente/IdUsuario sempre do JWT.
+/// AdministradorCliente. Inadimplência (tarefa 2.6): Leitor
+/// lista, OperadorCliente confirma restrito/suspenso,
+/// cancelamento e reversão são só do AdministradorCliente.
+/// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
 [Route("financeiro")]
@@ -39,6 +42,9 @@ public sealed class FinanceiroController : ControllerBase
     private readonly AlterarQuantidadeHandler _quantidadeHandler;
     private readonly ObterResumoFinanceiroHandler _resumoHandler;
     private readonly ObterReguaContratoHandler _reguaHandler;
+    private readonly ListarInadimplenciaHandler _inadimplenciaHandler;
+    private readonly ConfirmarEstagioHandler _confirmarEstagioHandler;
+    private readonly ReverterConfirmacaoHandler _reverterConfirmacaoHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -57,6 +63,9 @@ public sealed class FinanceiroController : ControllerBase
         AlterarQuantidadeHandler quantidadeHandler,
         ObterResumoFinanceiroHandler resumoHandler,
         ObterReguaContratoHandler reguaHandler,
+        ListarInadimplenciaHandler inadimplenciaHandler,
+        ConfirmarEstagioHandler confirmarEstagioHandler,
+        ReverterConfirmacaoHandler reverterConfirmacaoHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -74,6 +83,9 @@ public sealed class FinanceiroController : ControllerBase
         _quantidadeHandler = quantidadeHandler;
         _resumoHandler = resumoHandler;
         _reguaHandler = reguaHandler;
+        _inadimplenciaHandler = inadimplenciaHandler;
+        _confirmarEstagioHandler = confirmarEstagioHandler;
+        _reverterConfirmacaoHandler = reverterConfirmacaoHandler;
         _currentUser    = currentUser;
     }
 
@@ -160,7 +172,12 @@ public sealed class FinanceiroController : ControllerBase
                         request.Regua.DiasCarencia,
                         request.Regua.DiasAteRestrito,
                         request.Regua.DiasAteSuspensao,
-                        request.Regua.PrazoXDias)), ct);
+                        request.Regua.PrazoXDias,
+                        request.Regua.DiasAteCancelamento,
+                        request.Regua.MultaPercentual,
+                        request.Regua.JurosMensalPercentual),
+                request.ModoAplicacaoEstagios,
+                request.AdiarEfeitoFimSemana), ct);
 
         return resultado switch
         {
@@ -203,6 +220,82 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             ObterReguaResult.Sucesso s => Ok(s.Regua),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Lista de inadimplência do vendedor (tarefa 2.6):
+    /// contratos em estágio calculado maior ou igual a 1, do
+    /// mais grave ao mais leve, com calculado/aplicado, devido
+    /// com encargos e aguardando confirmação. Flag desligada:
+    /// 404, sem vazar dado.
+    /// </summary>
+    [HttpGet("inadimplencia")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> Inadimplencia(CancellationToken ct)
+    {
+        var resultado = await _inadimplenciaHandler.HandleAsync(
+            _currentUser.IdCliente, null, ct);
+        return resultado switch
+        {
+            ListarInadimplenciaResult.Sucesso s => Ok(s.Itens),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Confirma o estágio duro calculado (tarefa 2.6, decisões
+    /// E1/E2/E5), com motivo obrigatório: no modo manual é o
+    /// clique que faz o efeito valer; o cancelamento (5) sempre
+    /// pede confirmação e é só do AdministradorCliente, porque
+    /// não tem reativação simples. Restrito/suspenso:
+    /// OperadorCliente, como manda a spec (seção 4.5).
+    /// </summary>
+    [HttpPost("contratos/{id:guid}/regua/confirmar-estagio")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> ConfirmarEstagio(
+        Guid id, [FromBody] ConfirmarEstagioRequest request,
+        CancellationToken ct)
+    {
+        if (request.Estagio >= 5
+            && User?.IsInRole("AdministradorCliente") != true
+            && User?.IsInRole("AdministradorPlataforma") != true)
+        {
+            return Forbid();
+        }
+        var resultado = await _confirmarEstagioHandler.HandleAsync(
+            _currentUser.IdCliente, _currentUser.Id, id,
+            request.Estagio, request.Motivo, null, ct);
+        return resultado switch
+        {
+            ConfirmarEstagioResult.Sucesso s => Ok(s.Regua),
+            ConfirmarEstagioResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Reverte a confirmação ativa sem baixa (tarefa 2.6): só
+    /// AdministradorCliente, com motivo obrigatório. O estágio
+    /// calculado continua exibido, aguardando nova confirmação;
+    /// cancelamento confirmado não reverte.
+    /// </summary>
+    [HttpPost("contratos/{id:guid}/regua/reverter-confirmacao")]
+    [Authorize(Policy = "AdministradorCliente")]
+    public async Task<IActionResult> ReverterConfirmacao(
+        Guid id, [FromBody] ReverterConfirmacaoRequest request,
+        CancellationToken ct)
+    {
+        var resultado = await _reverterConfirmacaoHandler.HandleAsync(
+            _currentUser.IdCliente, _currentUser.Id, id,
+            request.Motivo, null, ct);
+        return resultado switch
+        {
+            ConfirmarEstagioResult.Sucesso s => Ok(s.Regua),
+            ConfirmarEstagioResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
             _ => NotFound(),
         };
     }
@@ -432,13 +525,34 @@ public sealed record CriarContratoRequest(
     string RegraAmpliacao = "proximo_titulo",
     string RegraTransferencia = "transferencia_gratuita",
     string PoliticaDevolucao = "proporcional",
-    ReguaEscolhaRequest? Regua = null);
+    ReguaEscolhaRequest? Regua = null,
+    // Escolhas da Fase 2 (tarefa 2.6): aplicação dos estágios
+    // duros (E2, sugestão manual) e adiamento de fim de semana
+    // (E7, sugestão desligada). Nulo = sugestão pré-selecionada.
+    string? ModoAplicacaoEstagios = null,
+    bool? AdiarEfeitoFimSemana = null);
 
 public sealed record ReguaEscolhaRequest(
     int DiasCarencia,
     int DiasAteRestrito,
     int DiasAteSuspensao,
-    int PrazoXDias);
+    int PrazoXDias,
+    // Cancelamento (E5, sugestão 90 dias) e encargos (E3,
+    // sugestões multa 2% e juros 1% ao mês). Nulo = sugestão
+    // semeada; zero desliga o encargo.
+    int? DiasAteCancelamento = null,
+    decimal? MultaPercentual = null,
+    decimal? JurosMensalPercentual = null);
+
+/// <summary>
+/// Confirmação de estágio duro (tarefa 2.6): estágio calculado
+/// que a tela mostrou e motivo obrigatório para a trilha.
+/// </summary>
+public sealed record ConfirmarEstagioRequest(
+    int Estagio, string Motivo);
+
+/// <summary>Reversão de confirmação (tarefa 2.6): motivo obrigatório.</summary>
+public sealed record ReverterConfirmacaoRequest(string Motivo);
 
 /// <summary>
 /// Geração do próximo título (decisão D3). O vencimento é escolha

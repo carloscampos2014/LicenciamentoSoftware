@@ -56,7 +56,12 @@ public sealed record DadosReguaValidacao(
     int DiasAteSuspensao,
     int PrazoXDias,
     int DiasAteCancelamento,
-    IReadOnlyList<TituloAbertoRegua> TitulosAbertos);
+    IReadOnlyList<TituloAbertoRegua> TitulosAbertos,
+    // Modo de aplicação, adiamento e confirmação ativa
+    // (tarefa 2.6, E2/E7): é o aplicado que manda no efeito.
+    string ModoAplicacaoEstagios = "automatico",
+    bool AdiarEfeitoFimSemana = false,
+    int? EstagioConfirmado = null);
 
 /// <summary>
 /// Porta de leitura enriquecida para o fluxo de validação de licença.

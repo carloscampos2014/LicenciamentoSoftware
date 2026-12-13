@@ -45,6 +45,9 @@ public class FinanceiroControllerTests
             new AlterarQuantidadeHandler(_repo, _uow),
             new ObterResumoFinanceiroHandler(_repo),
             new ObterReguaContratoHandler(_repo),
+            new ListarInadimplenciaHandler(_repo),
+            new ConfirmarEstagioHandler(_repo, _uow),
+            new ReverterConfirmacaoHandler(_repo, _uow),
             _currentUser);
     }
 
@@ -186,6 +189,57 @@ public class FinanceiroControllerTests
     }
 
     [Fact]
+    public async Task Inadimplencia_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.Inadimplencia(default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive().ListarDadosReguaContratosAsync(
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConfirmarEstagio_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.ConfirmarEstagio(
+            Guid.NewGuid(), new ConfirmarEstagioRequest(4, "motivo"),
+            default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task ConfirmarCancelamento_SemPapelAdministrador_Forbid()
+    {
+        // Cancelamento (5) é só do AdministradorCliente, mesmo o
+        // endpoint aceitando Operador para restrito/suspenso.
+        var resultado = await _controller.ConfirmarEstagio(
+            Guid.NewGuid(), new ConfirmarEstagioRequest(5, "motivo"),
+            default);
+
+        resultado.Should().BeOfType<ForbidResult>();
+    }
+
+    [Fact]
+    public async Task ReverterConfirmacao_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.ReverterConfirmacao(
+            Guid.NewGuid(), new ReverterConfirmacaoRequest("motivo"),
+            default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
     public void Papeis_ClasseLeitorECadastroOperador()
     {
         var classe = typeof(FinanceiroController)
@@ -238,6 +292,27 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         regua.Policy.Should().Be("Leitor");
+
+        // 2.6: inadimplência é Leitor; confirmar é Operador
+        // (cancelamento exige Administrador no corpo da ação);
+        // reverter é só Administrador.
+        var inadimplencia = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.Inadimplencia))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        inadimplencia.Policy.Should().Be("Leitor");
+
+        var confirmar = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.ConfirmarEstagio))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        confirmar.Policy.Should().Be("OperadorCliente");
+
+        var reverter = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.ReverterConfirmacao))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        reverter.Policy.Should().Be("AdministradorCliente");
 
         // D6/D7: alterar quantidade é OperadorCliente.
         var quantidade = typeof(FinanceiroController)

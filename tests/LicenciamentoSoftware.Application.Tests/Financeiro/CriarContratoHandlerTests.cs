@@ -50,7 +50,8 @@ public class CriarContratoHandlerTests
         resultado.Should().BeOfType<CriarContratoResult.ModuloInativo>();
         await _repo.DidNotReceive().InserirContratoAsync(
             Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
-            Arg.Any<Contrato>(), Arg.Any<CancellationToken>());
+            Arg.Any<Contrato>(), Arg.Any<CancellationToken>(),
+            Arg.Any<string>(), Arg.Any<bool>());
     }
 
     [Fact]
@@ -92,10 +93,16 @@ public class CriarContratoHandlerTests
     public async Task Handle_Sucesso_ValorDoServidorReguaETrilhaNaTransacao()
     {
         Contrato? gravado = null;
+        string? modoGravado = null;
         _repo.When(r => r.InserirContratoAsync(
                 Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
-                Arg.Any<Contrato>(), Arg.Any<CancellationToken>()))
-            .Do(call => gravado = call.Arg<Contrato>());
+                Arg.Any<Contrato>(), Arg.Any<CancellationToken>(),
+                Arg.Any<string>(), Arg.Any<bool>()))
+            .Do(call =>
+            {
+                gravado = call.Arg<Contrato>();
+                modoGravado = call.ArgAt<string>(4);
+            });
 
         var resultado = await _handler.HandleAsync(Comando());
 
@@ -105,12 +112,15 @@ public class CriarContratoHandlerTests
         gravado!.ValorPeriodoCentavos.Should().Be(270_000);
         gravado.ClienteNome.Should().Be("Empresa Cliente LTDA");
         gravado.LicencaId.Should().Be(Licenca);
+        // E2 (tarefa 2.6): contrato novo sem escolha nasce com a
+        // sugestão manual pré-selecionada.
+        modoGravado.Should().Be("manual");
 
         // Régua do contrato a partir da sugestão global anual (0.1).
         await _repo.Received(1).InserirConfiguracaoReguaAsync(
             Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
             gravado.Id, Vendedor, "anual", 15, 59, 60, 60,
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(), 90, 2m, 1m);
 
         // D2: primeiro título automático ao salvar, na transação.
         await _repo.Received(1).InserirTituloAsync(
@@ -156,7 +166,8 @@ public class CriarContratoHandlerTests
     {
         _repo.InserirContratoAsync(
                 Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
-                Arg.Any<Contrato>(), Arg.Any<CancellationToken>())
+                Arg.Any<Contrato>(), Arg.Any<CancellationToken>(),
+                Arg.Any<string>(), Arg.Any<bool>())
             .Returns<Task>(_ => throw new LicencaJaVinculadaException());
 
         var resultado = await _handler.HandleAsync(Comando());

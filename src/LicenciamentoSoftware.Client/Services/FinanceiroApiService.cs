@@ -242,6 +242,84 @@ public sealed class FinanceiroApiService(HttpClient http)
             "Módulo financeiro indisponível ou contrato não encontrado.");
     }
 
+    /// <summary>
+    /// Régua do contrato (tarefas 2.1/2.6). Null com a flag
+    /// desligada ou contrato de outro vendedor.
+    /// </summary>
+    public async Task<ReguaContratoResult?> ReguaContratoAsync(
+        Guid contratoId, CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            $"financeiro/contratos/{contratoId}/regua", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<ReguaContratoResult>(ct);
+    }
+
+    /// <summary>
+    /// Lista de inadimplência (tarefa 2.6). Null com a flag
+    /// desligada — a tela mostra o módulo inativo (D7).
+    /// </summary>
+    public async Task<IReadOnlyList<InadimplenciaItemResult>?>
+        InadimplenciaAsync(CancellationToken ct = default)
+    {
+        var response = await http.GetAsync("financeiro/inadimplencia", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<List<InadimplenciaItemResult>>(ct);
+    }
+
+    public async Task<(bool Sucesso, ReguaContratoResult? Regua, string? Erro)>
+        ConfirmarEstagioAsync(
+            Guid contratoId, int estagio, string motivo,
+            CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"financeiro/contratos/{contratoId}/regua/confirmar-estagio",
+            new ConfirmarEstagioRequest(estagio, motivo), ct);
+        return await LerResultadoReguaAsync(
+            response,
+            "Seu papel não permite confirmar este estágio " +
+            "(cancelamento é só do Administrador).", ct);
+    }
+
+    public async Task<(bool Sucesso, ReguaContratoResult? Regua, string? Erro)>
+        ReverterConfirmacaoAsync(
+            Guid contratoId, string motivo,
+            CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"financeiro/contratos/{contratoId}/regua/reverter-confirmacao",
+            new ReverterConfirmacaoRequest(motivo), ct);
+        return await LerResultadoReguaAsync(
+            response, "Só o Administrador pode reverter confirmação.", ct);
+    }
+
+    private static async Task<(bool, ReguaContratoResult?, string?)>
+        LerResultadoReguaAsync(
+            HttpResponseMessage response, string erroPapel,
+            CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            var regua = await response.Content
+                .ReadFromJsonAsync<ReguaContratoResult>(ct);
+            return (true, regua, null);
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            var body = await response.Content.ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                body?.Erros is { Count: > 0 }
+                    ? string.Join(" ", body.Erros)
+                    : "Dados inválidos.");
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            return (false, null, erroPapel);
+        return (false, null,
+            "Módulo financeiro indisponível ou contrato não encontrado.");
+    }
+
     private static async Task<(bool, BaixaRegistradaResult?, string?)>
         LerResultadoBaixaAsync(
             HttpResponseMessage response, string erroPapel,

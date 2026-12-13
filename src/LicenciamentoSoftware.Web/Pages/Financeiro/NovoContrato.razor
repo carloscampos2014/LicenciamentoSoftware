@@ -204,6 +204,44 @@ else
             <label class="form-label">Régua: prazo X por usuário (dias)</label>
             <input class="form-control" type="number" min="0" @bind="_reguaPrazoX" />
         </div>
+        <div class="form-group">
+            <label class="form-label">Régua: cancelamento com (dias de atraso)</label>
+            <input class="form-control" type="number" min="1" @bind="_reguaCancelamento" />
+            <small class="text-muted">
+                Sugestão: 90 dias. O cancelamento sempre pede a sua
+                confirmação, mesmo no modo automático.
+            </small>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Multa por atraso (%)</label>
+            <input class="form-control" type="number" min="0" step="0.01" @bind="_multaPercentual" />
+            <small class="text-muted">Sugestão: 2%. Zero desliga a multa.</small>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Juros por atraso (% ao mês)</label>
+            <input class="form-control" type="number" min="0" step="0.01" @bind="_jurosMensalPercentual" />
+            <small class="text-muted">Sugestão: 1% ao mês, pro rata por dia. Zero desliga os juros.</small>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Aplicação dos estágios duros (restrito, suspenso, cancelado)</label>
+            <select class="form-select" @bind="_modoAplicacaoEstagios">
+                <option value="manual">Manual: só vale com a minha confirmação (sugestão)</option>
+                <option value="automatico">Automática: restrito e suspenso valem sozinhos</option>
+            </select>
+            <small class="text-muted">
+                No manual, a tela de Inadimplência mostra o estágio
+                pendente e nada suspende sem o seu clique. O
+                cancelamento pede confirmação nos dois modos.
+            </small>
+        </div>
+        <div class="form-group">
+            <label class="form-label">
+                <input type="checkbox" @bind="_adiarEfeitoFimSemana" />
+                Adiar o efeito de estágio duro que cairia em fim de
+                semana ou feriado para o próximo dia útil
+            </label>
+            <small class="text-muted">Sugestão: desligado.</small>
+        </div>
 
         <div class="form-group">
             <label class="form-label">Após quitar título atrasado, o novo período conta...</label>
@@ -284,6 +322,11 @@ else
     private string _regraTransferencia = "transferencia_gratuita";
     private string _politicaDevolucao = "proporcional";
     private int _reguaCarencia, _reguaRestrito, _reguaSuspensao, _reguaPrazoX;
+    private int _reguaCancelamento = 90;
+    private decimal _multaPercentual = 2;
+    private decimal _jurosMensalPercentual = 1;
+    private string _modoAplicacaoEstagios = "manual";
+    private bool _adiarEfeitoFimSemana;
 
     private bool _salvando;
     private string? _formErro;
@@ -379,6 +422,9 @@ else
         _reguaRestrito = sugestao.DiasAteRestrito;
         _reguaSuspensao = sugestao.DiasAteSuspensao;
         _reguaPrazoX = sugestao.PrazoXDias;
+        _reguaCancelamento = sugestao.DiasAteCancelamento;
+        _multaPercentual = sugestao.MultaPercentual;
+        _jurosMensalPercentual = sugestao.JurosMensalPercentual;
     }
 
     private async Task Salvar()
@@ -411,7 +457,11 @@ else
                 _regraTransferencia,
                 _politicaDevolucao,
                 new ReguaEscolhaRequest(
-                    _reguaCarencia, _reguaRestrito, _reguaSuspensao, _reguaPrazoX)));
+                    _reguaCarencia, _reguaRestrito, _reguaSuspensao, _reguaPrazoX,
+                    _reguaCancelamento, _multaPercentual,
+                    _jurosMensalPercentual),
+                _modoAplicacaoEstagios,
+                _adiarEfeitoFimSemana));
         _salvando = false;
 
         if (sucesso && contrato is not null)

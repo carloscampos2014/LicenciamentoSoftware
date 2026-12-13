@@ -8,6 +8,14 @@ O atraso passa a ter consequência calculada, progressiva e reversível: estági
 | --- | --- | --- |
 | Planejamento (PR #267), spec da Fase 0 (PR #309) e spec da Fase 1 (PR #311, Fase 1 concluída em 12/12/2026) | Fase 2, tarefas 2.1 a 2.7 — issues #283 a #289 | 7 de 7 decisões fechadas em 12/12/2026 — pronta para implementação |
 
+> **Correção registrada em 13/12/2026 (tarefa 2.6):** conta nova nasce
+> com o módulo financeiro **habilitado por padrão** — a flag
+> `cliente.modulo_financeiro_ativo` passa a ter DEFAULT ligado na
+> migração V018, substituindo o "desligado por padrão" da tarefa
+> 0.7/D7 só para contas novas. Contas existentes mantêm o estado
+> atual da flag (nenhuma linha é alterada) e a administração da
+> plataforma continua podendo desligar por vendedor.
+
 ## 1. Contexto e objetivo
 
 A Fase 1 está concluída e em produção (PRs #312 a #318, mergeadas por Carlos, deploys saudáveis): contrato sobre licença existente, título com valor fotografado, baixa manual e estorno com vigência derivada, ampliação/redução de quantidade, resumo do vendedor — tudo atrás da flag por vendedor e provado pela matriz 6 periodicidades × 2 contagens. A `configuracao_regua` já existe desde a V012, versionada por contrato/vendedor/global e semeada com os prazos da decisão 0.1. E o encanamento da suspensão já funciona desde a tarefa 0.7: flag ligada e título vencido além de `dias_ate_suspensao`, a validação devolve licença suspensa (HTTP 422) — comportamento que Carlos confirmou manter durante a Fase 1.

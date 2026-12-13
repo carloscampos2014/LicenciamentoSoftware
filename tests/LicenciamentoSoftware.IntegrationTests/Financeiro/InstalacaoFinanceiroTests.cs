@@ -326,7 +326,8 @@ public class InstalacaoFinanceiroTests : IDisposable
             RegraAmpliacao: "proximo_titulo",
             RegraTransferencia: "transferencia_gratuita",
             PoliticaDevolucao: "proporcional",
-            Regua: null));
+            Regua: null,
+            ModoAplicacaoEstagios: "automatico"));
         return resultado.Should()
             .BeOfType<CriarContratoResult.Sucesso>().Subject.Contrato;
     }

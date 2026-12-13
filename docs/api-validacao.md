@@ -124,8 +124,21 @@ antigas não quebram.
 | `diasAtraso` | Dias de atraso do título que manda (data de America/Sao_Paulo) |
 | `proximoMarcoEm` | Data em que o estágio sobe se nada for pago (`AAAA-MM-DD`); ausente no estágio final |
 | `mensagem` | Mensagem-padrão nos estágios 4 e 5 (`Licença suspensa.` / `Licença cancelada.`) |
+| `estagioCalculado` | Estágio calculado pela régua, antes de confirmação do vendedor (tarefa 2.6) |
+| `aguardandoConfirmacao` | `true` quando há estágio duro calculado sem o clique do vendedor |
+| `efeitoAdiadoEm` | Data em que o efeito adiado por fim de semana/feriado passa a valer (`AAAA-MM-DD`), quando o vendedor ligou o adiamento |
 
-Comportamento por estágio:
+Desde a tarefa 2.6, `estagio`/`statusFinanceiro` são o estágio
+**aplicado** — o efeito que já vale. No modo manual (sugestão para
+contratos novos), estágio duro sem confirmação do vendedor não
+suspende nem cancela: a resposta traz o teto aplicado (tolerância ou
+o último estágio confirmado) com `estagioCalculado` e
+`aguardandoConfirmacao: true`. No modo automático, aplicado
+acompanha o calculado, exceto o cancelamento (5), que sempre pede
+confirmação: sem ela, devolve `suspensa` aguardando confirmação, e
+só vira `cancelada` depois do clique do administrador do vendedor.
+
+Comportamento por estágio aplicado:
 
 - **Estágios 0 a 3 — HTTP 200 com aviso.** A licença valida; os campos
   dizem a pendência e quando ela vira suspensão (`proximoMarcoEm`),

@@ -1,0 +1,238 @@
+@page "/financeiro/inadimplencia"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+@inject NavigationManager Nav
+
+<PageTitle>Inadimplência — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Inadimplência</h1>
+        <p>
+            Contratos em atraso, do estágio mais grave ao mais leve.
+            Estágio duro no modo manual só vale depois do seu clique
+            de confirmação, com motivo na trilha.
+        </p>
+    </div>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_itens.Count == 0)
+{
+    <div class="empty-state">
+        <p>Nenhum contrato em atraso. A régua está limpa.</p>
+    </div>
+}
+else
+{
+    <div class="item-card">
+        <div class="item-card-body">
+            @foreach (var item in _itens)
+            {
+                <div class="item-card-row">
+                    <strong>@item.ClienteNome</strong>
+                    <span class="badge @EstagioBadge(item.EstagioCalculado)">
+                        @item.EstagioCalculado · @StatusTexto(item.StatusFinanceiroCalculado)
+                    </span>
+                    @if (item.AguardandoConfirmacao)
+                    {
+                        <span class="badge bg-warning text-dark">
+                            aguardando confirmação
+                        </span>
+                    }
+                    @if (item.EfeitoAdiadoAte is not null)
+                    {
+                        <span class="badge bg-secondary">
+                            efeito a partir de @item.EfeitoAdiadoAte?.ToString("dd/MM/yyyy")
+                        </span>
+                    }
+                    <br />
+                    <small class="text-muted">
+                        @item.AplicativoTitulo ·
+                        @item.DiasAtraso dia(s) de atraso
+                        @if (item.EstagioCalculadoDesde is not null)
+                        {
+                            <span>
+                                · neste estágio desde
+                                @item.EstagioCalculadoDesde?.ToString("dd/MM/yyyy")
+                            </span>
+                        }
+                        · aplicado: @item.EstagioAplicado
+                        (@StatusTexto(item.StatusFinanceiroAplicado))
+                        · modo @(item.ModoAplicacaoEstagios == "manual"
+                            ? "manual com confirmação" : "automático")
+                        @if (item.ProximoMarcoEm is not null)
+                        {
+                            <span>
+                                · próximo marco
+                                @item.ProximoMarcoEm?.ToString("dd/MM/yyyy")
+                                (estágio @item.ProximoEstagio)
+                            </span>
+                        }
+                    </small>
+                    <br />
+                    <small class="text-danger">
+                        principal @FormatarReais(item.SaldoPrincipalCentavos) +
+                        multa @FormatarReais(item.MultaCentavos) +
+                        juros @FormatarReais(item.JurosCentavos) =
+                        <strong>@FormatarReais(item.TotalDevidoCentavos)</strong>
+                        devidos hoje
+                    </small>
+                    <br />
+                    <button class="btn btn-outline-secondary btn-sm mt-1"
+                            @onclick="() => AbrirContrato(item.ContratoId)">
+                        Abrir contrato
+                    </button>
+                    @if (item.AguardandoConfirmacao)
+                    {
+                        <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                            <span style="display:inline-flex;gap:.5rem;flex-wrap:wrap;align-items:end;margin-left:.5rem">
+                                <input type="text" class="form-control" maxlength="500"
+                                       placeholder="Motivo da confirmação (obrigatório)"
+                                       @bind="_motivos[item.ContratoId]" />
+                                @if (item.EstagioCalculado >= 5)
+                                {
+                                    <AuthorizeView Roles="AdministradorCliente" Context="admin">
+                                        <button class="btn btn-danger btn-sm"
+                                                @onclick="() => Confirmar(item)"
+                                                disabled="@_confirmando">
+                                            Confirmar cancelamento
+                                        </button>
+                                    </AuthorizeView>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-primary btn-sm"
+                                            @onclick="() => Confirmar(item)"
+                                            disabled="@_confirmando">
+                                        Confirmar estágio @item.EstagioCalculado
+                                    </button>
+                                }
+                            </span>
+                        </AuthorizeView>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (_erroAcao is not null)
+    {
+        <div class="alert alert-danger mt-2">@_erroAcao</div>
+    }
+    @if (_sucessoAcao is not null)
+    {
+        <div class="alert alert-success mt-2">@_sucessoAcao</div>
+    }
+}
+
+@code {
+    private bool _carregando = true;
+    private string? _erro;
+    private List<InadimplenciaItemResult> _itens = [];
+    private readonly Dictionary<Guid, string> _motivos = [];
+    private bool _confirmando;
+    private string? _erroAcao;
+    private string? _sucessoAcao;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var status = await Service.StatusAsync();
+            if (status?.ModuloAtivo != true)
+            {
+                _erro = "Módulo financeiro indisponível.";
+                return;
+            }
+            await Recarregar();
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private async Task Recarregar()
+    {
+        var itens = await Service.InadimplenciaAsync();
+        if (itens is null)
+        {
+            _erro = "Módulo financeiro indisponível.";
+            return;
+        }
+        _itens = itens.ToList();
+        foreach (var item in _itens)
+            _motivos.TryAdd(item.ContratoId, string.Empty);
+    }
+
+    private void AbrirContrato(Guid contratoId) =>
+        Nav.NavigateTo($"/financeiro/contratos/{contratoId}");
+
+    private async Task Confirmar(InadimplenciaItemResult item)
+    {
+        _erroAcao = null;
+        _sucessoAcao = null;
+        var motivo = _motivos.GetValueOrDefault(item.ContratoId);
+        if (string.IsNullOrWhiteSpace(motivo))
+        {
+            _erroAcao = "Informe o motivo da confirmação.";
+            return;
+        }
+        _confirmando = true;
+        try
+        {
+            var (sucesso, regua, erro) = await Service.ConfirmarEstagioAsync(
+                item.ContratoId, item.EstagioCalculado, motivo);
+            if (!sucesso || regua is null)
+            {
+                _erroAcao = erro ?? "Não foi possível confirmar o estágio.";
+                return;
+            }
+            _sucessoAcao = regua.EstagioAplicado >= 5
+                ? "Cancelamento confirmado. Devolução proporcional " +
+                  $"registrada: {FormatarReais(regua.DevolucaoProporcionalCentavos ?? 0)} " +
+                  "a acertar fora da plataforma."
+                : $"Estágio {regua.EstagioAplicado} confirmado e aplicado.";
+            _motivos[item.ContratoId] = string.Empty;
+            await Recarregar();
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _confirmando = false; }
+    }
+
+    private static string StatusTexto(string status) => status switch
+    {
+        "a_vencer" => "a vencer",
+        "vencida" => "vencida",
+        "tolerancia" => "tolerância",
+        "restrita" => "restrita",
+        "suspensa" => "suspensa",
+        "cancelada" => "cancelada",
+        _ => status,
+    };
+
+    private static string EstagioBadge(int estagio) => estagio switch
+    {
+        >= 5 => "bg-dark",
+        4 => "bg-danger",
+        3 => "bg-warning text-dark",
+        _ => "bg-secondary",
+    };
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

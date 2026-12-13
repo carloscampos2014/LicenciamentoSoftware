@@ -8,7 +8,13 @@ public sealed record ReguaEscolha(
     int DiasCarencia,
     int DiasAteRestrito,
     int DiasAteSuspensao,
-    int PrazoXDias);
+    int PrazoXDias,
+    // Escolhas da Fase 2 (tarefa 2.6): cancelamento (E5) e
+    // encargos (E3). Nulo = sugestão global semeada (90 dias,
+    // multa 2%, juros 1% ao mês); zero desliga o encargo.
+    int? DiasAteCancelamento = null,
+    decimal? MultaPercentual = null,
+    decimal? JurosMensalPercentual = null);
 
 /// <summary>
 /// Cadastro de contrato sobre licença existente sem contrato
@@ -36,4 +42,10 @@ public sealed record CriarContratoCommand(
     string RegraAmpliacao,
     string RegraTransferencia,
     string PoliticaDevolucao,
-    ReguaEscolha? Regua);
+    ReguaEscolha? Regua,
+    // Aplicação dos estágios duros (E2) e adiamento de fim de
+    // semana (E7), escolhas do vendedor no cadastro (tarefa
+    // 2.6). Nulo = sugestão pré-selecionada: manual com
+    // confirmação e adiamento desligado.
+    string? ModoAplicacaoEstagios = null,
+    bool? AdiarEfeitoFimSemana = null);
