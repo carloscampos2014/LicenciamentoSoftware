@@ -38,6 +38,16 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// Toda mudança grava evento de trilha com antes/depois na mesma
 /// transação (seção 4.7). Flag desligada ou contrato de outro
 /// vendedor: indisponível, sem vazar dado (D7).
+///
+/// Efeito por instalação (tarefa 2.4): ampliação é recusada do
+/// estágio 2 (tolerância) da régua em diante — não dá para
+/// contratar mais assentos/instalações devendo. Redução e
+/// cancelamento de pendência seguem permitidos; uso já
+/// contratado não é cortado antes da suspensão. O estágio é o
+/// calculado na leitura (E1) na data da alteração informada
+/// (nula = hoje em America/Sao_Paulo, E7); quitado o título
+/// que manda, a ampliação volta a ser aceita na leitura
+/// seguinte, sem ninguém mexer no contrato.
 /// </summary>
 public sealed class AlterarQuantidadeHandler
 {
@@ -94,6 +104,40 @@ public sealed class AlterarQuantidadeHandler
         if (nova < vigente && contrato.Tipo == "compra_unica")
             return new AlterarQuantidadeResult.Invalido(
                 ["Compra única não reduz quantidade: o assento/instalação comprado é definitivo."]);
+
+        // Ampliação devendo não entra (tarefa 2.4): do estágio
+        // 2 da régua em diante, recusa com o motivo financeiro.
+        // Sem dados de régua legíveis, mantém o comportamento
+        // anterior à tarefa.
+        if (nova > vigente)
+        {
+            var dadosRegua = await _repo.ObterDadosReguaAsync(
+                command.IdCliente, command.ContratoId, ct);
+            if (dadosRegua is not null)
+            {
+                var referencia = command.Data?.Date
+                    ?? ReguaInadimplencia.DataReferencia(
+                        DateTimeOffset.UtcNow);
+                var calculado = ReguaInadimplencia.Calcular(
+                    dadosRegua.StatusContrato,
+                    dadosRegua.TitulosAbertos,
+                    new PrazosRegua(
+                        dadosRegua.DiasCarencia,
+                        dadosRegua.DiasAteRestrito,
+                        dadosRegua.DiasAteSuspensao,
+                        dadosRegua.PrazoXDias,
+                        dadosRegua.DiasAteCancelamento),
+                    referencia);
+                if (calculado.Estagio >= 2)
+                    return new AlterarQuantidadeResult.Invalido(
+                        [$"Ampliação recusada: contrato em estágio " +
+                         $"{calculado.Estagio} ({calculado.StatusFinanceiro}) " +
+                         "da régua de inadimplência, com " +
+                         $"{calculado.DiasAtraso} dia(s) de atraso. " +
+                         "Regularize o título vencido para ampliar a " +
+                         "quantidade; redução continua permitida."]);
+            }
+        }
 
         var existentes = await _repo.ListarTitulosDoContratoAsync(
             command.IdCliente, command.ContratoId, ct);

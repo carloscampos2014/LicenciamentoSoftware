@@ -33,8 +33,7 @@ public abstract record ValidarInstalacaoResult
     /// <summary>
     /// Licença suspensa pela régua de inadimplência do módulo financeiro
     /// (flag do vendedor ligada e estágio calculado 4). HTTP 422 com a
-    /// mensagem-padrão e os campos da decisão E6 (tarefa 2.3). A recusa
-    /// de instalação nova a partir da tolerância é a tarefa 2.4.
+    /// mensagem-padrão e os campos da decisão E6 (tarefa 2.3).
     /// </summary>
     public sealed record LicencaSuspensa(
         StatusFinanceiroValidacao? Financeiro = null) : ValidarInstalacaoResult;
@@ -50,6 +49,21 @@ public abstract record ValidarInstalacaoResult
     /// <summary>Licença Por Período com data de expiração ultrapassada.</summary>
     public sealed record LicencaExpirada(
         StatusFinanceiroValidacao? Financeiro = null) : ValidarInstalacaoResult;
+
+    /// <summary>
+    /// Instalação nova recusada pela régua de inadimplência
+    /// (tarefa 2.4): do estágio 2 (tolerância) em diante, a
+    /// plataforma não registra máquina adicional enquanto o
+    /// título que manda estiver vencido. Quem já está
+    /// registrado segue validando nos estágios 2 e 3; troca de
+    /// máquina (liberar a antiga e registrar a nova, decisão
+    /// 0.3/B1) não conta como instalação nova e é permitida.
+    /// HTTP 422 com motivo financeiro explícito e os campos
+    /// da decisão E6 — distinto do limite de instalações
+    /// atingido (429).
+    /// </summary>
+    public sealed record InstalacaoNovaRecusadaFinanceiro(
+        StatusFinanceiroValidacao Financeiro) : ValidarInstalacaoResult;
 
     /// <summary>
     /// Limite de instalações registradas atingido para esta licença.

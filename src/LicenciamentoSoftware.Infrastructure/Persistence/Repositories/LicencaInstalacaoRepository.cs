@@ -63,8 +63,14 @@ public sealed class LicencaInstalacaoRepository : ILicencaInstalacaoRepository
 
     public async Task LiberarAsync(Guid id, CancellationToken ct = default)
     {
+        // Liberar gera o crédito de troca de máquina (tarefa
+        // 2.4, decisão 0.3/B1): o registro seguinte consome o
+        // crédito e não conta como instalação nova para a
+        // recusa por inadimplência a partir do estágio 2.
         const string sql = """
-            UPDATE licenca_instalacao_registrada SET ativo = FALSE WHERE id = @Id
+            UPDATE licenca_instalacao_registrada
+               SET ativo = FALSE, troca_disponivel = TRUE
+             WHERE id = @Id
             """;
         await _uow.Connection.ExecuteAsync(
             new CommandDefinition(sql, new { Id = id },
@@ -126,6 +132,37 @@ public sealed class LicencaInstalacaoRepository : ILicencaInstalacaoRepository
                     DataRegistro = instalacao.DataRegistro,
                 },
                 transaction: _uow.Transaction, cancellationToken: ct));
+    }
+
+    // -------------------------------------------------------------------------
+    // Tarefa 2.4 — crédito de troca de máquina (decisão 0.3/B1)
+    // -------------------------------------------------------------------------
+
+    public async Task<bool> ConsumirTrocaDisponivelAsync(
+        Guid idLicenca, CancellationToken ct = default)
+    {
+        // Consome o crédito mais antigo, uma vez só: a troca é
+        // o mesmo posto em outra máquina, não uma instalação
+        // adicional. Dentro da transação serializável do
+        // registro, dois registros simultâneos não consomem o
+        // mesmo crédito.
+        const string sql = """
+            UPDATE licenca_instalacao_registrada
+               SET troca_disponivel = FALSE
+             WHERE id = (
+                       SELECT id
+                         FROM licenca_instalacao_registrada
+                        WHERE licenca_id = @IdLicenca
+                          AND ativo = FALSE
+                          AND troca_disponivel = TRUE
+                        ORDER BY data_registro
+                        LIMIT 1)
+            """;
+
+        var afetadas = await _uow.Connection.ExecuteAsync(
+            new CommandDefinition(sql, new { IdLicenca = idLicenca },
+                transaction: _uow.Transaction, cancellationToken: ct));
+        return afetadas > 0;
     }
 
     // -------------------------------------------------------------------------

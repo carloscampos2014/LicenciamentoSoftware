@@ -79,8 +79,9 @@ public sealed class ValidarInstalacaoHandler
         // 3 validam com aviso; 422 só em suspenso (4) e
         // cancelado (5), com a mensagem-padrão. Sem contrato ou
         // com a flag desligada, o resultado é idêntico ao de
-        // antes do módulo (T2.3.1/T2.3.3). A recusa de
-        // instalação nova a partir da tolerância é a tarefa 2.4.
+        // antes do módulo (T2.3.1/T2.3.3). Do estágio 2 em
+        // diante, instalação nova é recusada (tarefa 2.4,
+        // abaixo); quem já está registrado segue validando.
         var financeiro = await StatusFinanceiroValidacao.ObterAsync(
             _validacaoRepo, licenca, _clock.UtcNow, ct);
         if (financeiro is { Estagio: >= 4 })
@@ -154,7 +155,35 @@ public sealed class ValidarInstalacaoHandler
                 return new ValidarInstalacaoResult.LimiteInstalacoesAtingido(quantidadeMaxima, financeiro);
             }
 
-            // 5c. Registrar nova instalação
+            // 5c. Efeito por instalação (tarefa 2.4): do
+            // estágio 2 (tolerância) em diante, máquina
+            // adicional não registra enquanto o título que
+            // manda estiver vencido — uso já contratado não é
+            // cortado antes da suspensão, mas também não
+            // cresce devendo. Troca de máquina (decisão
+            // 0.3/B1, confirmada por Carlos em 13/12/2026) não
+            // conta como instalação nova: liberar a antiga
+            // gera um crédito que o registro seguinte consome,
+            // uma vez só, sem passar da quantidade contratada
+            // (o limite acima já foi conferido). O crédito é
+            // consumido em qualquer registro que o encontre,
+            // mesmo fora da régua — ele representa a
+            // substituição do posto liberado. Pagou e quitou o
+            // título que manda, o estágio calculado cai na
+            // leitura seguinte e a recusa some sozinha (E1).
+            var trocaConsumida = await _instalacaoRepo
+                .ConsumirTrocaDisponivelAsync(command.IdLicenca, ct);
+            if (financeiro is { Estagio: >= 2 } && !trocaConsumida)
+            {
+                await _uow.RollbackAsync(ct);
+                await GravarLogAsync(command.IdLicenca, "erro",
+                    MotivoErroValidacao.InstalacaoRecusadaInadimplencia,
+                    command.IpOrigem, ct);
+                return new ValidarInstalacaoResult
+                    .InstalacaoNovaRecusadaFinanceiro(financeiro);
+            }
+
+            // 5d. Registrar nova instalação
             Domain.Entities.LicencaInstalacaoRegistrada instalacao;
             try
             {
