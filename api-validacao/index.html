@@ -1243,6 +1243,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#efeito-por-instalacao-modulo-financeiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Efeito por instalação (módulo financeiro)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1398,6 +1409,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#efeito-por-instalacao-modulo-financeiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Efeito por instalação (módulo financeiro)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1524,11 +1546,11 @@ Requisições fora dessa janela são rejeitadas como proteção anti-replay.</p>
 </tr>
 <tr>
 <td><code>422</code></td>
-<td>Dados inválidos, licença inativa/expirada ou suspensa/cancelada pela régua financeira (estágios 4 e 5)</td>
+<td>Dados inválidos, licença inativa/expirada, suspensa/cancelada pela régua financeira (estágios 4 e 5) ou instalação nova recusada por pendência financeira (estágio 2 em diante)</td>
 </tr>
 <tr>
 <td><code>429</code></td>
-<td>Rate limit excedido</td>
+<td>Limite de instalações atingido ou rate limit excedido</td>
 </tr>
 </tbody>
 </table>
@@ -1626,6 +1648,49 @@ acontece no software do vendedor ao ler <code>suspensa</code>/<code>cancelada</c
 usuário não acontece. Baixado o título, a validação seguinte já
 volta a autorizar.</p>
 </div>
+<h2 id="efeito-por-instalacao-modulo-financeiro">Efeito por instalação (módulo financeiro)<a class="headerlink" href="#efeito-por-instalacao-modulo-financeiro" title="Permanent link">&para;</a></h2>
+<p>No contrato por instalação, a régua também fecha a porta de
+crescimento enquanto houver título vencido:</p>
+<ul>
+<li><strong>Estágio 2 (tolerância) em diante — instalação nova recusada.</strong>
+  Registrar uma máquina adicional responde <code>422</code> com motivo
+  financeiro explícito no campo <code>erro</code>, mais os campos do status
+  financeiro (<code>estagio</code>, <code>statusFinanceiro</code>, <code>vencimento</code>,
+  <code>diasAtraso</code>, <code>proximoMarcoEm</code>). É um erro distinto do limite de
+  instalações atingido (<code>429</code>): aqui há vaga contratada livre, o
+  que falta é regularizar o título vencido.</li>
+<li><strong>Quem já está registrado não é cortado.</strong> Máquinas registradas
+  seguem validando normalmente nos estágios 2 e 3, com o aviso de
+  pendência; só recebem <code>422</code> de licença suspensa no estágio 4 (e
+  cancelada no 5), como no comportamento por estágio acima.</li>
+<li><strong>Troca de máquina continua permitida.</strong> Liberar a instalação
+  antiga e registrar a nova é o mesmo posto em outra máquina, não
+  uma instalação adicional: a troca é aceita mesmo com a pendência,
+  sem passar da quantidade contratada, e cada liberação vale para
+  uma substituição.</li>
+<li><strong>Ampliação de quantidade também é recusada</strong> a partir do estágio
+  2: não dá para contratar mais instalações (ou usuários) devendo.
+  Redução continua permitida.</li>
+<li><strong>Pagou, destrava na hora.</strong> Quitado o título vencido mais antigo,
+  o estágio é recalculado na consulta seguinte e a instalação nova
+  volta a ser aceita, sem ninguém mexer na licença.</li>
+</ul>
+<p>Exemplo — mensal por instalação, título vencido em 10/12/2026. Em
+12/12 (2 dias de atraso, tolerância), instalar numa máquina nova
+responde <code>422</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">"erro"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Nova instalação recusada: licença com pendência financeira (estágio 2 — tolerancia). Regularize o título vencido para instalar em uma máquina nova; máquinas já registradas seguem validando e a troca de máquina continua permitida."</span><span class="p">,</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="nt">"estagio"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="nt">"statusFinanceiro"</span><span class="p">:</span><span class="w"> </span><span class="s2">"tolerancia"</span><span class="p">,</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">  </span><span class="nt">"vencimento"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-10"</span><span class="p">,</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span><span class="nt">"quantidadeContratada"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">  </span><span class="nt">"prazoXDias"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">  </span><span class="nt">"diasAtraso"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">  </span><span class="nt">"proximoMarcoEm"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-16"</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="p">}</span>
+</code></pre></div>
+<p>Sem contrato financeiro, ou com o módulo desligado para o vendedor,
+nada disso se aplica: a instalação registra como sempre registrou.</p>
 
 
 
