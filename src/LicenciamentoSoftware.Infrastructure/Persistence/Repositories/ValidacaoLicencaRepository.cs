@@ -1,5 +1,6 @@
 using Dapper;
 using LicenciamentoSoftware.Application.Licenca.Abstractions;
+using LicenciamentoSoftware.Domain.ValueObjects;
 
 namespace LicenciamentoSoftware.Infrastructure.Persistence.Repositories;
 
@@ -86,4 +87,123 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
         return await conn.QueryFirstOrDefaultAsync<LicencaValidacaoInfo>(
             new CommandDefinition(sql, new { IdLicenca = idLicenca }, cancellationToken: ct));
     }
+
+    // Saldo de principal abatido de um título (decisão E3,
+    // tarefa 2.2): juros/multa abatidos não abatem principal.
+    // Fragmento sempre concatenado com separador explícito
+    // (lição da PR #313).
+    private const string SqlPrincipalAbatido = """
+        COALESCE((SELECT SUM(COALESCE(
+            CASE WHEN b.tipo = 'estorno'
+                 THEN -b.valor_principal_centavos
+                 ELSE b.valor_principal_centavos END,
+            b.valor_centavos))
+            FROM baixa b WHERE b.titulo_id = t.id), 0)
+        """;
+
+    /// <summary>
+    /// Dados da régua do contrato financeiro da licença
+    /// (tarefa 2.3, decisão E6): um contrato por licença para
+    /// sempre (decisão D1), prazos resolvidos contrato, depois
+    /// vendedor, depois global — a mesma resolução da
+    /// suspensão desde a tarefa 0.7 — e títulos abertos com
+    /// saldo de principal. Sem contrato, ou sem prazos
+    /// legíveis, devolve null e a validação responde como
+    /// antes do módulo.
+    /// </summary>
+    public async Task<DadosReguaValidacao?> BuscarReguaFinanceiraAsync(
+        Guid idLicenca, CancellationToken ct = default)
+    {
+        const string sqlContrato = """
+            SELECT ct.id                       AS "ContratoId",
+                   ct.status                   AS "StatusContrato",
+                   ct.quantidade_contratada    AS "QuantidadeContratada",
+                   cr.dias_carencia            AS "DiasCarencia",
+                   cr.dias_ate_restrito        AS "DiasAteRestrito",
+                   cr.dias_ate_suspensao       AS "DiasAteSuspensao",
+                   cr.prazo_x_dias             AS "PrazoXDias",
+                   cr.dias_ate_cancelamento    AS "DiasAteCancelamento"
+            FROM contrato ct
+            LEFT JOIN LATERAL (
+                SELECT dias_carencia, dias_ate_restrito,
+                       dias_ate_suspensao, prazo_x_dias,
+                       dias_ate_cancelamento
+                FROM configuracao_regua
+                WHERE vigencia_inicio <= CURRENT_DATE
+                  AND (vigencia_fim IS NULL OR vigencia_fim >= CURRENT_DATE)
+                  AND (contrato_id = ct.id
+                    OR (contrato_id IS NULL
+                        AND id_cliente = ct.id_cliente
+                        AND periodicidade = ct.periodicidade)
+                    OR (contrato_id IS NULL
+                        AND id_cliente IS NULL
+                        AND periodicidade = ct.periodicidade))
+                ORDER BY (contrato_id IS NOT NULL) DESC,
+                         (id_cliente IS NOT NULL) DESC,
+                         vigencia_inicio DESC,
+                         criado_em DESC
+                LIMIT 1
+            ) cr ON TRUE
+            WHERE ct.licenca_id = @IdLicenca
+            LIMIT 1
+            """;
+        var sqlTitulos = """
+            SELECT t.id              AS "Id",
+                   t.numero          AS "Numero",
+                   t.vencimento::timestamp AS "Vencimento",
+                   (t.valor_centavos -
+            """ + "\n" + SqlPrincipalAbatido + "\n" + """
+                   )::bigint         AS "SaldoCentavos",
+                   t.status          AS "Status"
+            FROM titulo t
+            WHERE t.contrato_id = @ContratoId
+              AND t.status = 'aberto'
+              AND t.valor_centavos -
+            """ + "\n" + SqlPrincipalAbatido + "\n" + """
+                  > 0
+            ORDER BY t.vencimento, t.numero
+            """;
+
+        using var conn = _factory.CreateConnection();
+        var linha = await conn.QueryFirstOrDefaultAsync<LinhaReguaValidacao>(
+            new CommandDefinition(sqlContrato,
+                new { IdLicenca = idLicenca }, cancellationToken: ct));
+        if (linha is null
+            || linha.DiasCarencia is null
+            || linha.DiasAteRestrito is null
+            || linha.DiasAteSuspensao is null
+            || linha.PrazoXDias is null
+            || linha.DiasAteCancelamento is null)
+        {
+            return null;
+        }
+
+        var titulos = (await conn.QueryAsync<TituloAbertoRegua>(
+            new CommandDefinition(sqlTitulos,
+                new { linha.ContratoId }, cancellationToken: ct))).AsList();
+
+        return new DadosReguaValidacao(
+            linha.StatusContrato,
+            linha.QuantidadeContratada,
+            linha.DiasCarencia.Value,
+            linha.DiasAteRestrito.Value,
+            linha.DiasAteSuspensao.Value,
+            linha.PrazoXDias.Value,
+            linha.DiasAteCancelamento.Value,
+            titulos);
+    }
+
+    // Público porque o Dapper materializa por reflexão de outro
+    // assembly — tipo privado aninhado não é acessível a ele.
+    // Prazos anuláveis: sem régua legível o método devolve
+    // null, nunca estágio com prazo inventado.
+    public sealed record LinhaReguaValidacao(
+        Guid ContratoId,
+        string StatusContrato,
+        int QuantidadeContratada,
+        int? DiasCarencia,
+        int? DiasAteRestrito,
+        int? DiasAteSuspensao,
+        int? PrazoXDias,
+        int? DiasAteCancelamento);
 }
