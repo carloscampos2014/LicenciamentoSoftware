@@ -153,9 +153,15 @@ public class ValidacaoFinanceiroTests : IDisposable
     public async Task T233_FlagDesligada_NaoVazaEstagio()
     {
         using var conn = Abrir();
-        var vendedor = SemearVendedor(conn, moduloAtivo: false);
+        // Contrato nasce com a flag ligada (com ela desligada o
+        // cadastro é recusado, D7); desligar depois não apaga
+        // os dados, só volta a validar como antes do módulo.
+        var vendedor = SemearVendedor(conn, moduloAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
         await CriarContratoMensalAsync(conn, vendedor, licenca);
+        conn.Execute(
+            "UPDATE cliente SET modulo_financeiro_ativo = FALSE WHERE id = @Id",
+            new { Id = vendedor.Cliente });
 
         var sucesso = await ValidarAsync(licenca, Inicio.AddDays(90));
 
