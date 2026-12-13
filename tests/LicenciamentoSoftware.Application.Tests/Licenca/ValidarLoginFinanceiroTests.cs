@@ -27,6 +27,11 @@ public class ValidarLoginFinanceiroTests
     private static readonly Guid TipoPermanente = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid IdLicenca = Guid.NewGuid();
 
+    private static readonly JsonSerializerOptions OpcoesJson = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
     private readonly IValidacaoLicencaRepository _validacaoRepo =
         Substitute.For<IValidacaoLicencaRepository>();
     private readonly ILicencaSessaoRepository _sessaoRepo =
@@ -213,36 +218,28 @@ public class ValidarLoginFinanceiroTests
     [Fact]
     public void Resposta_SemFinanceiro_CorpoIdenticoAoAtual()
     {
-        var opcoes = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        };
 
         var semContrato = JsonSerializer.Serialize(
             ValidacaoLoginResponse.De(
-                new ValidarLoginResult.Sucesso(IdSessao: null)), opcoes);
+                new ValidarLoginResult.Sucesso(IdSessao: null)), OpcoesJson);
         semContrato.Should().Be(
             "{\"autorizado\":true,\"idSessao\":null}");
 
         var erroSemContrato = JsonSerializer.Serialize(
-            ValidacaoErroResponse.De("Licença suspensa.", null), opcoes);
+            ValidacaoErroResponse.De("Licença suspensa.", null), OpcoesJson);
         erroSemContrato.Should().Be("{\"erro\":\"Licença suspensa.\"}");
     }
 
     [Fact]
     public void Resposta_ComFinanceiro_CamposDaE6()
     {
-        var opcoes = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        };
         var financeiro = new StatusFinanceiroValidacao(
             3, "restrita", Vencimento, 3, 15, 10,
             Vencimento.AddDays(15), null);
 
         var json = JsonSerializer.Serialize(
             ValidacaoLoginResponse.De(
-                new ValidarLoginResult.Sucesso(null, financeiro)), opcoes);
+                new ValidarLoginResult.Sucesso(null, financeiro)), OpcoesJson);
 
         json.Should().Contain("\"estagio\":3");
         json.Should().Contain("\"statusFinanceiro\":\"restrita\"");
