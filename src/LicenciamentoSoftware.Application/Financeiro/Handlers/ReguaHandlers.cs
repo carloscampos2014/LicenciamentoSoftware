@@ -50,6 +50,30 @@ public sealed class ObterReguaContratoHandler
                 dados.DiasAteCancelamento),
             referencia);
 
+        // Encargos abertos do título que manda (tarefa 2.2,
+        // decisão E3), recalculados na data de referência: a
+        // régua mostra estágio e devido na mesma consulta.
+        var composicao = new ComposicaoDevido(0, 0, 0, 0);
+        var tituloQueManda = dados.TitulosAbertos.FirstOrDefault(
+            t => t.Id == calculado.TituloQueMandaId);
+        if (tituloQueManda is not null)
+        {
+            composicao = EncargosAtraso.Calcular(
+                tituloQueManda.SaldoCentavos
+                    + (dados.Lancamentos ?? [])
+                        .Where(l => l.TituloId == tituloQueManda.Id)
+                        .Sum(l => l.Lancamento.PrincipalCentavos),
+                tituloQueManda.Vencimento,
+                referencia,
+                new ConfiguracaoEncargos(
+                    dados.MultaPercentual,
+                    dados.JurosMensalPercentual),
+                (dados.Lancamentos ?? [])
+                    .Where(l => l.TituloId == tituloQueManda.Id)
+                    .Select(l => l.Lancamento)
+                    .ToList());
+        }
+
         return new ObterReguaResult.Sucesso(new ReguaContratoResult(
             contratoId,
             dados.StatusContrato,
@@ -68,7 +92,10 @@ public sealed class ObterReguaContratoHandler
             dados.PrazoXDias,
             dados.DiasAteCancelamento,
             dados.ModoAplicacaoEstagios,
-            dados.AdiarEfeitoFimSemana));
+            dados.AdiarEfeitoFimSemana,
+            composicao.MultaCentavos,
+            composicao.JurosCentavos,
+            composicao.TotalDevidoCentavos));
     }
 }
 

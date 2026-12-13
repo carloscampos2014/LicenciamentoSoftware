@@ -20,6 +20,76 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
 {
     private readonly DbConnectionFactory _factory = factory;
 
+    // Principal abatido líquido de um título (tarefa 2.2,
+    // decisão E3): decomposição da baixa com sinal do tipo
+    // (estorno desfaz); lançamento anterior à Fase 2, sem
+    // decomposição, conta pelo valor integral. Saldo do título
+    // é valor menos isto — juros/multa abatidos não abatem
+    // principal. Fragmento sempre concatenado com separador
+    // explícito (lição da PR #313).
+    private const string SqlPrincipalAbatido = """
+        COALESCE((SELECT SUM(COALESCE(
+            CASE WHEN b.tipo = 'estorno'
+                 THEN -b.valor_principal_centavos
+                 ELSE b.valor_principal_centavos END,
+            b.valor_centavos))
+            FROM baixa b WHERE b.titulo_id = t.id), 0)
+        """;
+
+    // Lançamentos de títulos na decomposição da E3, já com
+    // sinal (estorno negativo), para a função pura de domínio
+    // calcular os encargos abertos na leitura.
+    private const string SqlLancamentos = """
+        SELECT b.titulo_id AS "TituloId",
+               b.data_baixa::timestamp AS "Data",
+               (CASE WHEN b.tipo = 'estorno'
+                     THEN -COALESCE(b.valor_juros_centavos, 0)
+                     ELSE COALESCE(b.valor_juros_centavos, 0)
+                END)::bigint AS "JurosCentavos",
+               (CASE WHEN b.tipo = 'estorno'
+                     THEN -COALESCE(b.valor_multa_centavos, 0)
+                     ELSE COALESCE(b.valor_multa_centavos, 0)
+                END)::bigint AS "MultaCentavos",
+               COALESCE(
+                   CASE WHEN b.tipo = 'estorno'
+                        THEN -b.valor_principal_centavos
+                        ELSE b.valor_principal_centavos END,
+                   b.valor_centavos)::bigint AS "PrincipalCentavos"
+        FROM baixa b
+        WHERE b.titulo_id = ANY(@Ids)
+        ORDER BY b.data_baixa, b.criado_em
+        """;
+
+    // Público porque o Dapper materializa por reflexão de outro
+    // assembly — tipo privado aninhado não é acessível a ele.
+    public sealed record LinhaLancamento(
+        Guid TituloId,
+        DateTime Data,
+        long JurosCentavos,
+        long MultaCentavos,
+        long PrincipalCentavos);
+
+    private static async Task<List<LinhaLancamento>> ObterLancamentosAsync(
+        System.Data.IDbConnection conn, Guid[] tituloIds,
+        CancellationToken ct)
+    {
+        if (tituloIds.Length == 0)
+            return [];
+        var itens = await conn.QueryAsync<LinhaLancamento>(
+            new CommandDefinition(SqlLancamentos,
+                new { Ids = tituloIds }, cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    private static List<LancamentoEncargos> LancamentosDe(
+        List<LinhaLancamento> lancamentos, Guid tituloId)
+        => lancamentos
+            .Where(l => l.TituloId == tituloId)
+            .Select(l => new LancamentoEncargos(
+                l.Data, l.JurosCentavos, l.MultaCentavos,
+                l.PrincipalCentavos))
+            .ToList();
+
     public async Task<bool> ModuloFinanceiroAtivoAsync(
         Guid idCliente, CancellationToken ct = default)
     {
@@ -52,12 +122,15 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    cr.prazo_x_dias             AS "PrazoXDias",
                    cr.dias_ate_cancelamento    AS "DiasAteCancelamento",
                    c.modo_aplicacao_estagios   AS "ModoAplicacaoEstagios",
-                   c.adiar_efeito_fim_semana   AS "AdiarEfeitoFimSemana"
+                   c.adiar_efeito_fim_semana   AS "AdiarEfeitoFimSemana",
+                   cr.multa_percentual         AS "MultaPercentual",
+                   cr.juros_mensal_percentual  AS "JurosMensalPercentual"
             FROM contrato c
             LEFT JOIN LATERAL (
                 SELECT dias_carencia, dias_ate_restrito,
                        dias_ate_suspensao, prazo_x_dias,
-                       dias_ate_cancelamento
+                       dias_ate_cancelamento, multa_percentual,
+                       juros_mensal_percentual
                 FROM configuracao_regua
                 WHERE contrato_id = c.id
                   AND (vigencia_fim IS NULL OR vigencia_fim >= CURRENT_DATE)
@@ -67,21 +140,20 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             WHERE c.id = @ContratoId AND c.id_cliente = @IdCliente
             LIMIT 1
             """;
-        const string sqlTitulos = """
+        var sqlTitulos = """
             SELECT t.id              AS "Id",
                    t.numero          AS "Numero",
                    t.vencimento::timestamp AS "Vencimento",
-                   (t.valor_centavos - COALESCE((
-                       SELECT SUM(b.valor_centavos) FROM baixa b
-                       WHERE b.titulo_id = t.id), 0))::bigint
-                                     AS "SaldoCentavos",
+                   (t.valor_centavos -
+            """ + "\n" + SqlPrincipalAbatido + "\n" + """
+                   )::bigint         AS "SaldoCentavos",
                    t.status          AS "Status"
             FROM titulo t
             WHERE t.contrato_id = @ContratoId
               AND t.status = 'aberto'
-              AND t.valor_centavos - COALESCE((
-                      SELECT SUM(b.valor_centavos) FROM baixa b
-                      WHERE b.titulo_id = t.id), 0) > 0
+              AND t.valor_centavos -
+            """ + "\n" + SqlPrincipalAbatido + "\n" + """
+                  > 0
             ORDER BY t.vencimento, t.numero
             """;
         using var conn = _factory.CreateConnection();
@@ -104,6 +176,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 new { ContratoId = contratoId },
                 cancellationToken: ct))).AsList();
 
+        var lancamentos = await ObterLancamentosAsync(
+            conn, titulos.Select(t => t.Id).ToArray(), ct);
+
         return new DadosReguaContratoResult(
             linha.StatusContrato,
             linha.DiasCarencia.Value,
@@ -113,7 +188,16 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             linha.DiasAteCancelamento.Value,
             linha.ModoAplicacaoEstagios,
             linha.AdiarEfeitoFimSemana,
-            titulos);
+            titulos,
+            linha.MultaPercentual ?? 0,
+            linha.JurosMensalPercentual ?? 0,
+            lancamentos
+                .Select(l => new LancamentoTituloRegua(
+                    l.TituloId,
+                    new LancamentoEncargos(
+                        l.Data, l.JurosCentavos, l.MultaCentavos,
+                        l.PrincipalCentavos)))
+                .ToList());
     }
 
     // Público porque o Dapper materializa por reflexão de outro
@@ -128,7 +212,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         int? PrazoXDias,
         int? DiasAteCancelamento,
         string ModoAplicacaoEstagios,
-        bool AdiarEfeitoFimSemana);
+        bool AdiarEfeitoFimSemana,
+        decimal? MultaPercentual,
+        decimal? JurosMensalPercentual);
 
     public async Task<IReadOnlyList<ReguaSugestaoResult>> ListarReguaGlobalAsync(
         CancellationToken ct = default)
@@ -487,13 +573,16 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     }
 
     // -----------------------------------------------------------------
-    // Títulos (tarefa 1.3). Situação exibida calculada da data:
-    // aberto + vencimento >= hoje = a_vencer; aberto + vencido =
-    // vencido. O status gravado nunca vira "vencido" nem
-    // "renegociado" nesta fase. Saldo = valor - soma das baixas
-    // (estorno entra negativo e reabre o saldo).
+    // Títulos (tarefa 1.3; encargos na 2.2). Situação exibida
+    // calculada da data: aberto + vencimento >= hoje = a_vencer;
+    // aberto + vencido = vencido. Saldo = valor - principal
+    // abatido (estorno desfaz a decomposição e reabre o saldo);
+    // multa/juros abertos são calculados na leitura (E3).
     // -----------------------------------------------------------------
-    private const string SqlTitulo = """
+    // Linha crua do título + percentuais vigentes do contrato;
+    // a composição de encargos (E3) é calculada na leitura pela
+    // função pura de domínio, dos lançamentos do título.
+    private static readonly string SqlTitulo = """
         SELECT t.id                        AS "Id",
                t.contrato_id               AS "ContratoId",
                c.cliente_nome              AS "ClienteNome",
@@ -501,10 +590,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                t.numero                    AS "Numero",
                t.tipo                      AS "Tipo",
                t.valor_centavos            AS "ValorCentavos",
-               (t.valor_centavos - COALESCE((
-                   SELECT SUM(b.valor_centavos) FROM baixa b
-                   WHERE b.titulo_id = t.id), 0))::bigint
-                                           AS "SaldoCentavos",
+               (t.valor_centavos -
+        """ + "\n" + SqlPrincipalAbatido + "\n" + """
+               )::bigint                   AS "SaldoCentavos",
                t.vencimento::timestamp     AS "Vencimento",
                t.periodo_inicio::timestamp AS "PeriodoInicio",
                t.periodo_fim::timestamp    AS "PeriodoFim",
@@ -517,12 +605,86 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                t.preco_unitario_centavos   AS "PrecoUnitarioCentavos",
                t.meses_fotografados        AS "MesesFotografados",
                t.desconto_percentual       AS "DescontoPercentual",
-               t.criado_em                 AS "CriadoEm"
+               t.criado_em                 AS "CriadoEm",
+               COALESCE(cr.multa_percentual, 0)
+                                           AS "MultaPercentual",
+               COALESCE(cr.juros_mensal_percentual, 0)
+                                           AS "JurosMensalPercentual"
         FROM titulo t
         JOIN contrato c ON c.id = t.contrato_id
         LEFT JOIN licenca l   ON l.id = c.licenca_id
         LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
+        LEFT JOIN LATERAL (
+            SELECT multa_percentual, juros_mensal_percentual
+            FROM configuracao_regua
+            WHERE contrato_id = c.id
+              AND (vigencia_fim IS NULL OR vigencia_fim >= CURRENT_DATE)
+            ORDER BY vigencia_inicio DESC, criado_em DESC
+            LIMIT 1
+        ) cr ON TRUE
         """;
+
+    // Público porque o Dapper materializa por reflexão de outro
+    // assembly — tipo privado aninhado não é acessível a ele.
+    public sealed record LinhaTitulo(
+        Guid Id,
+        Guid ContratoId,
+        string ClienteNome,
+        string? AplicativoTitulo,
+        int Numero,
+        string Tipo,
+        long ValorCentavos,
+        long SaldoCentavos,
+        DateTime Vencimento,
+        DateTime? PeriodoInicio,
+        DateTime? PeriodoFim,
+        string Status,
+        string SituacaoExibida,
+        int? QuantidadeFotografada,
+        long? PrecoUnitarioCentavos,
+        int? MesesFotografados,
+        decimal? DescontoPercentual,
+        DateTime CriadoEm,
+        decimal MultaPercentual,
+        decimal JurosMensalPercentual);
+
+    // Composição aberta de encargos (tarefa 2.2, decisão E3)
+    // recalculada no dia da consulta, com a data de referência
+    // em America/Sao_Paulo (E7). Título fechado não acumula
+    // encargo: o dele é o que a decomposição das baixas
+    // registrou no fechamento.
+    private static async Task<List<TituloResult>> EnriquecerTitulosAsync(
+        System.Data.IDbConnection conn, List<LinhaTitulo> linhas,
+        CancellationToken ct)
+    {
+        var lancamentos = await ObterLancamentosAsync(
+            conn, linhas.Select(l => l.Id).ToArray(), ct);
+        var referencia = ReguaInadimplencia.DataReferencia(
+            DateTimeOffset.UtcNow);
+        return linhas.Select(linha =>
+        {
+            var composicao = linha.Status == "aberto"
+                ? EncargosAtraso.Calcular(
+                    linha.ValorCentavos, linha.Vencimento, referencia,
+                    new ConfiguracaoEncargos(
+                        linha.MultaPercentual,
+                        linha.JurosMensalPercentual),
+                    LancamentosDe(lancamentos, linha.Id))
+                : new ComposicaoDevido(linha.SaldoCentavos, 0, 0, 0);
+            return new TituloResult(
+                linha.Id, linha.ContratoId, linha.ClienteNome,
+                linha.AplicativoTitulo, linha.Numero, linha.Tipo,
+                linha.ValorCentavos, composicao.SaldoPrincipalCentavos,
+                linha.Vencimento, linha.PeriodoInicio, linha.PeriodoFim,
+                linha.Status, linha.SituacaoExibida,
+                linha.QuantidadeFotografada, linha.PrecoUnitarioCentavos,
+                linha.MesesFotografados, linha.DescontoPercentual,
+                linha.CriadoEm,
+                composicao.DiasAtraso, composicao.MultaCentavos,
+                composicao.JurosCentavos,
+                composicao.TotalDevidoCentavos);
+        }).ToList();
+    }
 
     private const string SqlFiltroSituacao = """
         (@Situacao IS NULL
@@ -578,8 +740,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         using var conn = _factory.CreateConnection();
         var total = await conn.ExecuteScalarAsync<int>(
             new CommandDefinition(sqlCount, param, cancellationToken: ct));
-        var itens = (await conn.QueryAsync<TituloResult>(
+        var linhas = (await conn.QueryAsync<LinhaTitulo>(
             new CommandDefinition(sqlItens, param, cancellationToken: ct))).AsList();
+        var itens = await EnriquecerTitulosAsync(conn, linhas, ct);
         return new PagedResult<TituloResult>(itens, total, pagina, tamanhoPagina);
     }
 
@@ -590,102 +753,118 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             + "WHERE c.id_cliente = @IdCliente AND t.contrato_id = @ContratoId\n"
             + "ORDER BY t.numero";
         using var conn = _factory.CreateConnection();
-        var itens = await conn.QueryAsync<TituloResult>(
+        var linhas = (await conn.QueryAsync<LinhaTitulo>(
             new CommandDefinition(sql,
                 new { IdCliente = idCliente, ContratoId = contratoId },
-                cancellationToken: ct));
-        return itens.AsList();
+                cancellationToken: ct))).AsList();
+        return await EnriquecerTitulosAsync(conn, linhas, ct);
     }
 
     // -----------------------------------------------------------------
-    // Resumo do vendedor (tarefa 1.6): previsão simples somando o
-    // SALDO dos títulos abertos por vencimento — vencidos
-    // (< hoje), próximos 30 dias (hoje até hoje+30) e mês seguinte
-    // (mês civil seguinte). "Hoje" é o CURRENT_DATE do banco, o
-    // mesmo da situação exibida. Baixado/cancelado não entra;
-    // baixa parcial já abateu o saldo. Sem encargos (Fase 2).
+    // Resumo do vendedor (tarefa 1.6; encargos na 2.2): previsão
+    // simples somando o saldo de PRINCIPAL dos títulos abertos
+    // por vencimento — vencidos (< hoje), próximos 30 dias (hoje
+    // até hoje+30) e mês seguinte (mês civil seguinte) — com a
+    // composição de encargos abertos de cada faixa recalculada
+    // no dia (decisão E3), para o resumo falar a mesma conta das
+    // telas de título. "Hoje" das faixas é o CURRENT_DATE do
+    // banco, o mesmo da situação exibida; os dias de atraso dos
+    // encargos usam a data em America/Sao_Paulo (E7), como nas
+    // demais telas. Baixado/cancelado não entra; baixa parcial
+    // já abateu o principal.
     // -----------------------------------------------------------------
     public async Task<ResumoFinanceiroResult> ObterResumoAsync(
         Guid idCliente, CancellationToken ct = default)
     {
         const string sql = """
-            WITH abertos AS (
-                SELECT t.vencimento,
-                       (t.valor_centavos - COALESCE((
-                           SELECT SUM(b.valor_centavos) FROM baixa b
-                           WHERE b.titulo_id = t.id), 0)) AS saldo
-                FROM titulo t
-                JOIN contrato c ON c.id = t.contrato_id
-                WHERE c.id_cliente = @IdCliente
-                  AND t.status = 'aberto'
-            )
-            SELECT CURRENT_DATE::timestamp AS "DataReferencia",
-                   COALESCE(SUM(saldo) FILTER (
-                       WHERE vencimento < CURRENT_DATE), 0)::bigint
-                       AS "VencidosTotal",
-                   (COUNT(*) FILTER (
-                       WHERE vencimento < CURRENT_DATE))::int
-                       AS "VencidosQuantidade",
-                   COALESCE(SUM(saldo) FILTER (
-                       WHERE vencimento >= CURRENT_DATE
-                         AND vencimento <= CURRENT_DATE + 30), 0)::bigint
-                       AS "ProximosTotal",
-                   (COUNT(*) FILTER (
-                       WHERE vencimento >= CURRENT_DATE
-                         AND vencimento <= CURRENT_DATE + 30))::int
-                       AS "ProximosQuantidade",
-                   CURRENT_DATE::timestamp AS "ProximosInicio",
-                   (CURRENT_DATE + 30)::timestamp AS "ProximosFim",
-                   COALESCE(SUM(saldo) FILTER (
-                       WHERE vencimento >= date_trunc('month', CURRENT_DATE)
-                                           + INTERVAL '1 month'
-                         AND vencimento < date_trunc('month', CURRENT_DATE)
-                                           + INTERVAL '2 months'), 0)::bigint
-                       AS "MesSeguinteTotal",
-                   (COUNT(*) FILTER (
-                       WHERE vencimento >= date_trunc('month', CURRENT_DATE)
-                                           + INTERVAL '1 month'
-                         AND vencimento < date_trunc('month', CURRENT_DATE)
-                                           + INTERVAL '2 months'))::int
-                       AS "MesSeguinteQuantidade",
-                   (date_trunc('month', CURRENT_DATE)
-                       + INTERVAL '1 month')::timestamp
-                       AS "MesSeguinteInicio",
-                   (date_trunc('month', CURRENT_DATE)
-                       + INTERVAL '2 months' - INTERVAL '1 day')::timestamp
-                       AS "MesSeguinteFim"
-            FROM abertos
+            SELECT t.id AS "Id",
+                   t.vencimento::timestamp AS "Vencimento",
+                   t.valor_centavos AS "ValorCentavos",
+                   COALESCE(cr.multa_percentual, 0)
+                       AS "MultaPercentual",
+                   COALESCE(cr.juros_mensal_percentual, 0)
+                       AS "JurosMensalPercentual",
+                   CURRENT_DATE::timestamp AS "HojeBanco"
+            FROM titulo t
+            JOIN contrato c ON c.id = t.contrato_id
+            LEFT JOIN LATERAL (
+                SELECT multa_percentual, juros_mensal_percentual
+                FROM configuracao_regua
+                WHERE contrato_id = c.id
+                  AND (vigencia_fim IS NULL
+                       OR vigencia_fim >= CURRENT_DATE)
+                ORDER BY vigencia_inicio DESC, criado_em DESC
+                LIMIT 1
+            ) cr ON TRUE
+            WHERE c.id_cliente = @IdCliente
+              AND t.status = 'aberto'
             """;
         using var conn = _factory.CreateConnection();
-        var linha = await conn.QuerySingleAsync<LinhaResumo>(
+        var linhas = (await conn.QueryAsync<LinhaResumoTitulo>(
             new CommandDefinition(sql,
-                new { IdCliente = idCliente }, cancellationToken: ct));
+                new { IdCliente = idCliente },
+                cancellationToken: ct))).AsList();
+
+        var hoje = linhas.Count > 0
+            ? linhas[0].HojeBanco.Date
+            : await conn.ExecuteScalarAsync<DateTime>(
+                new CommandDefinition(
+                    "SELECT CURRENT_DATE::timestamp",
+                    cancellationToken: ct));
+        var referenciaEncargos = ReguaInadimplencia.DataReferencia(
+            DateTimeOffset.UtcNow);
+        var lancamentos = await ObterLancamentosAsync(
+            conn, linhas.Select(l => l.Id).ToArray(), ct);
+
+        var composicoes = linhas.Select(linha => (
+            linha.Vencimento,
+            Composicao: EncargosAtraso.Calcular(
+                linha.ValorCentavos, linha.Vencimento,
+                referenciaEncargos,
+                new ConfiguracaoEncargos(
+                    linha.MultaPercentual, linha.JurosMensalPercentual),
+                LancamentosDe(lancamentos, linha.Id))))
+            .Where(x => x.Composicao.SaldoPrincipalCentavos > 0)
+            .ToList();
+
+        FaixaResumoResult Faixa(
+            Func<DateTime, bool> naFaixa,
+            DateTime? inicio, DateTime? fim)
+        {
+            var daFaixa = composicoes
+                .Where(x => naFaixa(x.Vencimento.Date)).ToList();
+            return new FaixaResumoResult(
+                daFaixa.Sum(x => x.Composicao.SaldoPrincipalCentavos),
+                daFaixa.Count,
+                inicio,
+                fim,
+                daFaixa.Sum(x => x.Composicao.MultaCentavos),
+                daFaixa.Sum(x => x.Composicao.JurosCentavos),
+                daFaixa.Sum(x => x.Composicao.TotalDevidoCentavos));
+        }
+
+        var inicioMesSeguinte = new DateTime(hoje.Year, hoje.Month, 1)
+            .AddMonths(1);
         return new ResumoFinanceiroResult(
-            linha.DataReferencia,
-            new FaixaResumoResult(
-                linha.VencidosTotal, linha.VencidosQuantidade, null, null),
-            new FaixaResumoResult(
-                linha.ProximosTotal, linha.ProximosQuantidade,
-                linha.ProximosInicio, linha.ProximosFim),
-            new FaixaResumoResult(
-                linha.MesSeguinteTotal, linha.MesSeguinteQuantidade,
-                linha.MesSeguinteInicio, linha.MesSeguinteFim));
+            hoje,
+            Faixa(v => v < hoje, null, null),
+            Faixa(v => v >= hoje && v <= hoje.AddDays(30),
+                hoje, hoje.AddDays(30)),
+            Faixa(v => v >= inicioMesSeguinte
+                       && v < inicioMesSeguinte.AddMonths(1),
+                inicioMesSeguinte,
+                inicioMesSeguinte.AddMonths(1).AddDays(-1)));
     }
 
     // Público porque o Dapper materializa por reflexão de outro
     // assembly — tipo privado aninhado não é acessível a ele.
-    public sealed record LinhaResumo(
-        DateTime DataReferencia,
-        long VencidosTotal,
-        int VencidosQuantidade,
-        long ProximosTotal,
-        int ProximosQuantidade,
-        DateTime ProximosInicio,
-        DateTime ProximosFim,
-        long MesSeguinteTotal,
-        int MesSeguinteQuantidade,
-        DateTime MesSeguinteInicio,
-        DateTime MesSeguinteFim);
+    public sealed record LinhaResumoTitulo(
+        Guid Id,
+        DateTime Vencimento,
+        long ValorCentavos,
+        decimal MultaPercentual,
+        decimal JurosMensalPercentual,
+        DateTime HojeBanco);
 
     public async Task InserirTituloAsync(
         IDbConnection connection, IDbTransaction transaction,
@@ -759,7 +938,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                b.observacao          AS "Observacao",
                b.registrado_por      AS "RegistradoPor",
                b.estorno_de_id       AS "EstornoDeId",
-               b.criado_em           AS "CriadoEm"
+               b.criado_em           AS "CriadoEm",
+               b.valor_juros_centavos     AS "ValorJurosCentavos",
+               b.valor_multa_centavos     AS "ValorMultaCentavos",
+               b.valor_principal_centavos AS "ValorPrincipalCentavos"
         FROM baixa b
         JOIN titulo t   ON t.id = b.titulo_id
         JOIN contrato c ON c.id = t.contrato_id
@@ -772,10 +954,14 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             + "WHERE c.id_cliente = @IdCliente AND t.id = @TituloId\n"
             + "LIMIT 1";
         using var conn = _factory.CreateConnection();
-        return await conn.QueryFirstOrDefaultAsync<TituloResult>(
+        var linha = await conn.QueryFirstOrDefaultAsync<LinhaTitulo>(
             new CommandDefinition(sql,
                 new { IdCliente = idCliente, TituloId = tituloId },
                 cancellationToken: ct));
+        if (linha is null)
+            return null;
+        var itens = await EnriquecerTitulosAsync(conn, [linha], ct);
+        return itens[0];
     }
 
     public async Task<BaixaResult?> BuscarBaixaDoVendedorAsync(
@@ -805,22 +991,82 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         return itens.AsList();
     }
 
+    public async Task<DadosEncargosTituloResult?> ObterDadosEncargosTituloAsync(
+        Guid idCliente, Guid tituloId, CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT t.id AS "TituloId",
+                   t.contrato_id AS "ContratoId",
+                   t.numero AS "Numero",
+                   t.valor_centavos AS "ValorCentavos",
+                   t.vencimento::timestamp AS "Vencimento",
+                   t.status AS "Status",
+                   COALESCE(cr.multa_percentual, 0)
+                       AS "MultaPercentual",
+                   COALESCE(cr.juros_mensal_percentual, 0)
+                       AS "JurosMensalPercentual"
+            FROM titulo t
+            JOIN contrato c ON c.id = t.contrato_id
+            LEFT JOIN LATERAL (
+                SELECT multa_percentual, juros_mensal_percentual
+                FROM configuracao_regua
+                WHERE contrato_id = c.id
+                  AND (vigencia_fim IS NULL
+                       OR vigencia_fim >= CURRENT_DATE)
+                ORDER BY vigencia_inicio DESC, criado_em DESC
+                LIMIT 1
+            ) cr ON TRUE
+            WHERE c.id_cliente = @IdCliente AND t.id = @TituloId
+            LIMIT 1
+            """;
+        using var conn = _factory.CreateConnection();
+        var linha = await conn.QueryFirstOrDefaultAsync<LinhaDadosEncargos>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, TituloId = tituloId },
+                cancellationToken: ct));
+        if (linha is null)
+            return null;
+        var lancamentos = await ObterLancamentosAsync(
+            conn, [tituloId], ct);
+        return new DadosEncargosTituloResult(
+            linha.TituloId, linha.ContratoId, linha.Numero,
+            linha.ValorCentavos, linha.Vencimento, linha.Status,
+            linha.MultaPercentual, linha.JurosMensalPercentual,
+            LancamentosDe(lancamentos, tituloId));
+    }
+
+    // Público porque o Dapper materializa por reflexão de outro
+    // assembly — tipo privado aninhado não é acessível a ele.
+    public sealed record LinhaDadosEncargos(
+        Guid TituloId,
+        Guid ContratoId,
+        int Numero,
+        long ValorCentavos,
+        DateTime Vencimento,
+        string Status,
+        decimal MultaPercentual,
+        decimal JurosMensalPercentual);
+
     public async Task<Guid> InserirBaixaAsync(
         IDbConnection connection, IDbTransaction transaction,
         Guid tituloId, string tipo, long valorCentavos,
         DateTime dataBaixa, string? formaRecebimento, string origem,
         string? observacao, Guid? registradoPor, Guid? estornoDeId,
+        long? valorJurosCentavos, long? valorMultaCentavos,
+        long? valorPrincipalCentavos,
         CancellationToken ct = default)
     {
         const string sql = """
             INSERT INTO baixa
                 (titulo_id, tipo, valor_centavos, data_baixa, origem,
                  forma_recebimento, observacao, registrado_por,
-                 estorno_de_id)
+                 estorno_de_id, valor_juros_centavos,
+                 valor_multa_centavos, valor_principal_centavos)
             VALUES
                 (@TituloId, @Tipo, @ValorCentavos, @DataBaixa, @Origem,
                  @FormaRecebimento, @Observacao, @RegistradoPor,
-                 @EstornoDeId)
+                 @EstornoDeId, @ValorJurosCentavos,
+                 @ValorMultaCentavos, @ValorPrincipalCentavos)
             RETURNING id
             """;
         try
@@ -836,13 +1082,16 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                         Observacao = observacao,
                         RegistradoPor = registradoPor,
                         EstornoDeId = estornoDeId,
+                        ValorJurosCentavos = valorJurosCentavos,
+                        ValorMultaCentavos = valorMultaCentavos,
+                        ValorPrincipalCentavos = valorPrincipalCentavos,
                     },
                     transaction: transaction, cancellationToken: ct));
         }
         catch (PostgresException ex) when (ex.SqlState == "P0001")
         {
-            // Trigger de saldo da V012: excesso, estorno acima do
-            // baixado ou título cancelado (decisão D5).
+            // Trigger de saldo: excesso de principal, estorno
+            // acima do baixado ou título cancelado (decisão D5).
             throw new BaixaRejeitadaException(TraduzirRejeicaoBaixa(ex.MessageText));
         }
     }

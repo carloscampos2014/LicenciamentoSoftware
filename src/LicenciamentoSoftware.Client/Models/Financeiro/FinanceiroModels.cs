@@ -126,7 +126,9 @@ public sealed record ReguaEscolhaRequest(
 
 /// <summary>
 /// Título a receber (tarefa 1.3): situação exibida com a_vencer/
-/// vencido calculados da data, saldo em aberto e componentes
+/// vencido calculados da data, saldo de principal em aberto,
+/// encargos abertos recalculados no dia (tarefa 2.2, decisão
+/// E3: multa, juros e total devido separados) e componentes
 /// fotografados do valor (conta aberta, decisão D4).
 /// </summary>
 public sealed record TituloResult(
@@ -147,7 +149,11 @@ public sealed record TituloResult(
     long? PrecoUnitarioCentavos,
     int? MesesFotografados,
     decimal? DescontoPercentual,
-    DateTime CriadoEm);
+    DateTime CriadoEm,
+    int DiasAtraso = 0,
+    long MultaCentavos = 0,
+    long JurosCentavos = 0,
+    long TotalDevidoCentavos = 0);
 
 /// <summary>
 /// Geração do próximo título (D3): vencimento escolhido pelo
@@ -157,7 +163,10 @@ public sealed record GerarProximoTituloRequest(DateTime? Vencimento = null);
 
 /// <summary>
 /// Lançamento de baixa ou estorno (tarefa 1.4, decisão D5).
-/// Estorno tem valor negativo e aponta a baixa original.
+/// Estorno tem valor negativo e aponta a baixa original. A
+/// decomposição (tarefa 2.2, decisão E3) diz quanto abateu de
+/// juros, multa e principal; null em lançamento anterior à
+/// Fase 2.
 /// </summary>
 public sealed record BaixaResult(
     Guid Id,
@@ -171,7 +180,10 @@ public sealed record BaixaResult(
     string? Observacao,
     Guid? RegistradoPor,
     Guid? EstornoDeId,
-    DateTime CriadoEm);
+    DateTime CriadoEm,
+    long? ValorJurosCentavos = null,
+    long? ValorMultaCentavos = null,
+    long? ValorPrincipalCentavos = null);
 
 /// <summary>
 /// Baixa manual (D5): valor em centavos, forma da lista fechada
@@ -224,14 +236,19 @@ public sealed record QuantidadeAlteradaResult(
 
 
 /// <summary>
-/// Faixa da previsão simples (tarefa 1.6): soma dos saldos dos
-/// títulos abertos com vencimento na faixa, com o intervalo.
+/// Faixa da previsão simples (tarefa 1.6): soma dos saldos de
+/// principal dos títulos abertos com vencimento na faixa, com
+/// o intervalo e os encargos abertos da faixa recalculados no
+/// dia (tarefa 2.2, decisão E3).
 /// </summary>
 public sealed record FaixaResumoResult(
     long TotalCentavos,
     int QuantidadeTitulos,
     DateTime? Inicio,
-    DateTime? Fim);
+    DateTime? Fim,
+    long MultaCentavos = 0,
+    long JurosCentavos = 0,
+    long TotalDevidoCentavos = 0);
 
 /// <summary>
 /// Resumo do vendedor (tarefa 1.6): vencidos, próximos 30 dias e

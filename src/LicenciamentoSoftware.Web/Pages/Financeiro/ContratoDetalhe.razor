@@ -196,6 +196,18 @@ else if (_contrato is not null)
                         Vencimento @titulo.Vencimento.ToString("dd/MM/yyyy") ·
                         Valor @FormatarReais(titulo.ValorCentavos) ·
                         Saldo @FormatarReais(titulo.SaldoCentavos)
+                        @if (titulo.MultaCentavos + titulo.JurosCentavos > 0)
+                        {
+                            <br />
+                            <small class="text-danger">
+                                @titulo.DiasAtraso dia(s) de atraso ·
+                                principal @FormatarReais(titulo.SaldoCentavos) +
+                                multa @FormatarReais(titulo.MultaCentavos) +
+                                juros @FormatarReais(titulo.JurosCentavos) =
+                                <strong>@FormatarReais(titulo.TotalDevidoCentavos)</strong>
+                                devidos hoje
+                            </small>
+                        }
                         @if (titulo.QuantidadeFotografada is not null)
                         {
                             <br />

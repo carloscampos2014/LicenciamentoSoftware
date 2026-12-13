@@ -127,14 +127,18 @@ public static class RecalculoVigencia
 }
 
 /// <summary>
-/// Baixa manual (tarefa 1.4, decisão D5): parcial só abate o
-/// saldo; quitação estende a vigência em exatamente um período
-/// conforme a política do contrato (sugestão 0.2-A: do fim da
-/// vigência atual — adiantado acumula, nunca encurta). Valor
-/// acima do saldo é rejeitado limpo, sem 500: excedente é
-/// conciliação da Fase 4. Quitar título vencido além da suspensão
-/// reverte a suspensão na consulta seguinte (T1.4.6), porque a
-/// validação lê o saldo aberto do título.
+/// Baixa manual (tarefa 1.4, decisão D5; encargos na tarefa
+/// 2.2, decisão E3): o valor recebido abate juros, depois multa,
+/// depois principal, sobre a composição aberta recalculada na
+/// data da baixa — parcial só abate o devido; quitação é pagar
+/// o total devido (principal + encargos) e estende a vigência
+/// em exatamente um período conforme a política do contrato
+/// (sugestão 0.2-A: do fim da vigência atual — adiantado
+/// acumula, nunca encurta). Valor acima do total devido é
+/// rejeitado limpo, sem 500: excedente é conciliação da Fase 4.
+/// Quitar título vencido além da suspensão reverte a suspensão
+/// na consulta seguinte (T1.4.6), porque a validação lê o saldo
+/// de principal aberto do título.
 /// </summary>
 public sealed class RegistrarBaixaHandler
 {
@@ -166,18 +170,43 @@ public sealed class RegistrarBaixaHandler
         if (titulo.Status == "cancelado")
             return new RegistrarBaixaResult.Invalido(
                 ["Título cancelado não aceita baixa."]);
-        if (command.ValorCentavos > titulo.SaldoCentavos)
+
+        // Composição aberta na data da baixa (E3): encargos são
+        // recalculados no dia do recebimento, não no dia do
+        // lançamento — baixa retroativa abate os encargos da
+        // data em que o dinheiro entrou.
+        var dadosEncargos = await _repo.ObterDadosEncargosTituloAsync(
+            command.IdCliente, titulo.Id, ct);
+        if (dadosEncargos is null)
+            return new RegistrarBaixaResult.NaoEncontrado();
+        var composicao = EncargosAtraso.Calcular(
+            dadosEncargos.ValorCentavos,
+            dadosEncargos.Vencimento,
+            command.DataBaixa.Date,
+            new ConfiguracaoEncargos(
+                dadosEncargos.MultaPercentual,
+                dadosEncargos.JurosMensalPercentual),
+            dadosEncargos.Lancamentos);
+        if (command.ValorCentavos > composicao.TotalDevidoCentavos)
             return new RegistrarBaixaResult.Invalido(
-                [$"Valor acima do saldo do título " +
-                 $"({RecalculoVigencia.FormatarReais(titulo.SaldoCentavos)}). " +
-                 "Excedente não vira baixa."]);
+                [$"Valor acima do saldo devido do título " +
+                 $"({RecalculoVigencia.FormatarReais(composicao.TotalDevidoCentavos)}" +
+                 (composicao.EncargosCentavos > 0
+                     ? $": principal {RecalculoVigencia.FormatarReais(composicao.SaldoPrincipalCentavos)}" +
+                       $" + multa {RecalculoVigencia.FormatarReais(composicao.MultaCentavos)}" +
+                       $" + juros {RecalculoVigencia.FormatarReais(composicao.JurosCentavos)}"
+                     : string.Empty) +
+                 "). Excedente não vira baixa."]);
 
         var contrato = await _repo.BuscarPorIdAsync(
             command.IdCliente, titulo.ContratoId, ct);
         if (contrato is null)
             return new RegistrarBaixaResult.NaoEncontrado();
 
-        var quitou = command.ValorCentavos == titulo.SaldoCentavos;
+        var decomposicao = EncargosAtraso.Decompor(
+            command.ValorCentavos, composicao);
+        var quitou = command.ValorCentavos
+            == composicao.TotalDevidoCentavos;
         Guid baixaId;
         DateTime vigenciaFim;
         await _uow.BeginAsync(cancellationToken: ct);
@@ -188,7 +217,10 @@ public sealed class RegistrarBaixaHandler
                 titulo.Id, "baixa", command.ValorCentavos,
                 command.DataBaixa.Date, command.FormaRecebimento,
                 "manual", command.Observacao, command.IdUsuario,
-                estornoDeId: null, ct);
+                estornoDeId: null,
+                decomposicao.JurosCentavos,
+                decomposicao.MultaCentavos,
+                decomposicao.PrincipalCentavos, ct);
 
             var dadosDepois = JsonSerializer.Serialize(new
             {
@@ -198,7 +230,13 @@ public sealed class RegistrarBaixaHandler
                 DataBaixa = command.DataBaixa.ToString(
                     "yyyy-MM-dd", CultureInfo.InvariantCulture),
                 command.FormaRecebimento,
-                SaldoAntesCentavos = titulo.SaldoCentavos,
+                SaldoAntesCentavos = composicao.SaldoPrincipalCentavos,
+                MultaAbertaCentavos = composicao.MultaCentavos,
+                JurosAbertosCentavos = composicao.JurosCentavos,
+                TotalDevidoCentavos = composicao.TotalDevidoCentavos,
+                AbateuJurosCentavos = decomposicao.JurosCentavos,
+                AbateuMultaCentavos = decomposicao.MultaCentavos,
+                AbateuPrincipalCentavos = decomposicao.PrincipalCentavos,
                 Quitou = quitou,
             });
             await _repo.InserirEventoTrilhaTituloAsync(
@@ -259,7 +297,11 @@ public abstract record RegistrarBaixaResult
 /// (papel no endpoint), motivo obrigatório, lançamento negativo do
 /// valor integral da baixa original — que permanece imutável.
 /// Reabre o título e recalcula a vigência dos títulos quitados,
-/// desfazendo exatamente o que a baixa fez (T1.4.5).
+/// desfazendo exatamente o que a baixa fez (T1.4.5), inclusive a
+/// decomposição de encargos (tarefa 2.2, decisão E3): o estorno
+/// grava a mesma decomposição da baixa original e o sinal vem
+/// do tipo, então juros/multa/principal voltam a ficar abertos
+/// como estavam antes da baixa.
 /// </summary>
 public sealed class EstornarBaixaHandler
 {
@@ -316,9 +358,17 @@ public sealed class EstornarBaixaHandler
             estornoId = await _repo.InserirBaixaAsync(
                 _uow.Connection, _uow.Transaction,
                 baixa.TituloId, "estorno", -baixa.ValorCentavos,
-                DateTime.UtcNow.Date, baixa.FormaRecebimento,
+                // Data do estorno é o "hoje" em America/Sao_Paulo
+                // (decisão E7), a mesma referência da composição
+                // exibida — data UTC à noite já é amanhã em SP e
+                // o lançamento sumiria da leitura do dia.
+                ReguaInadimplencia.DataReferencia(DateTimeOffset.UtcNow),
+                baixa.FormaRecebimento,
                 "manual", command.Motivo.Trim(), command.IdUsuario,
-                estornoDeId: baixa.Id, ct);
+                estornoDeId: baixa.Id,
+                baixa.ValorJurosCentavos,
+                baixa.ValorMultaCentavos,
+                baixa.ValorPrincipalCentavos, ct);
 
             var dadosDepois = JsonSerializer.Serialize(new
             {
@@ -326,6 +376,9 @@ public sealed class EstornarBaixaHandler
                 BaixaOriginalId = baixa.Id,
                 titulo.Numero,
                 ValorCentavos = -baixa.ValorCentavos,
+                ReverteuJurosCentavos = baixa.ValorJurosCentavos,
+                ReverteuMultaCentavos = baixa.ValorMultaCentavos,
+                ReverteuPrincipalCentavos = baixa.ValorPrincipalCentavos,
                 Motivo = command.Motivo.Trim(),
             });
             await _repo.InserirEventoTrilhaTituloAsync(

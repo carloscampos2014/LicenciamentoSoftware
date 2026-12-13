@@ -1,10 +1,13 @@
 @inject FinanceiroApiService Service
 
-@* Baixas de um título (tarefa 1.4, decisão D5): histórico de
-   lançamentos, registrar baixa manual (Operador/Administrador) e
-   estornar com motivo (só Administrador). Parcial só abate o
-   saldo; quitação estende a vigência — a tela mostra o resultado
-   devolvido pelo servidor, sem recalcular nada aqui. *@
+@* Baixas de um título (tarefa 1.4, decisão D5; encargos na
+   2.2, decisão E3): histórico de lançamentos com a decomposição
+   juros/multa/principal, registrar baixa manual
+   (Operador/Administrador) e estornar com motivo (só
+   Administrador). Parcial abate juros, depois multa, depois
+   principal; quitar o total devido estende a vigência — a tela
+   mostra a composição devolvida pelo servidor, sem recalcular
+   nada aqui. *@
 
 <div class="mt-2">
     <button class="btn btn-outline-secondary btn-sm" @onclick="AlternarHistorico">
@@ -53,7 +56,20 @@
         </button>
     </div>
     <small class="text-muted">
-        Saldo em aberto: @FormatarReais(Titulo.SaldoCentavos).
+        @if (Titulo.MultaCentavos + Titulo.JurosCentavos > 0)
+        {
+            <span>
+                Devido hoje: principal @FormatarReais(Titulo.SaldoCentavos) +
+                multa @FormatarReais(Titulo.MultaCentavos) +
+                juros @FormatarReais(Titulo.JurosCentavos) =
+                <strong>@FormatarReais(Titulo.TotalDevidoCentavos)</strong>.
+                Baixa parcial abate juros, depois multa, depois principal.
+            </span>
+        }
+        else
+        {
+            <span>Saldo em aberto: @FormatarReais(Titulo.SaldoCentavos).</span>
+        }
         Baixa parcial não estende a vigência; quitar estende um período.
     </small>
 }
@@ -89,6 +105,14 @@
                     @FormatarReais(baixa.ValorCentavos) ·
                     @baixa.DataBaixa.ToString("dd/MM/yyyy") ·
                     @FormaTexto(baixa.FormaRecebimento)
+                    @if (baixa.ValorPrincipalCentavos is not null)
+                    {
+                        <span>
+                            · juros @FormatarReais(baixa.ValorJurosCentavos ?? 0) +
+                            multa @FormatarReais(baixa.ValorMultaCentavos ?? 0) +
+                            principal @FormatarReais(baixa.ValorPrincipalCentavos ?? 0)
+                        </span>
+                    }
                     @if (!string.IsNullOrEmpty(baixa.Observacao))
                     {
                         <span>· @baixa.Observacao</span>
@@ -145,12 +169,12 @@
     private string? _sucesso;
 
     private bool PodeBaixar =>
-        Titulo.Status == "aberto" && Titulo.SaldoCentavos > 0;
+        Titulo.Status == "aberto" && Titulo.TotalDevidoCentavos > 0;
 
     protected override void OnParametersSet()
     {
         if (!_mostrarFormulario)
-            _valorReais = Titulo.SaldoCentavos / 100m;
+            _valorReais = Titulo.TotalDevidoCentavos / 100m;
     }
 
     private async Task AlternarHistorico()
@@ -164,7 +188,7 @@
         _mostrarFormulario = !_mostrarFormulario;
         _erro = null;
         _sucesso = null;
-        _valorReais = Titulo.SaldoCentavos / 100m;
+        _valorReais = Titulo.TotalDevidoCentavos / 100m;
         _dataBaixa = DateTime.Today;
     }
 
@@ -203,8 +227,8 @@
             _sucesso = resultado.QuitouTitulo
                 ? $"Título quitado. Vigência válida até " +
                   $"{resultado.VigenciaFim:dd/MM/yyyy}."
-                : $"Baixa registrada. Saldo em aberto: " +
-                  $"{FormatarReais(resultado.Titulo.SaldoCentavos)}.";
+                : $"Baixa registrada. Total devido em aberto: " +
+                  $"{FormatarReais(resultado.Titulo.TotalDevidoCentavos)}.";
             _mostrarFormulario = false;
             _mostrarHistorico = true;
             await RecarregarBaixas();
@@ -242,8 +266,8 @@
                 _erro = erro ?? "Não foi possível estornar a baixa.";
                 return;
             }
-            _sucesso = $"Estorno registrado. Saldo em aberto: " +
-                       $"{FormatarReais(resultado.Titulo.SaldoCentavos)}; " +
+            _sucesso = $"Estorno registrado. Total devido em aberto: " +
+                       $"{FormatarReais(resultado.Titulo.TotalDevidoCentavos)}; " +
                        $"vigência válida até {resultado.VigenciaFim:dd/MM/yyyy}.";
             _estornandoId = null;
             await RecarregarBaixas();
