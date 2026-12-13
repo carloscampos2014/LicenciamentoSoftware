@@ -233,7 +233,8 @@ public sealed record TituloResult(
     int DiasAtraso = 0,
     long MultaCentavos = 0,
     long JurosCentavos = 0,
-    long TotalDevidoCentavos = 0);
+    long TotalDevidoCentavos = 0,
+    Guid? TituloOrigemId = null);
 
 /// <summary>
 /// Geração do próximo título (D3): vencimento escolhido pelo
@@ -339,3 +340,37 @@ public sealed record ResumoFinanceiroResult(
     FaixaResumoResult Vencidos,
     FaixaResumoResult Proximos30Dias,
     FaixaResumoResult MesSeguinte);
+
+/// <summary>
+/// Renegociação (tarefa 2.7, decisão E4): forma (reagendar,
+/// parcelamento, juncao), vencimento escolhido, parcelas e
+/// perdão de encargos com motivo. O valor do acordo é
+/// calculado no servidor.
+/// </summary>
+public sealed record RenegociarTituloRequest(
+    string Forma,
+    DateTime? Vencimento = null,
+    int? NumeroParcelas = null,
+    long ValorPerdoadoCentavos = 0,
+    string? MotivoPerdao = null);
+
+/// <summary>
+/// Resultado da renegociação: original renegociado, acordo
+/// gerado, composição fechada e estágio resultante — normal
+/// no registro, ou o que outro título vencido continua
+/// segurando (ambiguidade A4).
+/// </summary>
+public sealed record RenegociacaoRegistradaResult(
+    TituloResult TituloOriginal,
+    IReadOnlyList<TituloResult> TitulosAcordo,
+    string Forma,
+    long SaldoPrincipalCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long EncargosIncorporadosCentavos,
+    long ValorPerdoadoCentavos,
+    long ValorRenegociadoCentavos,
+    long ValorPeriodoSeguinteCentavos,
+    int EstagioCalculadoApos,
+    string StatusFinanceiroApos,
+    int? ConfirmacaoEncerradaEstagio);

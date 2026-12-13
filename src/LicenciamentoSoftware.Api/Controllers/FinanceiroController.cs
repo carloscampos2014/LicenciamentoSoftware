@@ -17,6 +17,7 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// AdministradorCliente. Inadimplência (tarefa 2.6): Leitor
 /// lista, OperadorCliente confirma restrito/suspenso,
 /// cancelamento e reversão são só do AdministradorCliente.
+/// Renegociação (tarefa 2.7) é do OperadorCliente.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -45,6 +46,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly ListarInadimplenciaHandler _inadimplenciaHandler;
     private readonly ConfirmarEstagioHandler _confirmarEstagioHandler;
     private readonly ReverterConfirmacaoHandler _reverterConfirmacaoHandler;
+    private readonly RenegociarTituloHandler _renegociarTituloHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -66,6 +68,7 @@ public sealed class FinanceiroController : ControllerBase
         ListarInadimplenciaHandler inadimplenciaHandler,
         ConfirmarEstagioHandler confirmarEstagioHandler,
         ReverterConfirmacaoHandler reverterConfirmacaoHandler,
+        RenegociarTituloHandler renegociarTituloHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -86,6 +89,7 @@ public sealed class FinanceiroController : ControllerBase
         _inadimplenciaHandler = inadimplenciaHandler;
         _confirmarEstagioHandler = confirmarEstagioHandler;
         _reverterConfirmacaoHandler = reverterConfirmacaoHandler;
+        _renegociarTituloHandler = renegociarTituloHandler;
         _currentUser    = currentUser;
     }
 
@@ -403,6 +407,37 @@ public sealed class FinanceiroController : ControllerBase
         };
     }
 
+    /// <summary>
+    /// Renegociação do título (tarefa 2.7, decisão E4):
+    /// OperadorCliente registra novo vencimento, parcelamento
+    /// do atrasado ou junção com o período seguinte; o original
+    /// fica renegociado, o estágio volta ao normal no registro
+    /// e a vigência só anda na quitação do acordo. Encargos
+    /// incorporados por padrão, perdão com motivo na trilha.
+    /// Flag desligada ou título de outro vendedor: 404.
+    /// </summary>
+    [HttpPost("titulos/{id:guid}/renegociar")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> RenegociarTitulo(
+        Guid id, [FromBody] RenegociarTituloRequest request,
+        CancellationToken ct)
+    {
+        var resultado = await _renegociarTituloHandler.HandleAsync(
+            new RenegociarTituloCommand(
+                _currentUser.IdCliente, _currentUser.Id, id,
+                request.Forma, request.Vencimento,
+                request.NumeroParcelas,
+                request.ValorPerdoadoCentavos,
+                request.MotivoPerdao), null, ct);
+        return resultado switch
+        {
+            RenegociarTituloResult.Sucesso s => Ok(s.Resultado),
+            RenegociarTituloResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(), // NaoEncontrado ou ModuloInativo, sem vazar
+        };
+    }
+
     /// <summary>Histórico de baixas e estornos do título.</summary>
     [HttpGet("titulos/{id:guid}/baixas")]
     [Authorize(Policy = "Leitor")]
@@ -571,6 +606,21 @@ public sealed record RegistrarBaixaRequest(
     long ValorCentavos,
     string FormaRecebimento,
     string? Observacao = null);
+
+/// <summary>
+/// Renegociação (tarefa 2.7, decisão E4): forma (reagendar,
+/// parcelamento, juncao), vencimento escolhido pelo vendedor
+/// (na junção, nulo usa a sugestão do período seguinte),
+/// parcelas do parcelamento e perdão de encargos com motivo.
+/// O valor do acordo é calculado no servidor da composição
+/// aberta — nunca vem do corpo.
+/// </summary>
+public sealed record RenegociarTituloRequest(
+    string Forma,
+    DateTime? Vencimento = null,
+    int? NumeroParcelas = null,
+    long ValorPerdoadoCentavos = 0,
+    string? MotivoPerdao = null);
 
 /// <summary>Estorno de baixa: motivo obrigatório (decisão D5).</summary>
 public sealed record EstornarBaixaRequest(string Motivo);

@@ -359,6 +359,7 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<ListarInadimplenciaHandler>();
         services.AddScoped<ConfirmarEstagioHandler>();
         services.AddScoped<ReverterConfirmacaoHandler>();
+        services.AddScoped<RenegociarTituloHandler>();
         // Aplicacao
         services.AddScoped<CriarAplicacaoHandler>();
         services.AddScoped<AtualizarAplicacaoHandler>();

@@ -48,6 +48,7 @@ public class FinanceiroControllerTests
             new ListarInadimplenciaHandler(_repo),
             new ConfirmarEstagioHandler(_repo, _uow),
             new ReverterConfirmacaoHandler(_repo, _uow),
+            new RenegociarTituloHandler(_repo, _uow),
             _currentUser);
     }
 
@@ -240,6 +241,24 @@ public class FinanceiroControllerTests
     }
 
     [Fact]
+    public async Task RenegociarTitulo_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.RenegociarTitulo(
+            Guid.NewGuid(),
+            new RenegociarTituloRequest(
+                "reagendar", DateTime.UtcNow.Date.AddDays(15)),
+            default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive().BuscarTituloDoVendedorAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void Papeis_ClasseLeitorECadastroOperador()
     {
         var classe = typeof(FinanceiroController)
@@ -320,6 +339,14 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         quantidade.Policy.Should().Be("OperadorCliente");
+
+        // 2.7/E4: renegociar é OperadorCliente; Leitor só lê a
+        // cadeia original -> acordo nas consultas.
+        var renegociar = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.RenegociarTitulo))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        renegociar.Policy.Should().Be("OperadorCliente");
     }
 
     private static CriarContratoRequest Requisicao() => new(

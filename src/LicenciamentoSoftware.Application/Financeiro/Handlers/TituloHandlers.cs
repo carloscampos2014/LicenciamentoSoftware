@@ -91,23 +91,40 @@ public static class GeracaoTitulos
             var dePeriodo = existentes
                 .Where(t => t.Tipo == "periodo" && t.PeriodoInicio is not null)
                 .ToList();
+            // Cobertura de período (tarefa 2.7): título de
+            // período e acordo de renegociação cobrem o período
+            // de referência deles — na junção, o acordo cobre
+            // também o período seguinte, e gerar o próximo não
+            // pode duplicar o período juntado. Reagendar/
+            // parcelamento cobrem só o período do original, sem
+            // empurrar a geração. Número continua a sequência
+            // dos títulos de período.
+            var coberturas = existentes
+                .Where(t => (t.Tipo == "periodo"
+                             || (t.Tipo == "renegociacao"
+                                 && t.Status != "cancelado"))
+                            && t.PeriodoInicio is not null
+                            && t.PeriodoFim is not null)
+                .ToList();
 
             DateTime periodoInicio;
             int numero;
-            if (dePeriodo.Count == 0)
+            if (coberturas.Count == 0)
             {
                 periodoInicio = contrato.DataInicio.Date;
                 numero = 1;
             }
             else
             {
-                periodoInicio = dePeriodo.Max(t => t.PeriodoInicio!.Value)
-                    .AddMonths(meses);
-                numero = dePeriodo.Max(t => t.Numero) + 1;
+                periodoInicio = coberturas
+                    .Max(t => t.PeriodoFim!.Value).Date.AddDays(1);
+                numero = dePeriodo.Count == 0
+                    ? 1
+                    : dePeriodo.Max(t => t.Numero) + 1;
             }
 
             var vencimento = vencimentoEscolhido
-                ?? (dePeriodo.Count == 0
+                ?? (coberturas.Count == 0
                     ? contrato.DataInicio.Date
                     : CalculoFinanceiro.DataVencimentoNoMes(
                         periodoInicio.Year, periodoInicio.Month,
@@ -300,9 +317,9 @@ public sealed class ListarTitulosHandler
     {
         if (query.Situacao is not null
             && query.Situacao is not ("aberto" or "a_vencer" or "vencido"
-                or "baixado" or "cancelado"))
+                or "baixado" or "cancelado" or "renegociado"))
             return new ListarTitulosResult.Invalido(
-                ["Situação inválida: use aberto, a_vencer, vencido, baixado ou cancelado."]);
+                ["Situação inválida: use aberto, a_vencer, vencido, baixado, cancelado ou renegociado."]);
 
         if (query.VencimentoDe is not null
             && query.VencimentoAte is not null

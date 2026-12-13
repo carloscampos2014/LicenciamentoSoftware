@@ -170,6 +170,12 @@ public sealed class RegistrarBaixaHandler
         if (titulo.Status == "cancelado")
             return new RegistrarBaixaResult.Invalido(
                 ["Título cancelado não aceita baixa."]);
+        // Original renegociado nunca é baixado (decisão E4,
+        // tarefa 2.7): quem recebe a baixa é o título do acordo.
+        if (titulo.Status == "renegociado")
+            return new RegistrarBaixaResult.Invalido(
+                ["Título renegociado não aceita baixa: baixe o " +
+                 "título do acordo, na cadeia dele."]);
 
         // Composição aberta na data da baixa (E3): encargos são
         // recalculados no dia do recebimento, não no dia do
@@ -407,6 +413,14 @@ public sealed class EstornarBaixaHandler
                 ["Contrato cancelado por inadimplência não aceita " +
                  "estorno: o cancelamento confirmado não reverte " +
                  "pelo fluxo financeiro."]);
+        // Estornar baixa de título depois renegociado reabriria
+        // o original por trás do acordo (tarefa 2.7): o saldo
+        // renegociado já fechou com aquela baixa abatida.
+        if (titulo.Status == "renegociado")
+            return new EstornarBaixaResult.Invalido(
+                ["Título renegociado não aceita estorno: o saldo " +
+                 "do acordo já fechou com esta baixa abatida. " +
+                 "Renegocie o título do acordo se precisar ajustar."]);
 
         Guid estornoId;
         DateTime vigenciaFim;
