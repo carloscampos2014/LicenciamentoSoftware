@@ -348,7 +348,7 @@ public class QuantidadeHandlerTests
 
     // T2.4 (efeito por instalação): ampliação recusada do
     // estágio 2 em diante — título vencido em 11/12, alteração
-    // em 14/12 (3 dias de atraso, tolerância). Nada grava.
+    // em 13/12 (2 dias de atraso, tolerância). Nada grava.
     [Fact]
     public async Task Handle_AmpliacaoEmTolerancia_Recusada()
     {
@@ -360,7 +360,7 @@ public class QuantidadeHandlerTests
                     Guid.NewGuid(), 1, Inicio, 50_000, "aberto")]));
 
         var resultado = await _handler.HandleAsync(
-            Comando(8) with { Data = Inicio.AddDays(3) });
+            Comando(8) with { Data = Inicio.AddDays(2) });
 
         var invalido = resultado.Should()
             .BeOfType<AlterarQuantidadeResult.Invalido>().Subject;
@@ -385,7 +385,7 @@ public class QuantidadeHandlerTests
                     Guid.NewGuid(), 1, Inicio, 50_000, "aberto")]));
 
         var resultado = await _handler.HandleAsync(
-            Comando(3) with { Data = Inicio.AddDays(3) });
+            Comando(3) with { Data = Inicio.AddDays(2) });
 
         resultado.Should().BeOfType<AlterarQuantidadeResult.Sucesso>()
             .Which.Resultado.QuantidadePendente.Should().Be(3);
