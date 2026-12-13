@@ -1232,6 +1232,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#status-financeiro-na-validacao-modulo-financeiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status financeiro na validação (módulo financeiro)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1376,6 +1387,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#status-financeiro-na-validacao-modulo-financeiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status financeiro na validação (módulo financeiro)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1502,7 +1524,7 @@ Requisições fora dessa janela são rejeitadas como proteção anti-replay.</p>
 </tr>
 <tr>
 <td><code>422</code></td>
-<td>Dados inválidos (campos obrigatórios ausentes)</td>
+<td>Dados inválidos, licença inativa/expirada ou suspensa/cancelada pela régua financeira (estágios 4 e 5)</td>
 </tr>
 <tr>
 <td><code>429</code></td>
@@ -1510,6 +1532,100 @@ Requisições fora dessa janela são rejeitadas como proteção anti-replay.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="status-financeiro-na-validacao-modulo-financeiro">Status financeiro na validação (módulo financeiro)<a class="headerlink" href="#status-financeiro-na-validacao-modulo-financeiro" title="Permanent link">&para;</a></h2>
+<p>Quando a licença tem contrato financeiro e o módulo está ativo para o
+vendedor, as respostas de <code>POST /api/validacao/login</code> e
+<code>POST /api/validacao/instalacao</code> ganham campos aditivos com o estágio
+da régua de inadimplência. Sem contrato financeiro, a resposta é
+exatamente a de sempre — os campos nem aparecem, e integrações
+antigas não quebram.</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>estagio</code></td>
+<td>0 a vencer, 1 vencido, 2 tolerância, 3 restrito, 4 suspenso, 5 cancelado</td>
+</tr>
+<tr>
+<td><code>statusFinanceiro</code></td>
+<td><code>a_vencer</code>, <code>vencida</code>, <code>tolerancia</code>, <code>restrita</code>, <code>suspensa</code> ou <code>cancelada</code></td>
+</tr>
+<tr>
+<td><code>vencimento</code></td>
+<td>Vencimento do título que manda na régua (<code>AAAA-MM-DD</code>); ausente sem título aberto</td>
+</tr>
+<tr>
+<td><code>quantidadeContratada</code></td>
+<td>Quantidade contratada (usuários ou instalações, conforme o contrato)</td>
+</tr>
+<tr>
+<td><code>prazoXDias</code></td>
+<td>Prazo X por usuário: dias de atraso até o bloqueio</td>
+</tr>
+<tr>
+<td><code>diasAtraso</code></td>
+<td>Dias de atraso do título que manda (data de America/Sao_Paulo)</td>
+</tr>
+<tr>
+<td><code>proximoMarcoEm</code></td>
+<td>Data em que o estágio sobe se nada for pago (<code>AAAA-MM-DD</code>); ausente no estágio final</td>
+</tr>
+<tr>
+<td><code>mensagem</code></td>
+<td>Mensagem-padrão nos estágios 4 e 5 (<code>Licença suspensa.</code> / <code>Licença cancelada.</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Comportamento por estágio:</p>
+<ul>
+<li><strong>Estágios 0 a 3 — HTTP 200 com aviso.</strong> A licença valida; os campos
+  dizem a pendência e quando ela vira suspensão (<code>proximoMarcoEm</code>),
+  para o software avisar o usuário antes do corte.</li>
+<li><strong>Estágios 4 e 5 — HTTP 422.</strong> O corpo traz <code>erro</code> e <code>mensagem</code> com
+  a mensagem-padrão, mais os campos acima.</li>
+</ul>
+<p>Exemplo — mensal por usuário, título vencido em 10/12/2026, X = 15
+dias. Em 20/12 (10 dias de atraso, restrito), o login responde 200:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">"autorizado"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">"idSessao"</span><span class="p">:</span><span class="w"> </span><span class="s2">"guid-da-sessao"</span><span class="p">,</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">"estagio"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">"statusFinanceiro"</span><span class="p">:</span><span class="w"> </span><span class="s2">"restrita"</span><span class="p">,</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="nt">"vencimento"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-10"</span><span class="p">,</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="nt">"quantidadeContratada"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="nt">"prazoXDias"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="nt">"diasAtraso"</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span><span class="nt">"proximoMarcoEm"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-25"</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="p">}</span>
+</code></pre></div>
+<p>Em 25/12, a mesma chamada responde 422:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">"erro"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Licença suspensa."</span><span class="p">,</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">"estagio"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nt">"statusFinanceiro"</span><span class="p">:</span><span class="w"> </span><span class="s2">"suspensa"</span><span class="p">,</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="nt">"vencimento"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-10"</span><span class="p">,</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="nt">"quantidadeContratada"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="nt">"prazoXDias"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span><span class="nt">"diasAtraso"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">  </span><span class="nt">"proximoMarcoEm"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2027-03-10"</span><span class="p">,</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">  </span><span class="nt">"mensagem"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Licença suspensa."</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="p">}</span>
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Quem bloqueia é o software do vendedor</p>
+<p>A plataforma devolve o status; ela não cadastra usuários nem
+bloqueia login por conta própria. No contrato por usuário, o
+bloqueio após X dias — mostrar <code>mensagem</code> e impedir o acesso —
+acontece no software do vendedor ao ler <code>suspensa</code>/<code>cancelada</code>
+(ou o 422). Sem essa leitura na integração, o bloqueio por
+usuário não acontece. Baixado o título, a validação seguinte já
+volta a autorizar.</p>
+</div>
 
 
 
