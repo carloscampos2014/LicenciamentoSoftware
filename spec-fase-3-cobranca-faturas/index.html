@@ -1,0 +1,2245 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentação completa da plataforma LicenseManager">
+      
+      
+        <meta name="author" content="Carlos Alberto de Lima Campos">
+      
+      
+        <link rel="canonical" href="https://carloscampos2014.github.io/LicenciamentoSoftware/spec-fase-3-cobranca-faturas/">
+      
+      
+        <link rel="prev" href="../spec-fase-2-regua-inadimplencia/">
+      
+      
+        <link rel="next" href="../sdks/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Spec da Fase 3 — Automação de Cobrança e Faturas - LicenseManager Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#spec-da-fase-3-automacao-de-cobranca-e-faturas" class="md-skip">
+          Ir para o conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href=".." title="LicenseManager Docs" class="md-header__button md-logo" aria-label="LicenseManager Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LicenseManager Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Spec da Fase 3 — Automação de Cobrança e Faturas
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando a pesquisa
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/carloscampos2014/LicenciamentoSoftware" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    carloscampos2014/LicenciamentoSoftware
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guia de Início Rápido
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../architecture.md" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Arquitetura
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../development-plan/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Plano de Desenvolvimento
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../planejamento-financeiro-licencas/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Planejamento Financeiro de Licenças
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cronograma-implementacao-modulo-financeiro/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cronograma de Implementação — Módulo Financeiro
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../spec-fase-0-decisoes-fundacao/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 0 — Decisões e Fundação Técnica
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../spec-fase-1-nucleo-financeiro/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 1 — Núcleo Financeiro
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../spec-fase-2-regua-inadimplencia/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 2 — Régua de Inadimplência
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 3 — Automação de Cobrança e Faturas
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../sdks/" class="md-tabs__link">
+          
+  
+  
+  SDKs
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-validacao/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API de Validação
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contribuindo
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="LicenseManager Docs" class="md-nav__button md-logo" aria-label="LicenseManager Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LicenseManager Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/carloscampos2014/LicenciamentoSoftware" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    carloscampos2014/LicenciamentoSoftware
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia de Início Rápido
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plano de Desenvolvimento
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../planejamento-financeiro-licencas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planejamento Financeiro de Licenças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cronograma-implementacao-modulo-financeiro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cronograma de Implementação — Módulo Financeiro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spec-fase-0-decisoes-fundacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 0 — Decisões e Fundação Técnica
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spec-fase-1-nucleo-financeiro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 1 — Núcleo Financeiro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spec-fase-2-regua-inadimplencia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 2 — Régua de Inadimplência
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 3 — Automação de Cobrança e Faturas
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 3 — Automação de Cobrança e Faturas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-contexto-e-objetivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Contexto e objetivo
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Contexto e objetivo">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-que-ja-existe-e-a-fase-3-reaproveita" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que já existe e a Fase 3 reaproveita
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fora-de-escopo-desta-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fora de escopo desta fase
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-decisoes-da-fase-3-fechadas-f1-a-f7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Decisões da Fase 3 — fechadas (F1 a F7)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Decisões da Fase 3 — fechadas (F1 a F7)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#f1-automacao-e-job-da-plataforma-nao-escolha-do-vendedor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F1 — Automação é job da plataforma, não escolha do vendedor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f2-antecedencia-da-geracao-vendedor-escolhe-entre-10-e-5-dias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F2 — Antecedência da geração: vendedor escolhe entre 10 e 5 dias
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f3-avisos-marcos-fixos-do-job-e-mail-da-plataforma-em-nome-do-vendedor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F3 — Avisos: marcos fixos do job, e-mail da plataforma em nome do vendedor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f4-sem-link-publico-a-fatura-e-pdf-anexado" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F4 — Sem link público: a fatura é PDF anexado
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f5-numeracao-mesanocnpj-do-vendedorsequencia-continua" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F5 — Numeração: mês/ano/CNPJ do vendedor/sequência contínua
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f6-pdf-gerado-na-hora-sem-guardar-arquivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F6 — PDF gerado na hora, sem guardar arquivo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f7-estagios-1-e-2-automaticos-aviso-previo-tentado-efeito-nao-adia-por-falha" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F7 — Estágios 1 e 2 automáticos; aviso prévio tentado, efeito não adia por falha
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-requisitos-por-tarefa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Requisitos por tarefa
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Requisitos por tarefa">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-gerar-automaticamente-o-titulo-do-proximo-periodo-issue-290" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 — Gerar automaticamente o título do próximo período (issue #290)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-automatizar-os-estagios-1-e-2-issue-291" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 — Automatizar os estágios 1 e 2 (issue #291)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-enviar-avisos-automaticos-nos-marcos-issue-292" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 — Enviar avisos automáticos nos marcos (issue #292)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-gerar-a-fatura-a-partir-do-titulo-issue-293" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 — Gerar a fatura a partir do título (issue #293)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#35-entregar-a-fatura-pelos-canais-do-vendedor-issue-294" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.5 — Entregar a fatura pelos canais do vendedor (issue #294)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#36-registrar-a-referencia-do-documento-fiscal-issue-295" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.6 — Registrar a referência do documento fiscal (issue #295)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-desenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Desenho
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Desenho">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-jobs-geracao-transicoes-e-avisos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Jobs: geração, transições e avisos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-fatura-fotografia-status-derivado-e-substituta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Fatura: fotografia, status derivado e substituta
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-migracao-aditiva-proposta-v020" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 Migração aditiva proposta (V020)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-endpoints-e-telas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Endpoints e telas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-trilha-de-auditoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Trilha de auditoria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-testes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Testes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-ambiguidades-e-conflitos-para-carlos-ver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Ambiguidades e conflitos para Carlos ver
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-riscos-da-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Riscos da fase
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-marco-de-saida-da-fase-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Marco de saída da Fase 3
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-proximos-passos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Próximos passos
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SDKs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    SDKs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão Geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/csharp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C# / .NET
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/java/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Java / Kotlin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JavaScript / TypeScript
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/ruby/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ruby
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/delphi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delphi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/php/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PHP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/vb6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VB6 / COM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-validacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API de Validação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-contexto-e-objetivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Contexto e objetivo
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Contexto e objetivo">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-que-ja-existe-e-a-fase-3-reaproveita" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que já existe e a Fase 3 reaproveita
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fora-de-escopo-desta-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fora de escopo desta fase
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-decisoes-da-fase-3-fechadas-f1-a-f7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Decisões da Fase 3 — fechadas (F1 a F7)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Decisões da Fase 3 — fechadas (F1 a F7)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#f1-automacao-e-job-da-plataforma-nao-escolha-do-vendedor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F1 — Automação é job da plataforma, não escolha do vendedor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f2-antecedencia-da-geracao-vendedor-escolhe-entre-10-e-5-dias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F2 — Antecedência da geração: vendedor escolhe entre 10 e 5 dias
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f3-avisos-marcos-fixos-do-job-e-mail-da-plataforma-em-nome-do-vendedor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F3 — Avisos: marcos fixos do job, e-mail da plataforma em nome do vendedor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f4-sem-link-publico-a-fatura-e-pdf-anexado" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F4 — Sem link público: a fatura é PDF anexado
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f5-numeracao-mesanocnpj-do-vendedorsequencia-continua" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F5 — Numeração: mês/ano/CNPJ do vendedor/sequência contínua
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f6-pdf-gerado-na-hora-sem-guardar-arquivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F6 — PDF gerado na hora, sem guardar arquivo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#f7-estagios-1-e-2-automaticos-aviso-previo-tentado-efeito-nao-adia-por-falha" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        F7 — Estágios 1 e 2 automáticos; aviso prévio tentado, efeito não adia por falha
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-requisitos-por-tarefa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Requisitos por tarefa
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Requisitos por tarefa">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-gerar-automaticamente-o-titulo-do-proximo-periodo-issue-290" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 — Gerar automaticamente o título do próximo período (issue #290)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-automatizar-os-estagios-1-e-2-issue-291" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 — Automatizar os estágios 1 e 2 (issue #291)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-enviar-avisos-automaticos-nos-marcos-issue-292" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 — Enviar avisos automáticos nos marcos (issue #292)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-gerar-a-fatura-a-partir-do-titulo-issue-293" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 — Gerar a fatura a partir do título (issue #293)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#35-entregar-a-fatura-pelos-canais-do-vendedor-issue-294" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.5 — Entregar a fatura pelos canais do vendedor (issue #294)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#36-registrar-a-referencia-do-documento-fiscal-issue-295" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.6 — Registrar a referência do documento fiscal (issue #295)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-desenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Desenho
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Desenho">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-jobs-geracao-transicoes-e-avisos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Jobs: geração, transições e avisos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-fatura-fotografia-status-derivado-e-substituta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Fatura: fotografia, status derivado e substituta
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-migracao-aditiva-proposta-v020" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 Migração aditiva proposta (V020)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-endpoints-e-telas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Endpoints e telas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-trilha-de-auditoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Trilha de auditoria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-testes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Testes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-ambiguidades-e-conflitos-para-carlos-ver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Ambiguidades e conflitos para Carlos ver
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-riscos-da-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Riscos da fase
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-marco-de-saida-da-fase-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Marco de saída da Fase 3
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-proximos-passos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Próximos passos
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="spec-da-fase-3-automacao-de-cobranca-e-faturas">Spec da Fase 3 — Automação de Cobrança e Faturas<a class="headerlink" href="#spec-da-fase-3-automacao-de-cobranca-e-faturas" title="Permanent link">&para;</a></h1>
+<p><strong>LicenseManager · Módulo Financeiro de Licenças · Spec-Driven Development</strong></p>
+<p>O ciclo gira sozinho no caminho normal: o título do próximo período nasce com antecedência, cada título vira uma fatura em PDF e os avisos saem nos marcos da régua com o PDF anexado — sempre com a data exata do próximo estágio. O vendedor só intervém para confirmar estágios duros e renegociar.</p>
+<table>
+<thead>
+<tr>
+<th>Base</th>
+<th>Cronograma</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Planejamento (PR #267), specs das Fases 0–2 (PRs #309, #311, #319; Fases 0–2 concluídas, Fase 2 fechada em 13/12/2026)</td>
+<td>Fase 3, tarefas 3.1 a 3.6 — issues #290 a #295</td>
+<td>7 de 7 decisões fechadas em 14/12/2026</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-contexto-e-objetivo">1. Contexto e objetivo<a class="headerlink" href="#1-contexto-e-objetivo" title="Permanent link">&para;</a></h2>
+<p>As Fases 0 a 2 estão em produção: contrato sobre licença existente, título com valor fotografado, baixa manual e estorno com vigência derivada, régua de inadimplência calculada na leitura (estágios 0 a 5, E1), encargos abertos com decomposição, validação devolvendo estágio e prazo, confirmação do vendedor nos estágios duros (sugestão manual, E2), renegociação nas três formas e tela de Inadimplência. Conta nova nasce com o módulo financeiro ligado (V018). O que ainda é manual: <strong>gerar o título seguinte</strong> (botão, um período por vez — D3), <strong>avisar o cliente final</strong> (ninguém é avisado pelo sistema) e <strong>apresentar a cobrança</strong> (não existe fatura).</p>
+<p><strong>Objetivo da Fase 3:</strong> um contrato roda um ciclo completo sem toque manual — título gerado, fatura emitida e avisos enviados (marco de saída do cronograma). A automação é <strong>job automático da plataforma, para todos os contratos, sem interruptor do vendedor</strong> (decisão F1, correção de Carlos em 14/12/2026 — supera para os jobs desta fase a regra do cronograma “nada automático sem flag”: quem controla é a plataforma, não o cliente). É idempotente (rodar o job duas vezes não duplica título, fatura nem aviso) e toda ação automática grava trilha com origem “automática”.</p>
+<p><strong>Modelo de cobrança: pré-pago (modelo Netflix)</strong>, como registrado na Fase 0. É por isso que o título nasce <em>antes</em> do vencimento: ele cobra o período que vai acontecer, e a fatura chega ao cliente final com tempo de pagar antes de a régua apertar.</p>
+<h3 id="o-que-ja-existe-e-a-fase-3-reaproveita">O que já existe e a Fase 3 reaproveita<a class="headerlink" href="#o-que-ja-existe-e-a-fase-3-reaproveita" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Jobs agendados:</strong> Hangfire + <code>IScheduledJob</code>/<code>JobScheduler</code> já rodam na API (ex.: <code>NotificarExpiracaoJob</code>, <code>ExpirarLicencasPeriodoJob</code>). Geração automática e avisos entram como jobs novos nesse padrão — sem infraestrutura nova, respeitando a VM de 951 MB de RAM (varredura em lotes, sem carregar a carteira inteira em memória).</li>
+<li><strong>E-mail:</strong> MailKit com SMTP configurado na plataforma (<code>EmailSettings</code>: host, usuário, remetente único da plataforma). Quem envia é a plataforma, com nome de exibição e responder-para do vendedor (decisão F3) — não existe SMTP por vendedor nesta fase.</li>
+<li><strong>E-mail do cliente final:</strong> <code>cliente_final.email</code> já existe e é obrigatório desde a V001. O destinatário do aviso/fatura não precisa de cadastro novo; o que falta é o vendedor poder corrigir esse e-mail e registrar opt-out (F3).</li>
+<li><strong>Idempotência do título:</strong> a unicidade (contrato, período) da Fase 1 já impede título duplicado do mesmo período, venha ele do botão ou do job. A Fase 3 estende o mesmo princípio para fatura e aviso.</li>
+<li><strong>PDF:</strong> não há biblioteca de PDF no projeto hoje. Gerar o PDF da fatura exige escolher uma leve, gerando sob demanda sem guardar arquivo (F6).</li>
+</ul>
+<h3 id="fora-de-escopo-desta-fase">Fora de escopo desta fase<a class="headerlink" href="#fora-de-escopo-desta-fase" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Pix e conciliação:</strong> cobrança Pix, QR Code, webhook e baixa automática são a Fase 4. A fatura da Fase 3 nasce <strong>preparada</strong> para receber o QR/copia-e-cola <strong>dentro do PDF</strong> depois (espaço e campos reservados no desenho), mas sem integração com provedor agora — baixa continua manual.</li>
+<li><strong>Automação dos estágios 3 e 4:</strong> restrito e suspenso automáticos são a Fase 5, atrás de flag própria. Nesta fase, 3 a 5 continuam com confirmação do vendedor (E2); a tarefa 3.2 automatiza só 1 e 2.</li>
+<li><strong>Portal do cliente final:</strong> implementação futura, fora do módulo agora. O cliente final recebe avisos por e-mail com a fatura em PDF anexada, ou o PDF pelas mãos do vendedor (ex.: WhatsApp) — sem conta no LicenseManager e <strong>sem link público</strong> (decisão F4).</li>
+<li><strong>Emissão fiscal:</strong> fatura de cobrança não é nota fiscal. NF-e/NFS-e/recibo continua no sistema do vendedor; a plataforma só registra a referência (3.6).</li>
+<li><strong>Outros canais de aviso:</strong> WhatsApp/SMS não entram nesta fase; o canal automático é e-mail com PDF anexado; o vendedor pode baixar o PDF e enviar manualmente por qualquer canal dele.</li>
+</ul>
+<blockquote>
+<p><strong>Como ler esta spec:</strong> as decisões <strong>F1 a F7</strong> foram <strong>fechadas por Carlos em 14/12/2026</strong>, uma por vez, com duas correções dele que mudam o desenho: <strong>(F1)</strong> as automações não são controladas pelo cliente — são <strong>jobs automáticos da plataforma para todos</strong>, sem interruptor do vendedor; <strong>(F4)</strong> não há link público — a fatura vai como <strong>PDF anexado</strong> ao e-mail de aviso (ou baixado pelo vendedor), declarando multa e juros, com o cálculo feito na hora do pagamento pelo banco/provedor. O que continua escolha do vendedor é a antecedência da geração, entre <strong>10 e 5 dias</strong> (F2). Em toda regra o ator está nomeado: <strong>a plataforma gera, fatura, avisa e devolve status; o vendedor confirma estágios duros, renegocia e pode baixar o PDF; o cliente final só recebe e paga</strong> (pagamento, nesta fase, fora da plataforma).</p>
+<p><strong>Contexto que não mudou:</strong> o LicenseManager é projeto pessoal, gratuito para quem usa, <strong>não lançado, sem cliente real vendendo, sem público-alvo escolhido e sem nenhuma conta no banco</strong>. Antecedências, marcos de aviso e textos são sugestões de mercado pré-selecionadas para o vendedor ajustar — não validados com cliente real. E um risco novo desta fase: aviso automático errado (valor, data ou destinatário) chega ao cliente final sem ninguém revisar — por isso idempotência e trilha completa são requisitos, não enfeite — e, como não há interruptor do vendedor (F1), a correção de um aviso errado é pela plataforma.</p>
+</blockquote>
+<h2 id="2-decisoes-da-fase-3-fechadas-f1-a-f7">2. Decisões da Fase 3 — fechadas (F1 a F7)<a class="headerlink" href="#2-decisoes-da-fase-3-fechadas-f1-a-f7" title="Permanent link">&para;</a></h2>
+<p>Sete decisões que mudam comportamento, tela ou teste, revisadas por Carlos <strong>uma por vez em 14/12/2026</strong> — <strong>7 de 7 fechadas</strong>. A numeração continua a série das fases anteriores com nova letra: D foi a Fase 1, E a Fase 2, <strong>F é a Fase 3</strong>. Duas correções de Carlos mudaram as propostas originais e estão registradas como decisão: <strong>F1</strong> (automação é job da plataforma, não escolha do vendedor) e <strong>F4</strong> (sem link público; fatura é PDF anexado).
+| ID | Decisão | Classe | Fechado em 14/12/2026 |
+| --- | --- | --- | --- |
+| <strong>F1</strong> | Automação (gerar título + avisos) nasce ligada ou desligada? | Plataforma (correção de Carlos) | Jobs automáticos da plataforma para todos, sem interruptor do vendedor |
+| <strong>F2</strong> | Com quanta antecedência o título seguinte nasce — e o que o job nunca gera? | Escolha do vendedor | Vendedor escolhe entre 10 e 5 dias (10 pré-selecionado); um período por vez; compra única fora |
+| <strong>F3</strong> | Avisos: em quais marcos, por qual canal e com remetente de quem? | Plataforma | Marcos fixos do job; e-mail da plataforma com nome e responder-para do vendedor, PDF anexado |
+| <strong>F4</strong> | Como a fatura chega ao cliente final? | Plataforma (correção de Carlos) | Sem link público: PDF anexado ao e-mail; vendedor pode baixar e enviar (ex.: WhatsApp) |
+| <strong>F5</strong> | Numeração da fatura e fatura substituta: como numerar? | Plataforma | Mês/ano/CNPJ do vendedor/sequência contínua; substituta ganha número novo ligado ao anterior |
+| <strong>F6</strong> | PDF da fatura: gerar na hora ou guardar arquivo? | Plataforma | Gerar sob demanda a partir da fotografia da fatura, sem guardar arquivo |
+| <strong>F7</strong> | Estágios 1 e 2 “automáticos” e o aviso prévio em dia útil: o que muda de verdade? | Plataforma | Transição registrada e avisada pelo job; efeito não adia por falha de e-mail, só pelo adiamento da E7 |</p>
+<h3 id="f1-automacao-e-job-da-plataforma-nao-escolha-do-vendedor">F1 — Automação é job da plataforma, não escolha do vendedor<a class="headerlink" href="#f1-automacao-e-job-da-plataforma-nao-escolha-do-vendedor" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma (correção de Carlos, 14/12/2026).</strong> A proposta original tratava geração e avisos como interruptores do vendedor. Carlos corrigiu: <em>“essas automações não são controladas pelo cliente, são jobs automáticos”</em> — e confirmou o alcance: <strong>geração do título e avisos, os dois, para todos os contratos, sem o vendedor poder desligar nenhum</strong>. Isso supera, para os jobs desta fase, a regra do cronograma “nada automático sem flag”: a flag do módulo financeiro continua existindo (conta nova nasce com ele ligado, V018), mas dentro do módulo a automação não é configurável pelo vendedor.</p>
+<p><strong>Exemplo:</strong> contrato mensal de R$ 270,00, vencimento dia 10, antecedência de 10 dias: em 31/01/2027 o título de fevereiro nasce sozinho, a fatura é emitida e o aviso sai com o PDF anexado — sem o vendedor lembrar e sem ele ter ligado nada. Contrato que já existia antes da Fase 3 entra no mesmo regime no deploy; não há período de “só quem ligou”.</p>
+<blockquote>
+<p><strong>Fechado:</strong> Jobs automáticos da plataforma para todos os contratos do módulo financeiro: geração do título (3.1), detecção de estágios 1/2 (3.2) e avisos nos marcos (3.3) rodam sem interruptor do vendedor. Não existe configuração de automação na tela do vendedor nesta fase.</p>
+</blockquote>
+<h3 id="f2-antecedencia-da-geracao-vendedor-escolhe-entre-10-e-5-dias">F2 — Antecedência da geração: vendedor escolhe entre 10 e 5 dias<a class="headerlink" href="#f2-antecedencia-da-geracao-vendedor-escolhe-entre-10-e-5-dias" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: escolha do vendedor no contrato.</strong> Carlos fechou as opções em duas: <strong>10 ou 5 dias</strong> de antecedência, com <strong>10 pré-selecionado</strong> — não é número livre nem zero. O restante como proposto: o job gera <strong>um período por vez</strong>, só o seguinte ao último gerado, com vencimento no dia do contrato (o botão manual continua permitindo vencimento escolhido, D3 — quem gerou à mão não é sobrescrito).</p>
+<p><strong>Exemplo:</strong> mensal, vencimento dia 10, antecedência de 10 dias: em 31/01/2027 nasce o título que vence em 10/02, com fatura. Com 5 dias, nasce em 05/02. Se o vendedor já tinha gerado esse título pelo botão em 25/01, o job não duplica (unicidade contrato+período) nem gera o de março adiantado. Se o título de janeiro está vencido e sem pagamento, fevereiro nasce mesmo assim — a dívida acumula visível, e a régua continua mandando pelo título mais antigo (A4 da Fase 2).</p>
+<blockquote>
+<p><strong>Fechado:</strong> Antecedência de <strong>10 ou 5 dias</strong>, escolha do vendedor no contrato, 10 pré-selecionado. Nunca gera: compra única (parcelas já nascem todas na venda, D2/D3), contrato cancelado/encerrado, período já existente. Inadimplência <strong>não</strong> bloqueia a geração. Redução de quantidade pendente é aplicada na geração automática igual à manual (1.5). Rodar o job duas vezes no mesmo dia é no-op provado em teste (critério da issue #290).</p>
+</blockquote>
+<h3 id="f3-avisos-marcos-fixos-do-job-e-mail-da-plataforma-em-nome-do-vendedor">F3 — Avisos: marcos fixos do job, e-mail da plataforma em nome do vendedor<a class="headerlink" href="#f3-avisos-marcos-fixos-do-job-e-mail-da-plataforma-em-nome-do-vendedor" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma</strong> (segue a correção da F1: marco não é ligável/desligável pelo vendedor). Marcos fixos: <strong>5 dias antes do vencimento, no dia, vencido/tolerância e antes da suspensão</strong> — sempre com a data exata do próximo estágio, como manda a issue #292. O canal automático é e-mail, enviado pela plataforma com nome de exibição “<Vendedor> via LicenseManager” e <em>responder-para</em> no e-mail do vendedor; SMTP próprio do vendedor fica como evolução junto das credenciais da Fase 4, se houver demanda real. A fatura em PDF vai <strong>anexada</strong> ao aviso (F4).</p>
+<p><strong>Exemplo:</strong> título de R$ 270,00 vencendo em 10/02/2027. Avisos: 05/02 (faltam 5 dias, PDF anexado), 10/02 (vence hoje), 11/02 vencido/tolerância (multa e juros passam a contar; restrição em 16/02) e, no restrito, o aviso formal com o total atualizado e “suspensão em 25/02” (X = 15 dias). Todo aviso leva valor (atualizado com encargos quando vencido), vencimento e data exata do próximo estágio.</p>
+<blockquote>
+<p><strong>Fechado:</strong> Marcos fixos do job, e-mail da plataforma com nome e responder-para do vendedor, PDF da fatura anexado. <strong>LGPD:</strong> aviso de cobrança é execução do contrato entre vendedor e cliente final — a plataforma envia <em>em nome do vendedor</em>, para o e-mail que ele cadastrou; o vendedor pode corrigir o e-mail e registrar opt-out por cliente final, e opt-out suprime o aviso automático (nunca impede o vendedor de baixar o PDF e enviar pelos canais dele). Falha de envio fica na trilha com motivo e não é reenviada em loop.</p>
+</blockquote>
+<h3 id="f4-sem-link-publico-a-fatura-e-pdf-anexado">F4 — Sem link público: a fatura é PDF anexado<a class="headerlink" href="#f4-sem-link-publico-a-fatura-e-pdf-anexado" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma (correção de Carlos, 14/12/2026).</strong> A proposta original era link público protegido por token. Carlos perguntou se não era possível enviar o arquivo PDF no lugar do link — e fechou: <strong>só PDF, sem link público</strong>. O raciocínio dele: fatura de verdade já declara a regra de encargos (“após o vencimento, multa de X% e juros de Y% ao mês”) e <strong>o cálculo do total é feito na hora do pagamento pelo banco/provedor</strong> — o PDF não precisa estar “atualizado”, precisa declarar a regra configurada no contrato. Sem página pública, some toda a superfície de vazamento (token, hash, revogação, limite de requisições).</p>
+<p><strong>Exemplo:</strong> em 31/01/2027 o aviso sai com a fatura de fevereiro em PDF anexado: R$ 270,00, vencimento 10/02, “após o vencimento, multa de 2% e juros de 1% ao mês”. O cliente final paga em 20/02; quem calcula os R$ 277,20 é o banco/provedor na hora do pagamento. Se o vendedor preferir, baixa o mesmo PDF na tela e manda pelo WhatsApp.</p>
+<blockquote>
+<p><strong>Fechado:</strong> Nenhum link público e nenhum endpoint público novo. Entrega: <strong>PDF anexado</strong> ao e-mail de aviso (F3) e <strong>download pelo vendedor</strong> na tela para envio manual. <strong>Desvio registrado:</strong> a issue #294 pedia entrega por link; esta decisão a substitui — o critério “sem conta no LicenseManager” continua atendido, porque PDF não pede login. Na Fase 4, o Pix (QR e copia-e-cola) entra <strong>dentro do PDF</strong>.</p>
+</blockquote>
+<h3 id="f5-numeracao-mesanocnpj-do-vendedorsequencia-continua">F5 — Numeração: mês/ano/CNPJ do vendedor/sequência contínua<a class="headerlink" href="#f5-numeracao-mesanocnpj-do-vendedorsequencia-continua" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> Carlos definiu o formato: <strong>mês/ano/CNPJ do vendedor/sequência</strong>, com a sequência <strong>contínua</strong> (não reinicia no mês nem no ano) — o número já diz de quem é a fatura e de quando. Renegociação ou cancelamento gera <strong>fatura substituta</strong> com número novo ligado ao anterior; a original nunca é editada por cima. Título antigo sem fatura ganha fatura sob demanda pela tela, sem geração retroativa em massa no deploy.</p>
+<p><strong>Exemplo:</strong> fatura <code>02/2027/12345678000190/00042</code> do título de fevereiro (R$ 270,00). Cliente atrasa e renegocia em 20/02: acordo de R$ 277,20, fatura substituta <code>02/2027/12345678000190/00043</code> ligada à anterior, que passa a constar como “renegociada — substituída pela …/00043”. No mês seguinte a sequência continua: <code>03/2027/12345678000190/00044</code>.</p>
+<blockquote>
+<p><strong>Fechado:</strong> Formato <strong>mês/ano/documento do vendedor/sequência contínua</strong>, atribuído na emissão em transação, com unicidade (vendedor, sequência) no banco. Substituta ganha número novo e guarda <code>fatura_origem_id</code>; a original fica imutável e só muda o status exibido. O documento usado é o <strong>documento cadastrado do vendedor</strong> (CNPJ; se o vendedor for pessoa física, o CPF cadastrado — ver ambiguidade A7).</p>
+</blockquote>
+<h3 id="f6-pdf-gerado-na-hora-sem-guardar-arquivo">F6 — PDF gerado na hora, sem guardar arquivo<a class="headerlink" href="#f6-pdf-gerado-na-hora-sem-guardar-arquivo" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> Não há biblioteca de PDF no projeto e a VM tem 951 MB de RAM compartilhados. Fechado como proposto: o PDF é gerado <strong>sob demanda</strong> a cada anexo/download, a partir da fotografia gravada da fatura, <strong>sem guardar arquivo</strong> — zero disco, nada a mais para backup. Biblioteca .NET leve e sem dependência nativa pesada, escolhida na tarefa 3.4 com teste de memória; geração é por requisição/envio, nunca em lote no job.</p>
+<p><strong>Exemplo:</strong> fatura emitida em 31/01/2027 com R$ 270,00. O PDF anexado ao aviso de 05/02 e o PDF que o vendedor baixa em 20/02 mostram a mesma fotografia: valor, vencimento e a regra declarada de multa/juros (F4). O status no momento da geração pode constar (emitida/vencida/paga), mas sem promessa de atualização ao vivo — documento emitido não se reescreve.</p>
+<blockquote>
+<p><strong>Fechado:</strong> PDF sob demanda da fotografia imutável da fatura (itens, valores, vencimento, regra de encargos, referência fiscal se houver, espaço reservado ao Pix da Fase 4), sem arquivo guardado.</p>
+</blockquote>
+<h3 id="f7-estagios-1-e-2-automaticos-aviso-previo-tentado-efeito-nao-adia-por-falha">F7 — Estágios 1 e 2 automáticos; aviso prévio tentado, efeito não adia por falha<a class="headerlink" href="#f7-estagios-1-e-2-automaticos-aviso-previo-tentado-efeito-nao-adia-por-falha" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> Desde a E1 o estágio é <strong>calculado na leitura</strong> — vencido (1) e tolerância (2) já “mudam sozinhos” sem job, e o efeito do estágio 2 (recusar instalação nova e ampliação) já vale desde a Fase 2. O que a 3.2 entrega é o que falta ao cálculo: o job diário <strong>detecta a transição</strong> para 1 e 2, grava na trilha com origem automática e dispara o aviso do marco — sem confirmação, respeitando o modo da E2 para 3 a 5 (que não muda). Quanto ao aviso prévio em dia útil da issue #292: o job garante <strong>tentar em dia útil antes</strong> do estágio restritivo (antecipa o aviso se o marco cair em fim de semana/feriado) e registra sucesso/falha; o <strong>efeito não adia</strong> por falha de e-mail — quem adia efeito é só o adiamento de fim de semana/feriado da E7, se o vendedor ligou.</p>
+<p><strong>Exemplo:</strong> suspensão calculada para segunda, 01/03/2027; o aviso “antes da suspensão” sai na sexta, 26/02, mas o e-mail do cliente final está errado e volta. A suspensão acontece na data da régua, a falha fica na trilha e aparece na tela de Inadimplência para o vendedor cobrar pelo canal dele — um e-mail errado não vira imunidade permanente.</p>
+<blockquote>
+<p><strong>Fechado:</strong> Como proposto: transição 1/2 detectada, registrada e avisada pelo job; aviso prévio tentado em dia útil com registro; efeito não adia por falha de e-mail.</p>
+</blockquote>
+<h2 id="3-requisitos-por-tarefa">3. Requisitos por tarefa<a class="headerlink" href="#3-requisitos-por-tarefa" title="Permanent link">&para;</a></h2>
+<p>Cada requisito amarra a tarefa do cronograma e o critério de aceite da issue, citado como está. “Aceite” é o que precisa ser verdade em tela ou em teste. A antecedência é escolha do vendedor entre 10 e 5 dias (F2); marcos de aviso são fixos do job (F1/F3). Nenhum dos dois é constante espalhada pelo código.</p>
+<h3 id="31-gerar-automaticamente-o-titulo-do-proximo-periodo-issue-290">3.1 — Gerar automaticamente o título do próximo período (issue #290)<a class="headerlink" href="#31-gerar-automaticamente-o-titulo-do-proximo-periodo-issue-290" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Job agendado gera 1 título por contrato no momento certo; rodar o job duas vezes não duplica título.”</p>
+<ul>
+<li>Job diário (padrão Hangfire/<code>IScheduledJob</code>) varre todos os contratos ativos do módulo financeiro (F1 — sem interruptor do vendedor), em lotes, na data de America/Sao_Paulo (E7).</li>
+<li>Gera o título do próximo período quando faltam ≤ antecedência escolhida no contrato (10 ou 5 dias, F2) para o vencimento, com valor fotografado pelas regras da Fase 1 (quantidade vigente, redução pendente aplicada, desconto) e trilha com origem automática.</li>
+<li>Idempotente por construção: unicidade (contrato, período) + verificação antes de gerar; segunda execução no mesmo dia, ou job atrasado que roda dois dias de uma vez, não duplica nem pula período.</li>
+<li>Nunca gera compra única, contrato cancelado/encerrado nem período já existente (F2). Título gerado à mão pelo botão (D3) é respeitado como está.</li>
+<li>Falha em um contrato não derruba o lote: erro fica registrado e os demais contratos geram; o próximo dia tenta de novo o que faltou.</li>
+</ul>
+<h3 id="32-automatizar-os-estagios-1-e-2-issue-291">3.2 — Automatizar os estágios 1 e 2 (issue #291)<a class="headerlink" href="#32-automatizar-os-estagios-1-e-2-issue-291" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Estágio muda sozinho até a tolerância; a partir do restrito, continua exigindo confirmação (tarefa 2.6).”</p>
+<ul>
+<li>Transição calculada para vencido (1) e tolerância (2) é detectada pelo job, gravada na trilha com origem automática e dispara o aviso do marco (3.3) — sem clique, sem confirmação (F7).</li>
+<li>Estágios 3, 4 e 5 seguem exatamente a E2: modo manual aguarda confirmação, modo automático aplica 3/4, cancelamento sempre confirma. A 3.2 não muda efeito nenhum de validação.</li>
+<li>Vale para todo contrato do módulo (F1): não há contrato “com automação desligada”.</li>
+</ul>
+<h3 id="33-enviar-avisos-automaticos-nos-marcos-issue-292">3.3 — Enviar avisos automáticos nos marcos (issue #292)<a class="headerlink" href="#33-enviar-avisos-automaticos-nos-marcos-issue-292" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Cada aviso enviado fica na trilha com data e canal; nenhum estágio restritivo entra em vigor sem aviso prévio em dia útil.”</p>
+<ul>
+<li>Marcos fixos do job (F1/F3): 5 dias antes do vencimento, no vencimento, vencido/tolerância e antes da suspensão — não ligáveis/desligáveis pelo vendedor.</li>
+<li>Todo aviso traz valor (atualizado com encargos quando vencido, composição da E3), vencimento, <strong>data exata do próximo estágio</strong> e a fatura em PDF anexada (F4). Texto em pt-BR, sem promessa que a régua não cumpre.</li>
+<li>Idempotência por (título, marco): o mesmo aviso não sai duas vezes para o mesmo título, mesmo com job repetido ou atrasado. Contrato que entra no regime no meio do atraso (deploy da fase ou contrato novo já vencido): só o marco vigente sai, sem rajada retroativa.</li>
+<li>Trilha registra data, canal, destinatário, marco e resultado (enviado/falhou com motivo). Falha aparece na Inadimplência (F7).</li>
+<li>Opt-out do cliente final suprime o envio, com registro da supressão — nunca silêncio sem rastro.</li>
+</ul>
+<h3 id="34-gerar-a-fatura-a-partir-do-titulo-issue-293">3.4 — Gerar a fatura a partir do título (issue #293)<a class="headerlink" href="#34-gerar-a-fatura-a-partir-do-titulo-issue-293" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Fatura em PDF e em link, gerada junto com o título; renegociação ou cancelamento gera fatura substituta — a original nunca é editada por cima.” <strong>Desvio fechado na F4:</strong> sem link — só PDF.</p>
+<ul>
+<li>Fatura nasce <strong>junto com o título</strong> (automático ou manual), na mesma transação: numeração mês/ano/documento do vendedor/sequência contínua (F5), emissor (vendedor), cliente final, período, itens (licença/módulos, quantidade × preço unitário), desconto, vencimento e a <strong>regra declarada de multa e juros</strong> do contrato (F4 — o cálculo do total é na hora do pagamento, pelo banco/provedor), sem reescrever a fotografia da emissão (F6).</li>
+<li>Conteúdo fotografado na emissão: mudar preço, quantidade ou desconto depois não altera fatura já emitida; título novo, fatura nova.</li>
+<li>Renegociação gera fatura substituta do acordo (F5); cancelamento do título/contrato marca a fatura como cancelada e, havendo título substituto, fatura nova ligada à original. Original imutável, sempre consultável.</li>
+<li>Espaço e campos do Pix reservados <strong>dentro do PDF</strong> (QR, copia-e-cola, txid) para a Fase 4 entrar sem redesenhar a fatura — nesta fase, ausentes.</li>
+<li>Título anterior à Fase 3 ganha fatura sob demanda pela tela, uma a uma (F5).</li>
+</ul>
+<h3 id="35-entregar-a-fatura-pelos-canais-do-vendedor-issue-294">3.5 — Entregar a fatura pelos canais do vendedor (issue #294)<a class="headerlink" href="#35-entregar-a-fatura-pelos-canais-do-vendedor-issue-294" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Quem recebe o link vê a fatura completa sem conta no LicenseManager; status da fatura acompanha o título (emitida, enviada, paga, vencida, renegociada, cancelada).” <strong>Desvio fechado na F4:</strong> a entrega é o PDF anexado/baixado, sem link; “sem conta” continua atendido.</p>
+<ul>
+<li>Nenhum link público e nenhum endpoint público novo (F4): a fatura completa vai no PDF anexado ao e-mail de aviso, sem login e sem expor nenhum outro dado do vendedor ou de outro cliente final.</li>
+<li>Entrega automática por e-mail com PDF anexado nos avisos (F3) e envio manual: vendedor <strong>baixa o PDF</strong> pela tela e envia pelos canais dele (ex.: WhatsApp), ou reenvia por e-mail pela tela, com registro na trilha.</li>
+<li>Status da fatura é <strong>derivado do título</strong>, nunca digitado: emitida → enviada (primeiro envio registrado) → paga/vencida/renegociada/cancelada conforme o título. Baixa parcial mostra saldo restante, sem fingir quitação.</li>
+<li>PDF baixado é a fotografia da emissão com a regra de encargos declarada (F4/F6); fatura renegociada/cancelada baixada depois mostra esse status e aponta a substituta, nunca um valor errado como se fosse devido.</li>
+</ul>
+<h3 id="36-registrar-a-referencia-do-documento-fiscal-issue-295">3.6 — Registrar a referência do documento fiscal (issue #295)<a class="headerlink" href="#36-registrar-a-referencia-do-documento-fiscal-issue-295" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Campo de referência (NF-e/NFS-e/recibo) salvo e exibido; a fatura deixa claro que é documento de cobrança, não nota fiscal — a emissão fiscal continua no sistema do vendedor.”</p>
+<ul>
+<li>Campo de referência fiscal na fatura (tipo + número/chave, texto livre validado por tamanho), editável pelo vendedor com trilha de quem/quando — é o único campo da fatura que muda depois da emissão, justamente porque o documento fiscal pode nascer depois da cobrança.</li>
+<li>Exibida na tela do vendedor e no PDF, junto do aviso fixo: “Documento de cobrança — não é nota fiscal.”</li>
+<li>Sem referência, nada é inventado: o campo fica vazio e a fatura continua válida como cobrança.</li>
+</ul>
+<h2 id="4-desenho">4. Desenho<a class="headerlink" href="#4-desenho" title="Permanent link">&para;</a></h2>
+<h3 id="41-jobs-geracao-transicoes-e-avisos">4.1 Jobs: geração, transições e avisos<a class="headerlink" href="#41-jobs-geracao-transicoes-e-avisos" title="Permanent link">&para;</a></h3>
+<p>Um job diário de cobrança (ou três jobs no mesmo padrão <code>IScheduledJob</code>, decisão de implementação) roda de madrugada em America/Sao_Paulo: (1) gera títulos cuja antecedência venceu (3.1) e as faturas deles (3.4); (2) detecta transições para estágios 1/2 e marcos de aviso vencidos (3.2/3.3); (3) envia os avisos devidos. Varredura em lotes por vendedor/contrato, sem transação gigante: cada contrato é uma unidade — falha isolada não bloqueia os outros e a idempotência permite rodar de novo. Roda para todo contrato do módulo financeiro (F1 — sem interruptor do vendedor); vendedor com o módulo desligado na conta não entra, como em todo o módulo.</p>
+<h3 id="42-fatura-fotografia-status-derivado-e-substituta">4.2 Fatura: fotografia, status derivado e substituta<a class="headerlink" href="#42-fatura-fotografia-status-derivado-e-substituta" title="Permanent link">&para;</a></h3>
+<p>A fatura guarda a fotografia da emissão (emissor, cliente final, itens, valores, vencimento) e o vínculo com o título; status e encargos exibidos são calculados na leitura a partir do título e da régua — mesma filosofia da E1, nenhuma segunda verdade gravada. Substituta é fatura nova com <code>fatura_origem_id</code>; a cadeia original → substituta é navegável na tela do vendedor.</p>
+<h3 id="43-migracao-aditiva-proposta-v020">4.3 Migração aditiva proposta (V020)<a class="headerlink" href="#43-migracao-aditiva-proposta-v020" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Tabela <code>fatura</code>: vendedor, título, sequência contínua e número formatado mês/ano/documento/sequência (F5), fotografia (itens/valores em colunas ou JSON fotografado), <code>fatura_origem_id</code>, referência fiscal, emissão. Unicidades: (vendedor, sequência) e uma fatura vigente por título. Sem token de link (F4).</li>
+<li>Tabela <code>aviso_cobranca</code>: título, marco, canal, destinatário, resultado/motivo, enviado em. Unicidade (título, marco, canal) para idempotência.</li>
+<li>Antecedência da geração no contrato: <strong>10 ou 5 dias</strong> (F2), com 10 como padrão dos contratos novos e dos existentes. Nenhuma configuração de automação liga/desliga (F1) nem de marcos (F3).</li>
+<li>Opt-out e e-mail de cobrança no cliente final (reaproveitando <code>cliente_final.email</code>).</li>
+<li>Aditiva, com rollback documentado, sem tocar licença, contrato, título ou baixa existentes. Numeração V020 é proposta — confirmar a próxima livre na implementação (V019 foi a última da Fase 2).</li>
+</ul>
+<h3 id="44-endpoints-e-telas">4.4 Endpoints e telas<a class="headerlink" href="#44-endpoints-e-telas" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Vendedor (papéis D7, módulo desligado = 404 sem vazar): listar/detalhar faturas, baixar o PDF, emitir fatura de título antigo, reenviar por e-mail com PDF anexado, registrar referência fiscal, escolher a antecedência (10/5) no contrato, corrigir e-mail/opt-out do cliente final.</li>
+<li>Público: <strong>nenhum endpoint novo</strong> (F4 — sem link público).</li>
+<li>Telas: Financeiro ganha <strong>Faturas</strong> (lista com status derivado, filtro e download do PDF); o contrato ganha a escolha de antecedência (10/5 dias); Inadimplência mostra falha de aviso; detalhe do título mostra a fatura e a cadeia de substitutas.</li>
+</ul>
+<h3 id="45-trilha-de-auditoria">4.5 Trilha de auditoria<a class="headerlink" href="#45-trilha-de-auditoria" title="Permanent link">&para;</a></h3>
+<p>Eventos novos na trilha existente, sempre com origem (automática/manual): título gerado automaticamente, fatura emitida/substituta, aviso enviado/falho/suprimido, transição de estágio 1/2, PDF baixado/re-enviado, referência fiscal registrada, antecedência alterada. Sem trilha, a tarefa não está pronta (regra do cronograma).</p>
+<h2 id="5-testes">5. Testes<a class="headerlink" href="#5-testes" title="Permanent link">&para;</a></h2>
+<p>Bateria T3.x com PostgreSQL real nos caminhos de produção, asserções tipadas, nenhum Skip nos testes-chave, datas determinísticas — mesmo padrão das Fases 1 e 2. E-mail em teste é capturado por dublê do <code>IEmailService</code>, nunca enviado de verdade.
+| Teste | Cobre |
+| --- | --- |
+| <strong>T3.1.1</strong> | Job gera o título do próximo período na antecedência configurada, com valor fotografado e fatura junto; rodar duas vezes não duplica título nem fatura (issue #290). |
+| <strong>T3.1.2</strong> | Job não gera compra única, contrato cancelado/encerrado, período já gerado à mão; inadimplente gera mesmo assim; redução pendente aplicada. |
+| <strong>T3.2.1</strong> | Transição para 1 e 2 registrada e avisada sem confirmação; 3 a 5 seguem a E2 intactos (manual aguarda, automático aplica 3/4, cancelamento confirma). |
+| <strong>T3.3.1</strong> | Avisos nos marcos com valor, vencimento e data exata do próximo estágio; mesmo marco não repete; entrar no regime no meio do atraso não gera rajada retroativa. |
+| <strong>T3.3.2</strong> | Falha de envio e opt-out registrados na trilha e visíveis na Inadimplência; aviso de estágio restritivo tentado em dia útil antes do efeito (F7). |
+| <strong>T3.4.1</strong> | Fatura com numeração mês/ano/documento/sequência contínua (F5), fotografia imutável com regra de encargos declarada (F4); renegociação/cancelamento gera substituta ligada, original intacta. |
+| <strong>T3.5.1</strong> | PDF anexado ao aviso e baixável pelo vendedor, gerado sob demanda sem arquivo guardado (F6); nenhum endpoint público de fatura; status derivado acompanha o título em todos os estados, inclusive baixa parcial. |
+| <strong>T3.6.1</strong> | Referência fiscal salva, exibida em tela e no PDF com o aviso “não é nota fiscal”; sem referência, campo vazio. |
+| <strong>T3.7.1</strong> | <strong>Marco de saída:</strong> ciclo completo sem toque manual em teste — contrato mensal gera título e fatura sozinho, avisos saem nos marcos, baixa manual quita e o ciclo seguinte repete; vendedor só confirma estágio duro. |</p>
+<p>Módulo desligado e isolamento entre vendedores provados em cada endpoint novo; antecedência fora de {5, 10} recusada; o manual (botão de gerar título, baixa) continua funcionando igual às Fases 1 e 2.</p>
+<h2 id="6-ambiguidades-e-conflitos-para-carlos-ver">6. Ambiguidades e conflitos para Carlos ver<a class="headerlink" href="#6-ambiguidades-e-conflitos-para-carlos-ver" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A1 — 3.2 × E1 (resolvida na F7):</strong> estágio 1/2 já muda sozinho desde a Fase 2 (cálculo na leitura); a 3.2 entrega detecção, trilha e aviso da transição.</li>
+<li><strong>A2 — Aviso prévio × falha de e-mail (resolvida na F7):</strong> obrigação de tentar em dia útil + registrar, sem adiar o efeito; a leitura literal da issue #292 (adiar até avisar) foi descartada por criar imunidade via e-mail errado.</li>
+<li><strong>A3 — Remetente da plataforma:</strong> sem SMTP por vendedor nesta fase, aviso e fatura saem com a identidade da plataforma (F3). Entregabilidade e reconhecimento pelo cliente final são risco assumido até haver demanda real.</li>
+<li><strong>A4 — Fatura de título manual antigo:</strong> emissão sob demanda uma a uma (F5), sem retroativo em massa.</li>
+<li><strong>A5 — Texto dos avisos:</strong> modelos fixos em pt-BR nesta fase, com os dados do contrato; personalização de texto pelo vendedor fica fora (evolução futura).</li>
+<li><strong>A6 — Numeração da migração:</strong> V020 é proposta; confirmar a próxima livre na implementação.</li>
+<li><strong>A7 — Documento do vendedor na numeração (F5):</strong> o formato usa o documento cadastrado do vendedor — CNPJ, ou CPF se ele for pessoa física (Carlos, por exemplo, não tem empresa). Se o documento mudar depois, faturas já emitidas mantêm o número fotografado; só as novas usam o documento novo.</li>
+<li><strong>A8 — Desvio das issues #293/#294 (F4):</strong> as issues pediam fatura “em PDF e em link” e entrega por link; Carlos fechou só PDF, sem link público. O desvio está registrado aqui e na F4; as issues não foram editadas.</li>
+</ul>
+<h2 id="7-riscos-da-fase">7. Riscos da fase<a class="headerlink" href="#7-riscos-da-fase" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Aviso errado em massa:</strong> bug de marco ou de destinatário atinge cliente final sem revisão humana. Mitigação: idempotência por (título, marco), trilha completa e marcos fixos testados — sem interruptor do vendedor (F1), a correção é da plataforma, por deploy.</li>
+<li><strong>Entregabilidade:</strong> SMTP único da plataforma enviando cobrança em nome de vários vendedores pode cair em spam ou queimar a reputação do domínio. Mitigação: nome/responder-para do vendedor, volume baixo no início (sem cliente real), falha visível na tela.</li>
+<li><strong>PDF encaminhado:</strong> quem recebe o PDF pode repassar o arquivo. Mitigação: é o comportamento normal de uma fatura (F4) — o documento declara valor e regra de encargos, sem dar acesso a nenhum outro dado.</li>
+<li><strong>Memória da VM (951 MB):</strong> job varrendo carteira e geração de PDF são os dois pontos de pressão. Mitigação: lotes, PDF sob demanda um por vez, biblioteca leve (F6).</li>
+<li><strong>Job atrasado/fora do ar:</strong> deploy ou queda pode pular o dia do marco. Mitigação: idempotência e “marco vigente” — ao voltar, gera o que falta e avisa o marco atual, sem rajada retroativa nem período pulado.</li>
+</ul>
+<h2 id="8-marco-de-saida-da-fase-3">8. Marco de saída da Fase 3<a class="headerlink" href="#8-marco-de-saida-da-fase-3" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>Marco de saída (cronograma):</strong> Um contrato roda um ciclo completo sem toque manual — título gerado, fatura emitida e avisos enviados — e o vendedor só intervém para confirmar estágios duros e renegociar. Provado pelo T3.7.1 em teste, com idempotência (job duas vezes = mesmo resultado) e trilha completa do ciclo.</p>
+</blockquote>
+<ul>
+<li>☑ Decisões F1 a F7 fechadas por Carlos em 14/12/2026 e registradas nesta spec</li>
+<li>☐ Requisitos 3.1 a 3.6 contra as issues #290 a #295, um PR por tarefa (ou grupo), merge de Carlos</li>
+<li>☐ Desenho entregue: jobs automáticos idempotentes, fatura em PDF fotografada com substituta e numeração mês/ano/documento/sequência, avisos com PDF anexado e trilha, papéis D7</li>
+<li>☐ Bateria T3.x verde nos dois runs de CI, integração executando, nenhum Skip nos testes-chave</li>
+<li>☐ Fatura preparada para o Pix da Fase 4 sem redesenho (campos/espaço reservados)</li>
+</ul>
+<h2 id="9-proximos-passos">9. Próximos passos<a class="headerlink" href="#9-proximos-passos" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Decisões <strong>F1 a F7 fechadas por Carlos em 14/12/2026</strong>, uma por vez, com as correções da F1 (jobs da plataforma) e da F4 (só PDF, sem link).</li>
+<li>Spec atualizada com as decisões fechadas e subida para <code>docs/</code> do repositório (PR só de documentação).</li>
+<li>Implementação tarefa a tarefa (3.1 a 3.6), um PR por tarefa com <code>Close #número</code>, CI verde nos dois runs e merge de Carlos — ritmo das fases anteriores.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Voltar ao topo
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "Mais 1 nesta p\u00e1gina", "search.result.more.other": "Mais # nesta p\u00e1gina", "search.result.none": "Nenhum resultado encontrado", "search.result.one": "1 resultado encontrado", "search.result.other": "# resultados encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
