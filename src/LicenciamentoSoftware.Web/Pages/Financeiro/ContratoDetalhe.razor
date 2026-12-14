@@ -120,6 +120,14 @@ else if (_contrato is not null)
                     Primeiro título: @(_contrato.GerarPrimeiroTituloAutomatico
                         ? "automático ao salvar" : "gerado manualmente")
                 </div>
+                @if (_contrato.Tipo == "assinatura")
+                {
+                    <div class="item-card-row">
+                        Próximos títulos: gerados automaticamente
+                        @_contrato.AntecedenciaGeracaoDias dias antes
+                        do vencimento
+                    </div>
+                }
                 <div class="item-card-row">
                     Estágios duros: @(_contrato.ModoAplicacaoEstagios == "manual"
                         ? "manual, só com a sua confirmação"

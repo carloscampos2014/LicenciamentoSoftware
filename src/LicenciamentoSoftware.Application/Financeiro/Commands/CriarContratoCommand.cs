@@ -48,4 +48,10 @@ public sealed record CriarContratoCommand(
     // 2.6). Nulo = sugestão pré-selecionada: manual com
     // confirmação e adiamento desligado.
     string? ModoAplicacaoEstagios = null,
-    bool? AdiarEfeitoFimSemana = null);
+    bool? AdiarEfeitoFimSemana = null,
+    // Antecedência da geração automática do próximo título
+    // (Fase 3, decisão F2): escolha do vendedor entre 10 e 5
+    // dias. Nulo = sugestão pré-selecionada de 10 dias. A
+    // automação é job da plataforma para todos (F1), sem
+    // interruptor do vendedor.
+    int? AntecedenciaGeracaoDias = null);

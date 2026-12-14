@@ -360,6 +360,15 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<ConfirmarEstagioHandler>();
         services.AddScoped<ReverterConfirmacaoHandler>();
         services.AddScoped<RenegociarTituloHandler>();
+        // Fase 3, tarefa 3.1: geração automática do próximo
+        // título. Unidade de trabalho nova por contrato, para
+        // cada um gravar (ou falhar) isolado no lote do job.
+        services.AddScoped<GeracaoAutomaticaTitulosService>(sp =>
+            new GeracaoAutomaticaTitulosService(
+                sp.GetRequiredService<IContratoRepository>(),
+                () => new UnitOfWork(
+                    sp.GetRequiredService<DbConnectionFactory>()),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<GeracaoAutomaticaTitulosService>>()));
         // Aplicacao
         services.AddScoped<CriarAplicacaoHandler>();
         services.AddScoped<AtualizarAplicacaoHandler>();
@@ -619,6 +628,11 @@ internal static class ServiceCollectionExtensions
 
         // Fase 12.1 — job de exclusão física de empresas encerradas
         services.AddScoped<ExcluirEmpresasEncerradasJob>();
+
+        // Fase 3, tarefa 3.1 — job diário que gera o título do
+        // próximo período de todos os contratos do módulo
+        // financeiro (F1: sem interruptor do vendedor).
+        services.AddScoped<GerarTitulosAutomaticosJob>();
 
         // Hangfire — storage PostgreSQL (mesma connection string da app)
         var connectionString = configuration.GetConnectionString("DefaultConnection")!;

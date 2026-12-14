@@ -181,7 +181,8 @@ public sealed class FinanceiroController : ControllerBase
                         request.Regua.MultaPercentual,
                         request.Regua.JurosMensalPercentual),
                 request.ModoAplicacaoEstagios,
-                request.AdiarEfeitoFimSemana), ct);
+                request.AdiarEfeitoFimSemana,
+                request.AntecedenciaGeracaoDias), ct);
 
         return resultado switch
         {
@@ -565,7 +566,10 @@ public sealed record CriarContratoRequest(
     // duros (E2, sugestão manual) e adiamento de fim de semana
     // (E7, sugestão desligada). Nulo = sugestão pré-selecionada.
     string? ModoAplicacaoEstagios = null,
-    bool? AdiarEfeitoFimSemana = null);
+    bool? AdiarEfeitoFimSemana = null,
+    // Antecedência da geração automática do próximo título
+    // (Fase 3, decisão F2): 10 ou 5 dias; nulo = 10.
+    int? AntecedenciaGeracaoDias = null);
 
 public sealed record ReguaEscolhaRequest(
     int DiasCarencia,

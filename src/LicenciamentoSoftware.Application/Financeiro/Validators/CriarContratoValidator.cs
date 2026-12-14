@@ -103,5 +103,11 @@ public sealed class CriarContratoValidator : AbstractValidator<CriarContratoComm
         RuleFor(x => x.ModoAplicacaoEstagios)
             .Must(m => m is null or "manual" or "automatico")
             .WithMessage("Aplicação dos estágios deve ser manual ou automática.");
+
+        // Antecedência da geração automática (Fase 3, decisão
+        // F2): só 10 ou 5 dias, 10 pré-selecionado (nulo).
+        RuleFor(x => x.AntecedenciaGeracaoDias)
+            .Must(a => a is null or 5 or 10)
+            .WithMessage("Antecedência da geração do título deve ser 5 ou 10 dias.");
     }
 }

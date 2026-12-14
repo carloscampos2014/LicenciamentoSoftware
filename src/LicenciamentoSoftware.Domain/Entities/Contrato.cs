@@ -44,6 +44,11 @@ public sealed class Contrato
     public string RegraTransferencia { get; private set; } = string.Empty;
     public string PoliticaDevolucao { get; private set; } = string.Empty;
     public string? ReferenciaFiscal { get; private set; }
+    // Antecedência da geração automática do próximo título
+    // (Fase 3, decisão F2): escolha do vendedor entre 10 e 5
+    // dias, 10 pré-selecionado. A automação em si é job da
+    // plataforma para todos (F1) — não há interruptor.
+    public int AntecedenciaGeracaoDias { get; private set; } = 10;
     public string Status { get; private set; } = "ativo";
     public DateTime CriadoEm { get; private set; }
 
@@ -71,7 +76,8 @@ public sealed class Contrato
         string regraAmpliacao,
         string regraTransferencia,
         string politicaDevolucao,
-        string? referenciaFiscal)
+        string? referenciaFiscal,
+        int antecedenciaGeracaoDias = 10)
     {
         if (idCliente == Guid.Empty)
             throw new DomainException("IdCliente é obrigatório.");
@@ -99,6 +105,9 @@ public sealed class Contrato
             throw new DomainException("Período de teste não pode ser negativo.");
         if (numeroParcelas is < 1)
             throw new DomainException("Número de parcelas deve ser ao menos 1.");
+        if (antecedenciaGeracaoDias is not (5 or 10))
+            throw new DomainException(
+                "Antecedência da geração do título deve ser 5 ou 10 dias.");
 
         var meses = CalculoFinanceiro.MesesPorPeriodicidade(periodicidade);
 
@@ -129,6 +138,7 @@ public sealed class Contrato
             RegraTransferencia = regraTransferencia,
             PoliticaDevolucao = politicaDevolucao,
             ReferenciaFiscal = referenciaFiscal,
+            AntecedenciaGeracaoDias = antecedenciaGeracaoDias,
             Status = "ativo",
             CriadoEm = DateTime.UtcNow,
         };

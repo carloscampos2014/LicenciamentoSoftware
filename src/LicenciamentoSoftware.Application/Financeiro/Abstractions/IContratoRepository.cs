@@ -81,6 +81,22 @@ public interface IContratoRepository
     /// <summary>Flag do módulo financeiro do vendedor (cliente).</summary>
     Task<bool> ModuloFinanceiroAtivoAsync(Guid idCliente, CancellationToken ct = default);
 
+    /// <summary>
+    /// Lote de contratos candidatos à geração automática do
+    /// próximo título (Fase 3, tarefa 3.1, decisões F1/F2):
+    /// assinatura não cancelada/encerrada de vendedor com o
+    /// módulo ligado, em ordem de id, depois do cursor
+    /// <paramref name="depoisDeContratoId"/> (null = primeiro
+    /// lote). Compra única nunca entra; inadimplência não
+    /// bloqueia. Implementação padrão vazia para dublês de
+    /// teste antigos; o repositório de produção sobrescreve.
+    /// </summary>
+    Task<IReadOnlyList<ContratoGeracaoAutomaticaResult>>
+        ListarContratosGeracaoAutomaticaAsync(
+            Guid? depoisDeContratoId, int tamanhoLote,
+            CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<ContratoGeracaoAutomaticaResult>>([]);
+
     /// <summary>Sugestões globais da régua (padrões semeados, decisão 0.1).</summary>
     Task<IReadOnlyList<ReguaSugestaoResult>> ListarReguaGlobalAsync(
         CancellationToken ct = default);
@@ -197,6 +213,22 @@ public interface IContratoRepository
         Guid? atorUsuarioId, string? dadosDepoisJson,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Mesmo evento de trilha com o ator explícito: "vendedor"
+    /// no manual, "sistema" na geração automática da Fase 3
+    /// (origem automática na trilha, spec 4.5). A padrão cai
+    /// na sobrecarga antiga para dublês de teste; produção
+    /// sobrescreve gravando o ator.
+    /// </summary>
+    Task InserirEventoTrilhaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string tipoEvento, string descricao,
+        Guid? atorUsuarioId, string? dadosDepoisJson, string ator,
+        CancellationToken ct = default)
+        => InserirEventoTrilhaAsync(
+            connection, transaction, contratoId, tipoEvento,
+            descricao, atorUsuarioId, dadosDepoisJson, ct);
+
     /// <exception cref="TituloJaGeradoException">
     /// Unicidade (contrato, período) ou (contrato, tipo, número)
     /// violada (decisão D3).
@@ -211,6 +243,21 @@ public interface IContratoRepository
         Guid contratoId, Guid tituloId, string tipoEvento, string descricao,
         Guid? atorUsuarioId, string? dadosDepoisJson,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Evento de trilha do título com ator explícito
+    /// ("sistema" na geração automática, Fase 3). A padrão
+    /// cai na sobrecarga antiga para dublês de teste;
+    /// produção sobrescreve gravando o ator.
+    /// </summary>
+    Task InserirEventoTrilhaTituloAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, Guid tituloId, string tipoEvento, string descricao,
+        Guid? atorUsuarioId, string? dadosDepoisJson, string ator,
+        CancellationToken ct = default)
+        => InserirEventoTrilhaTituloAsync(
+            connection, transaction, contratoId, tituloId,
+            tipoEvento, descricao, atorUsuarioId, dadosDepoisJson, ct);
 
     // -----------------------------------------------------------------
     // Baixas e estorno (tarefa 1.4, decisão D5). Leitura sempre

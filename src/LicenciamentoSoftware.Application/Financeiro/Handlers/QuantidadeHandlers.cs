@@ -219,7 +219,7 @@ public sealed class AlterarQuantidadeHandler
             if (tituloGerado is not null)
             {
                 await GeracaoTitulos.InserirComTrilhaAsync(
-                    _repo, _uow, [tituloGerado], command.IdUsuario, ct);
+                    _repo, _uow, [tituloGerado], command.IdUsuario, "manual", ct);
             }
 
             var dadosDepois = JsonSerializer.Serialize(new
