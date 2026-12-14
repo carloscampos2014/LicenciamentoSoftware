@@ -87,6 +87,8 @@ public sealed class AvisosCobrancaService
     private readonly ILogger<AvisosCobrancaService> _logger;
     private readonly int _tamanhoLote;
 
+    private static readonly AnexoEmail[] SemAnexos = [];
+
     private static readonly Action<ILogger, Guid, string, Exception?> _logFalhaContrato =
         LoggerMessage.Define<Guid, string>(LogLevel.Error,
             new EventId(1, "AvisosCobranca_FalhaContrato"),
@@ -306,7 +308,11 @@ public sealed class AvisosCobrancaService
     {
         var composicao = ReguaMontagem.ComposicaoDe(
             dados, titulo, referencia);
-        var destinatario = envio.Destinatario?.Trim();
+        // Destinatário: e-mail de cobrança corrigido pelo
+        // vendedor, senão o e-mail cadastrado (F3).
+        var destinatario = (string.IsNullOrWhiteSpace(envio.EmailCobranca)
+            ? envio.ClienteFinalEmail
+            : envio.EmailCobranca)?.Trim();
         var valorCentavos = composicao.TotalDevidoCentavos;
 
         using var uow = _uowFactory();
@@ -541,7 +547,7 @@ public sealed class AvisosCobrancaService
             corpo,
             $"{envio.VendedorNome} via LicenseManager",
             envio.VendedorEmail,
-            []);
+            SemAnexos);
     }
 
     private static string NomeEstagio(int estagio) => estagio switch

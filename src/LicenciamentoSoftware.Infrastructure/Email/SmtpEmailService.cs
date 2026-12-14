@@ -115,7 +115,7 @@ public sealed class SmtpEmailService : IEmailService
         foreach (var anexo in email.Anexos)
         {
             corpo.Attachments.Add(
-                anexo.NomeArquivo, anexo.Conteudo,
+                anexo.NomeArquivo, anexo.Conteudo.ToArray(),
                 ContentType.Parse(anexo.ContentType));
         }
         mensagem.Body = corpo.ToMessageBody();

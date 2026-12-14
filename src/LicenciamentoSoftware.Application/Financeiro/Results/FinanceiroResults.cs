@@ -194,14 +194,7 @@ public sealed record DadosAvisoContratoResult(
     string? ClienteFinalEmail,
     string? EmailCobranca,
     bool AvisosOptOut,
-    string? AplicativoTitulo)
-{
-    /// <summary>Destinatário do aviso: correção do vendedor, senão o cadastro.</summary>
-    public string? Destinatario =>
-        string.IsNullOrWhiteSpace(EmailCobranca)
-            ? ClienteFinalEmail
-            : EmailCobranca;
-}
+    string? AplicativoTitulo);
 
 /// <summary>
 /// Aviso de cobrança a registrar (tarefa 3.3): marco,

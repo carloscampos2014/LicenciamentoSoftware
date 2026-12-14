@@ -138,7 +138,7 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
         });
 
         var antes = falso.Enviados[0];
-        antes.Assunto.Should().Contain("05/03").Or.Contain("10/03/2025");
+        antes.Assunto.Should().Contain("10/03/2025");
         antes.CorpoHtml.Should().Contain("R$ 270,00");
         antes.CorpoHtml.Should().Contain("16/03/2025");
 
@@ -435,15 +435,22 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
 
     private sealed class EmailFalso : IEmailService
     {
-        public List<EmailCobranca> Enviados { get; } = [];
+        private readonly List<EmailCobranca> _enviados = [];
+        public IReadOnlyList<EmailCobranca> Enviados => _enviados;
         public int Tentativas { get; private set; }
         public bool Falhar { get; set; }
 
         public Task EnviarAsync(
             string destinatario, string assunto, string corpoHtml,
             CancellationToken cancellationToken = default)
-            => throw new NotSupportedException(
+        {
+            _ = destinatario;
+            _ = assunto;
+            _ = corpoHtml;
+            _ = cancellationToken;
+            throw new NotSupportedException(
                 "Aviso de cobrança usa EnviarCobrancaAsync.");
+        }
 
         public Task EnviarCobrancaAsync(
             EmailCobranca email,
@@ -455,7 +462,7 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
                 throw new InvalidOperationException(
                     "SMTP recusou o destinatário (teste).");
             }
-            Enviados.Add(email);
+            _enviados.Add(email);
             return Task.CompletedTask;
         }
     }

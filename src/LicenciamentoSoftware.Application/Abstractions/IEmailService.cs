@@ -9,7 +9,7 @@ namespace LicenciamentoSoftware.Application.Abstractions;
 public sealed record AnexoEmail(
     string NomeArquivo,
     string ContentType,
-    byte[] Conteudo);
+    ReadOnlyMemory<byte> Conteudo);
 
 /// <summary>
 /// E-mail de cobrança enviado pela plataforma em nome do
