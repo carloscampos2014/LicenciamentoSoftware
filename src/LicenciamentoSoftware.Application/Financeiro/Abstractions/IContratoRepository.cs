@@ -145,6 +145,98 @@ public interface IContratoRepository
         CancellationToken ct = default)
         => Task.FromResult(false);
 
+    /// <summary>
+    /// Lote de contratos candidatos aos avisos automáticos
+    /// de cobrança (Fase 3, tarefa 3.3, decisões F1/F3):
+    /// todo contrato do módulo (assinatura ou compra
+    /// única) de vendedor com o módulo ligado, não
+    /// cancelado/encerrado, com título aberto cujo marco
+    /// pode estar vigente na data de referência (do aviso
+    /// de 5 dias antes até a véspera da suspensão). Ordem
+    /// de id depois do cursor. Implementação padrão vazia
+    /// para dublês de teste antigos; produção sobrescreve.
+    /// </summary>
+    Task<IReadOnlyList<ContratoAvisoCobrancaResult>>
+        ListarContratosAvisosCobrancaAsync(
+            DateTime dataReferencia, Guid? depoisDeContratoId,
+            int tamanhoLote, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<ContratoAvisoCobrancaResult>>([]);
+
+    /// <summary>
+    /// Dados de envio do aviso de um contrato (tarefa
+    /// 3.3): vendedor e cliente final, tenant-scoped.
+    /// Implementação padrão nula para dublês antigos.
+    /// </summary>
+    Task<DadosAvisoContratoResult?> ObterDadosAvisoAsync(
+        Guid idCliente, Guid contratoId,
+        CancellationToken ct = default)
+        => Task.FromResult<DadosAvisoContratoResult?>(null);
+
+    /// <summary>
+    /// Trava consultiva por (título, marco) dentro da
+    /// transação do aviso: duas rodadas concorrentes do
+    /// job não enviam o mesmo aviso duas vezes — a segunda
+    /// espera, enxerga o registro e vira no-op.
+    /// Implementação padrão vazia para dublês antigos.
+    /// </summary>
+    Task TravarAvisoCobrancaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, string marco,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
+
+    /// <summary>
+    /// True se o aviso (título, marco, canal e-mail) já
+    /// foi tentado — enviado, falhou ou suprimido. Falha
+    /// não é reenviada em loop (F3/F7) e supressão por
+    /// opt-out não vira envio retroativo do mesmo marco.
+    /// Implementação padrão falsa para dublês antigos.
+    /// </summary>
+    Task<bool> ExisteAvisoCobrancaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, string marco,
+        CancellationToken ct = default)
+        => Task.FromResult(false);
+
+    /// <summary>
+    /// Grava a tentativa de aviso e o evento de trilha
+    /// 'aviso_cobranca' com ator "sistema" na mesma
+    /// transação (spec 4.5). Devolve false sem gravar
+    /// nada se a unicidade (título, marco, canal) já
+    /// existia. Implementação padrão falsa para dublês.
+    /// </summary>
+    Task<bool> RegistrarAvisoCobrancaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        AvisoCobrancaRegistro aviso, string descricao,
+        string dadosDepoisJson,
+        CancellationToken ct = default)
+        => Task.FromResult(false);
+
+    /// <summary>
+    /// Último aviso de cada contrato pedido, tenant-scoped,
+    /// para a Inadimplência mostrar falha/supressão (F7).
+    /// Implementação padrão vazia para dublês antigos.
+    /// </summary>
+    Task<IReadOnlyList<UltimoAvisoContratoResult>>
+        ListarUltimosAvisosAsync(
+            Guid idCliente, IReadOnlyList<Guid> contratoIds,
+            CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<UltimoAvisoContratoResult>>([]);
+
+    /// <summary>
+    /// Corrige o e-mail de cobrança e/ou o opt-out do
+    /// cliente final do vendedor (tarefa 3.3, F3/LGPD),
+    /// na transação. False quando o cliente final não é
+    /// do vendedor (isolamento: nem aparece, nem abre).
+    /// Implementação padrão falsa para dublês antigos.
+    /// </summary>
+    Task<bool> AtualizarAvisosClienteFinalAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid idCliente, Guid clienteFinalId,
+        string? emailCobranca, bool avisosOptOut,
+        CancellationToken ct = default)
+        => Task.FromResult(false);
+
     /// <summary>Sugestões globais da régua (padrões semeados, decisão 0.1).</summary>
     Task<IReadOnlyList<ReguaSugestaoResult>> ListarReguaGlobalAsync(
         CancellationToken ct = default);

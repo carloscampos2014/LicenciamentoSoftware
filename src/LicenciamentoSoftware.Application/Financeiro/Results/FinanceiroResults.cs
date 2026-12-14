@@ -166,6 +166,89 @@ public sealed record UltimaTransicaoEstagioResult(
     Guid? TituloId,
     DateTime? DataReferencia);
 
+/// <summary>
+/// Contrato candidato aos avisos automáticos de cobrança
+/// (Fase 3, tarefa 3.3): só os ids, para o job varrer em
+/// lotes sem carregar a carteira inteira. A régua e os
+/// dados de envio de cada um são lidos por contrato,
+/// tenant-scoped, na hora de avisar.
+/// </summary>
+public sealed record ContratoAvisoCobrancaResult(
+    Guid IdCliente,
+    Guid ContratoId);
+
+/// <summary>
+/// Dados de envio do aviso de cobrança de um contrato
+/// (tarefa 3.3, decisão F3): vendedor (nome para o
+/// "&lt;Vendedor&gt; via LicenseManager" e e-mail para o
+/// responder-para) e cliente final (destinatário é o
+/// e-mail de cobrança corrigido, ou o cadastrado;
+/// opt-out suprime o envio automático). Tenant-scoped:
+/// contrato de outro vendedor devolve null.
+/// </summary>
+public sealed record DadosAvisoContratoResult(
+    string VendedorNome,
+    string VendedorEmail,
+    Guid? ClienteFinalId,
+    string? ClienteFinalNome,
+    string? ClienteFinalEmail,
+    string? EmailCobranca,
+    bool AvisosOptOut,
+    string? AplicativoTitulo)
+{
+    /// <summary>Destinatário do aviso: correção do vendedor, senão o cadastro.</summary>
+    public string? Destinatario =>
+        string.IsNullOrWhiteSpace(EmailCobranca)
+            ? ClienteFinalEmail
+            : EmailCobranca;
+}
+
+/// <summary>
+/// Aviso de cobrança a registrar (tarefa 3.3): marco,
+/// canal, destinatário, resultado/motivo e a fotografia
+/// do que foi anunciado (valor, vencimento, próximo
+/// estágio e sua data exata). A unicidade
+/// (título, marco, canal) no banco é a idempotência.
+/// </summary>
+public sealed record AvisoCobrancaRegistro(
+    Guid IdCliente,
+    Guid ContratoId,
+    Guid TituloId,
+    Guid? ClienteFinalId,
+    string Marco,
+    string Destinatario,
+    string Resultado,
+    string? Motivo,
+    long ValorCentavos,
+    DateTime Vencimento,
+    DateTime DataMarco,
+    DateTime DataReferencia,
+    int? ProximoEstagio,
+    DateTime? ProximoMarcoEm);
+
+/// <summary>
+/// Último aviso de cobrança de um contrato, para a tela
+/// de Inadimplência mostrar falha/supressão ao vendedor
+/// cobrar pelo canal dele (decisão F7).
+/// </summary>
+public sealed record UltimoAvisoContratoResult(
+    Guid ContratoId,
+    string Marco,
+    string Resultado,
+    string? Motivo,
+    string Destinatario,
+    DateTime CriadoEm);
+
+/// <summary>
+/// E-mail de cobrança e opt-out do cliente final depois
+/// da correção do vendedor (tarefa 3.3, decisão F3).
+/// EmailCobranca nulo = volta a valer o e-mail cadastrado.
+/// </summary>
+public sealed record ClienteFinalAvisosResult(
+    Guid ClienteFinalId,
+    string? EmailCobranca,
+    bool AvisosOptOut);
+
 /// <summary>Evento da trilha de auditoria do contrato (seção 4.7 da spec).</summary>
 public sealed record EventoTrilhaResult(
     Guid Id,
@@ -340,7 +423,13 @@ public sealed record DadosReguaContratoResult(
     Guid ContratoId = default,
     string? ClienteNome = null,
     string? AplicativoTitulo = null,
-    long? DevolucaoProporcionalCentavos = null);
+    long? DevolucaoProporcionalCentavos = null,
+    // Cliente final do contrato e avisos de cobrança
+    // (tarefa 3.3): a tela de Inadimplência corrige o
+    // e-mail e registra o opt-out a partir do contrato.
+    Guid? ClienteFinalId = null,
+    string? EmailCobranca = null,
+    bool AvisosOptOut = false);
 
 /// <summary>
 /// Lançamento (baixa/estorno) de um título aberto do contrato,
@@ -445,7 +534,18 @@ public sealed record InadimplenciaItemResult(
     long JurosCentavos,
     long TotalDevidoCentavos,
     DateTime? ProximoMarcoEm,
-    int? ProximoEstagio);
+    int? ProximoEstagio,
+    // Último aviso automático e dados de envio (tarefa
+    // 3.3, decisão F7): falha/supressão visíveis na tela
+    // para o vendedor cobrar pelo canal dele; e-mail de
+    // cobrança corrigível e opt-out do cliente final.
+    string? UltimoAvisoMarco = null,
+    string? UltimoAvisoResultado = null,
+    string? UltimoAvisoMotivo = null,
+    DateTime? UltimoAvisoEm = null,
+    Guid? ClienteFinalId = null,
+    string? EmailCobranca = null,
+    bool AvisosOptOut = false);
 
 /// <summary>
 /// Dados crus para o cancelamento confirmado (tarefa 2.6,

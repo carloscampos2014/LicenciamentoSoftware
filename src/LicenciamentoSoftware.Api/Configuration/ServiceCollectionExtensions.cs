@@ -360,6 +360,7 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<ConfirmarEstagioHandler>();
         services.AddScoped<ReverterConfirmacaoHandler>();
         services.AddScoped<RenegociarTituloHandler>();
+        services.AddScoped<AtualizarAvisosClienteFinalHandler>();
         // Fase 3, tarefa 3.1: geração automática do próximo
         // título. Unidade de trabalho nova por contrato, para
         // cada um gravar (ou falhar) isolado no lote do job.
@@ -378,6 +379,16 @@ internal static class ServiceCollectionExtensions
                 () => new UnitOfWork(
                     sp.GetRequiredService<DbConnectionFactory>()),
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DeteccaoEstagiosAutomaticosService>>()));
+        // Fase 3, tarefa 3.3: avisos automáticos de
+        // cobrança nos marcos. Unidade de trabalho nova
+        // por aviso, e-mail da plataforma (F3).
+        services.AddScoped<AvisosCobrancaService>(sp =>
+            new AvisosCobrancaService(
+                sp.GetRequiredService<IContratoRepository>(),
+                sp.GetRequiredService<IEmailService>(),
+                () => new UnitOfWork(
+                    sp.GetRequiredService<DbConnectionFactory>()),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AvisosCobrancaService>>()));
         // Aplicacao
         services.AddScoped<CriarAplicacaoHandler>();
         services.AddScoped<AtualizarAplicacaoHandler>();
@@ -646,6 +657,9 @@ internal static class ServiceCollectionExtensions
         // transição para vencido/tolerância de todos os
         // contratos do módulo (F1/F7: sem confirmação).
         services.AddScoped<DetectarEstagiosAutomaticosJob>();
+        // Fase 3, tarefa 3.3 — job diário dos avisos
+        // automáticos de cobrança nos marcos (F1/F3/F7).
+        services.AddScoped<EnviarAvisosCobrancaJob>();
 
         // Hangfire — storage PostgreSQL (mesma connection string da app)
         var connectionString = configuration.GetConnectionString("DefaultConnection")!;

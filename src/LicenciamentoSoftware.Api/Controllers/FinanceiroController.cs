@@ -18,6 +18,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// lista, OperadorCliente confirma restrito/suspenso,
 /// cancelamento e reversão são só do AdministradorCliente.
 /// Renegociação (tarefa 2.7) é do OperadorCliente.
+/// Avisos de cobrança (tarefa 3.3): corrigir o e-mail e
+/// registrar opt-out do cliente final é do
+/// OperadorCliente; a lista de inadimplência mostra o
+/// último aviso (falha/supressão, decisão F7).
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -47,6 +51,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly ConfirmarEstagioHandler _confirmarEstagioHandler;
     private readonly ReverterConfirmacaoHandler _reverterConfirmacaoHandler;
     private readonly RenegociarTituloHandler _renegociarTituloHandler;
+    private readonly AtualizarAvisosClienteFinalHandler _avisosClienteFinalHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -69,6 +74,7 @@ public sealed class FinanceiroController : ControllerBase
         ConfirmarEstagioHandler confirmarEstagioHandler,
         ReverterConfirmacaoHandler reverterConfirmacaoHandler,
         RenegociarTituloHandler renegociarTituloHandler,
+        AtualizarAvisosClienteFinalHandler avisosClienteFinalHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -90,6 +96,7 @@ public sealed class FinanceiroController : ControllerBase
         _confirmarEstagioHandler = confirmarEstagioHandler;
         _reverterConfirmacaoHandler = reverterConfirmacaoHandler;
         _renegociarTituloHandler = renegociarTituloHandler;
+        _avisosClienteFinalHandler = avisosClienteFinalHandler;
         _currentUser    = currentUser;
     }
 
@@ -536,6 +543,32 @@ public sealed class FinanceiroController : ControllerBase
             _ => NotFound(),
         };
     }
+
+    /// <summary>
+    /// Corrige o e-mail de cobrança e/ou registra o
+    /// opt-out de avisos automáticos do cliente final do
+    /// contrato (tarefa 3.3, decisão F3/LGPD).
+    /// OperadorCliente; flag desligada ou contrato de
+    /// outro vendedor: 404, sem vazar dado.
+    /// </summary>
+    [HttpPut("contratos/{id:guid}/avisos-cliente-final")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> AtualizarAvisosClienteFinal(
+        Guid id,
+        [FromBody] AtualizarAvisosClienteFinalRequest request,
+        CancellationToken ct)
+    {
+        var resultado = await _avisosClienteFinalHandler.HandleAsync(
+            _currentUser.IdCliente, _currentUser.Id, id,
+            request.EmailCobranca, request.AvisosOptOut, ct);
+        return resultado switch
+        {
+            AtualizarAvisosClienteFinalResult.Sucesso s => Ok(s.Avisos),
+            AtualizarAvisosClienteFinalResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
 }
 
 /// <summary>
@@ -592,6 +625,14 @@ public sealed record ConfirmarEstagioRequest(
 
 /// <summary>Reversão de confirmação (tarefa 2.6): motivo obrigatório.</summary>
 public sealed record ReverterConfirmacaoRequest(string Motivo);
+
+/// <summary>
+/// Correção do e-mail de cobrança e opt-out do cliente
+/// final (tarefa 3.3, decisão F3). E-mail nulo/vazio
+/// limpa a correção e volta a valer o cadastrado.
+/// </summary>
+public sealed record AtualizarAvisosClienteFinalRequest(
+    string? EmailCobranca, bool AvisosOptOut);
 
 /// <summary>
 /// Geração do próximo título (decisão D3). O vencimento é escolha

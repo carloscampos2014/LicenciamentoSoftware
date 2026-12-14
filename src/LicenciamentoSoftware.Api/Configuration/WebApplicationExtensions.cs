@@ -210,6 +210,21 @@ internal static class WebApplicationExtensions
                     "America/Sao_Paulo"),
             });
 
+        // Fase 3, tarefa 3.3: avisos automáticos de
+        // cobrança nos marcos, diária de madrugada em
+        // America/Sao_Paulo, depois da geração de títulos
+        // e da detecção de estágios (ordem da spec 4.1:
+        // gera, detecta transições e marcos, envia).
+        RecurringJob.AddOrUpdate(
+            "enviar-avisos-cobranca",
+            (EnviarAvisosCobrancaJob job) => job.ExecuteAsync(CancellationToken.None),
+            cfg["HangfireSettings:CronAvisosCobranca"] ?? "0 1 * * *",
+            new RecurringJobOptions
+            {
+                TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+                    "America/Sao_Paulo"),
+            });
+
         return app;
     }
 

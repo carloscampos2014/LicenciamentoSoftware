@@ -49,6 +49,7 @@ public class FinanceiroControllerTests
             new ConfirmarEstagioHandler(_repo, _uow),
             new ReverterConfirmacaoHandler(_repo, _uow),
             new RenegociarTituloHandler(_repo, _uow),
+            new AtualizarAvisosClienteFinalHandler(_repo, _uow),
             _currentUser);
     }
 
@@ -347,6 +348,16 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         renegociar.Policy.Should().Be("OperadorCliente");
+
+        // 3.3/F3: corrigir e-mail/opt-out do cliente final
+        // é OperadorCliente; Leitor só vê o último aviso na
+        // lista de inadimplência.
+        var avisos = typeof(FinanceiroController)
+            .GetMethod(
+                nameof(FinanceiroController.AtualizarAvisosClienteFinal))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        avisos.Policy.Should().Be("OperadorCliente");
     }
 
     private static CriarContratoRequest Requisicao() => new(
