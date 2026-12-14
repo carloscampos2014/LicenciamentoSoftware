@@ -94,8 +94,9 @@ public sealed class ListarInadimplenciaHandler
         // 3.3, decisão F7): falha/supressão visíveis na
         // tela para o vendedor cobrar pelo canal dele.
         var ultimos = await _repo.ListarUltimosAvisosAsync(
-            idCliente,
-            itens.Select(item => item.ContratoId).ToList(), ct);
+                idCliente,
+                itens.Select(item => item.ContratoId).ToList(), ct)
+            ?? [];
         if (ultimos.Count > 0)
         {
             var porContrato = ultimos.ToDictionary(
