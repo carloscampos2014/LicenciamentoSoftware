@@ -145,6 +145,193 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     }
 
     /// <summary>
+    /// Lote da varredura diária da detecção automática dos
+    /// estágios 1 e 2 (Fase 3, tarefa 3.2, decisões F1/F7):
+    /// todo contrato do módulo — assinatura ou compra única,
+    /// a régua vale para os dois — de vendedor com o módulo
+    /// ligado (flag desligada não entra), não cancelado, com
+    /// título aberto vencido na data de referência ou com
+    /// transição 1/2 registrada e ainda sem retorno a
+    /// a_vencer (o episódio precisa fechar quando o pagamento
+    /// regulariza, inclusive em contrato encerrado). Ordem de
+    /// id depois do cursor, sem carregar a carteira inteira.
+    /// O saldo exato e o estágio são recalculados no serviço
+    /// pela função pura da régua; aqui é só o filtro grosso.
+    /// </summary>
+    public async Task<IReadOnlyList<ContratoDeteccaoEstagiosResult>>
+        ListarContratosDeteccaoEstagiosAsync(
+            DateTime dataReferencia, Guid? depoisDeContratoId,
+            int tamanhoLote, CancellationToken ct = default)
+    {
+        var sql = """
+            SELECT c.id_cliente AS "IdCliente",
+                   c.id         AS "ContratoId"
+            FROM contrato c
+            JOIN cliente v ON v.id = c.id_cliente
+            WHERE v.modulo_financeiro_ativo = TRUE
+              AND c.status <> 'cancelado'
+              AND (
+                EXISTS (
+                    SELECT 1 FROM titulo t
+                    WHERE t.contrato_id = c.id
+                      AND t.status = 'aberto'
+                      AND t.vencimento < @DataReferencia::date)
+                OR EXISTS (
+                    SELECT 1 FROM evento_trilha e
+                    WHERE e.contrato_id = c.id
+                      AND e.tipo_evento = 'transicao_estagio'
+                      AND e.dados_depois->>'Estagio' ~ '^[0-9]+$'
+                      AND (e.dados_depois->>'Estagio')::int IN (1, 2)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM evento_trilha r
+                          WHERE r.contrato_id = c.id
+                            AND r.tipo_evento = 'transicao_estagio'
+                            AND r.dados_depois->>'Estagio' = '0'
+                            AND (r.criado_em, r.id)
+                                > (e.criado_em, e.id))))
+            """;
+        if (depoisDeContratoId is not null)
+            sql += "\n  AND c.id > @DepoisDeContratoId";
+        sql += "\nORDER BY c.id\nLIMIT @TamanhoLote";
+
+        var parametros = new DynamicParameters();
+        parametros.Add("DataReferencia", dataReferencia.Date);
+        parametros.Add("TamanhoLote", tamanhoLote);
+        if (depoisDeContratoId is not null)
+            parametros.Add("DepoisDeContratoId", depoisDeContratoId.Value);
+
+        using var conn = _factory.CreateConnection();
+        var itens = await conn.QueryAsync<ContratoDeteccaoEstagiosResult>(
+            new CommandDefinition(sql, parametros,
+                cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    /// <summary>
+    /// Última transição de estágio registrada na trilha
+    /// (tarefa 3.2), tenant-scoped: é o estado do episódio
+    /// corrente (1/2 em atraso, 0 já retornado a a_vencer).
+    /// </summary>
+    public async Task<UltimaTransicaoEstagioResult?>
+        ObterUltimaTransicaoEstagioAsync(
+            Guid idCliente, Guid contratoId,
+            CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT (e.dados_depois->>'Estagio')::int AS "Estagio",
+                   e.titulo_id                       AS "TituloId",
+                   (e.dados_depois->>'DataReferencia')::date::timestamp
+                                                     AS "DataReferencia"
+            FROM evento_trilha e
+            JOIN contrato c ON c.id = e.contrato_id
+            WHERE e.contrato_id = @ContratoId
+              AND c.id_cliente = @IdCliente
+              AND e.tipo_evento = 'transicao_estagio'
+              AND e.dados_depois->>'Estagio' ~ '^[0-9]+$'
+            ORDER BY e.criado_em DESC, e.id DESC
+            LIMIT 1
+            """;
+        using var conn = _factory.CreateConnection();
+        return await conn.QueryFirstOrDefaultAsync<UltimaTransicaoEstagioResult>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, ContratoId = contratoId },
+                cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// Grava a transição de estágio detectada na trilha com
+    /// ator "sistema" (tarefa 3.2, spec 4.5), na transação,
+    /// só se ainda não registrada neste episódio: mesmo
+    /// título com estágio maior ou igual já registrado (e sem
+    /// retorno a a_vencer depois dele) é no-op, e retorno sem
+    /// episódio aberto também. A trava consultiva por contrato
+    /// serializa rodadas concorrentes do job — sem ela, duas
+    /// detecções simultâneas poderiam duplicar a trilha, já
+    /// que não há tabela nova com unicidade (a trilha é o
+    /// registro). Devolve true só quando gravou.
+    /// </summary>
+    public async Task<bool> RegistrarTransicaoEstagioAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, Guid? tituloId, int estagio,
+        string descricao, string dadosDepoisJson,
+        CancellationToken ct = default)
+    {
+        await connection.ExecuteAsync(new CommandDefinition(
+            "SELECT pg_advisory_xact_lock("
+            + "hashtextextended(@ContratoId::text, 0))",
+            new { ContratoId = contratoId },
+            transaction: transaction, cancellationToken: ct));
+
+        bool jaRegistrada;
+        if (estagio == 0)
+        {
+            // Retorno só fecha episódio aberto: a última
+            // transição precisa ser 1/2.
+            const string sqlUltima = """
+                SELECT (dados_depois->>'Estagio')::int
+                FROM evento_trilha
+                WHERE contrato_id = @ContratoId
+                  AND tipo_evento = 'transicao_estagio'
+                  AND dados_depois->>'Estagio' ~ '^[0-9]+$'
+                ORDER BY criado_em DESC, id DESC
+                LIMIT 1
+                """;
+            var ultima = await connection.QueryFirstOrDefaultAsync<int?>(
+                new CommandDefinition(sqlUltima,
+                    new { ContratoId = contratoId },
+                    transaction: transaction, cancellationToken: ct));
+            jaRegistrada = ultima is null or 0;
+        }
+        else
+        {
+            const string sqlExiste = """
+                SELECT EXISTS (
+                    SELECT 1 FROM evento_trilha e
+                    WHERE e.contrato_id = @ContratoId
+                      AND e.tipo_evento = 'transicao_estagio'
+                      AND e.titulo_id = @TituloId
+                      AND e.dados_depois->>'Estagio' ~ '^[0-9]+$'
+                      AND (e.dados_depois->>'Estagio')::int >= @Estagio
+                      AND (e.dados_depois->>'Estagio')::int IN (1, 2)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM evento_trilha r
+                          WHERE r.contrato_id = @ContratoId
+                            AND r.tipo_evento = 'transicao_estagio'
+                            AND r.dados_depois->>'Estagio' = '0'
+                            AND (r.criado_em, r.id)
+                                > (e.criado_em, e.id)))
+                """;
+            jaRegistrada = await connection.QuerySingleAsync<bool>(
+                new CommandDefinition(sqlExiste,
+                    new
+                    {
+                        ContratoId = contratoId,
+                        TituloId = tituloId,
+                        Estagio = estagio,
+                    },
+                    transaction: transaction, cancellationToken: ct));
+        }
+        if (jaRegistrada)
+            return false;
+
+        if (tituloId is { } titulo)
+        {
+            await InserirEventoTrilhaTituloAsync(
+                connection, transaction, contratoId, titulo,
+                "transicao_estagio", descricao,
+                atorUsuarioId: null, dadosDepoisJson, "sistema", ct);
+        }
+        else
+        {
+            await InserirEventoTrilhaAsync(
+                connection, transaction, contratoId,
+                "transicao_estagio", descricao,
+                atorUsuarioId: null, dadosDepoisJson, "sistema", ct);
+        }
+        return true;
+    }
+
+    /// <summary>
     /// Dados da régua de um contrato do vendedor (tarefa 2.1):
     /// prazos vigentes da configuracao_regua do contrato (a
     /// versão mais recente em vigência — mudar prazo é gravar

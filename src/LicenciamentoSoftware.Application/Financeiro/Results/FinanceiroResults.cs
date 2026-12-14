@@ -143,6 +143,29 @@ public sealed record ContratoGeracaoAutomaticaResult(
     Guid ContratoId,
     int AntecedenciaGeracaoDias);
 
+/// <summary>
+/// Contrato candidato à detecção automática dos estágios 1 e
+/// 2 (Fase 3, tarefa 3.2): só os ids, para o job varrer em
+/// lotes sem carregar a carteira inteira. A régua de cada um
+/// é lida por contrato, tenant-scoped, na hora de detectar.
+/// </summary>
+public sealed record ContratoDeteccaoEstagiosResult(
+    Guid IdCliente,
+    Guid ContratoId);
+
+/// <summary>
+/// Última transição de estágio registrada na trilha pela
+/// detecção automática (Fase 3, tarefa 3.2): estágio 1/2
+/// enquanto o contrato está no episódio de atraso, 0 quando
+/// o retorno a a_vencer já foi registrado. É o estado que
+/// torna a detecção idempotente sem tabela nova — a trilha
+/// (spec 4.5) é o registro, e a tarefa 3.3 lê o marco dela.
+/// </summary>
+public sealed record UltimaTransicaoEstagioResult(
+    int Estagio,
+    Guid? TituloId,
+    DateTime? DataReferencia);
+
 /// <summary>Evento da trilha de auditoria do contrato (seção 4.7 da spec).</summary>
 public sealed record EventoTrilhaResult(
     Guid Id,
