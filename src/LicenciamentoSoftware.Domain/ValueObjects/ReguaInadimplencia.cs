@@ -266,13 +266,32 @@ public static class EstagioAplicadoRegua
     private static DateTime ProximoDiaUtil(DateTime data)
     {
         var dia = data.Date;
-        while (dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday
-               || EhFeriadoNacional(dia))
-        {
+        while (!EhDiaUtil(dia))
             dia = dia.AddDays(1);
-        }
         return dia;
     }
+
+    /// <summary>
+    /// Último dia útil (segunda a sexta, fora feriado nacional
+    /// da E7) estritamente antes da data — a data em que o
+    /// aviso prévio do estágio restritivo deve ser tentado
+    /// (Fase 3, decisão F7, tarefa 3.2): se o restrito começa
+    /// num sábado, o aviso tenta na sexta; se começa numa
+    /// segunda, tenta na sexta anterior, nunca no fim de
+    /// semana. Quem envia é a tarefa 3.3; aqui só a conta, na
+    /// mesma lista de feriados do adiamento da E7.
+    /// </summary>
+    public static DateTime DiaUtilAnteriorA(DateTime data)
+    {
+        var dia = data.Date.AddDays(-1);
+        while (!EhDiaUtil(dia))
+            dia = dia.AddDays(-1);
+        return dia;
+    }
+
+    private static bool EhDiaUtil(DateTime data) =>
+        data.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)
+        && !EhFeriadoNacional(data);
 
     // Feriados nacionais (decisão E7): fixos mais Sexta-feira
     // Santa e Corpus Christi, derivados da Páscoa pelo computus

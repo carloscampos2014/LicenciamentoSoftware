@@ -369,6 +369,15 @@ internal static class ServiceCollectionExtensions
                 () => new UnitOfWork(
                     sp.GetRequiredService<DbConnectionFactory>()),
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<GeracaoAutomaticaTitulosService>>()));
+        // Fase 3, tarefa 3.2: detecção automática dos estágios
+        // 1 e 2. Unidade de trabalho nova por contrato, igual
+        // à geração de títulos.
+        services.AddScoped<DeteccaoEstagiosAutomaticosService>(sp =>
+            new DeteccaoEstagiosAutomaticosService(
+                sp.GetRequiredService<IContratoRepository>(),
+                () => new UnitOfWork(
+                    sp.GetRequiredService<DbConnectionFactory>()),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DeteccaoEstagiosAutomaticosService>>()));
         // Aplicacao
         services.AddScoped<CriarAplicacaoHandler>();
         services.AddScoped<AtualizarAplicacaoHandler>();
@@ -633,6 +642,10 @@ internal static class ServiceCollectionExtensions
         // próximo período de todos os contratos do módulo
         // financeiro (F1: sem interruptor do vendedor).
         services.AddScoped<GerarTitulosAutomaticosJob>();
+        // Fase 3, tarefa 3.2 — job diário que detecta a
+        // transição para vencido/tolerância de todos os
+        // contratos do módulo (F1/F7: sem confirmação).
+        services.AddScoped<DetectarEstagiosAutomaticosJob>();
 
         // Hangfire — storage PostgreSQL (mesma connection string da app)
         var connectionString = configuration.GetConnectionString("DefaultConnection")!;

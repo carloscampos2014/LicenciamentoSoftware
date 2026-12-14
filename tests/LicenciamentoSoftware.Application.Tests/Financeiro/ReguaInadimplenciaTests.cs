@@ -233,6 +233,29 @@ public class ReguaInadimplenciaTests
             .Be(new DateTime(2026, 12, 28));
     }
 
+    // F7 (Fase 3, tarefa 3.2): o aviso prévio do estágio
+    // restritivo é tentado no último dia útil antes de ele
+    // começar — sábado 08/03/2025 tenta na sexta 07/03,
+    // segunda 10/03 também tenta na sexta 07/03, e feriado
+    // nacional (25/12/2025, quinta) empurra para 24/12.
+    // Corpus Christi 19/06/2025 (quinta) idem: 18/06.
+    [Theory]
+    [InlineData(2025, 3, 8, 2025, 3, 7)]    // sábado -> sexta
+    [InlineData(2025, 3, 9, 2025, 3, 7)]    // domingo -> sexta
+    [InlineData(2025, 3, 10, 2025, 3, 7)]   // segunda -> sexta
+    [InlineData(2025, 3, 11, 2025, 3, 10)]  // terça -> segunda
+    [InlineData(2025, 12, 26, 2025, 12, 24)] // 25/12 feriado
+    [InlineData(2025, 6, 20, 2025, 6, 18)]  // Corpus Christi 19/06
+    public void F7_DiaUtilAnteriorA_AntecipaFimDeSemanaEFeriado(
+        int ano, int mes, int dia,
+        int anoEsperado, int mesEsperado, int diaEsperado)
+    {
+        EstagioAplicadoRegua.DiaUtilAnteriorA(
+                new DateTime(ano, mes, dia))
+            .Should().Be(new DateTime(
+                anoEsperado, mesEsperado, diaEsperado));
+    }
+
     // E5/0.4: devolução proporcional ao não usado sobre o
     // principal pago; sem_devolucao devolve zero.
     [Fact]

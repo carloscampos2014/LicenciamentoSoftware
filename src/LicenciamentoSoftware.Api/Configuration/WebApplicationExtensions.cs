@@ -196,6 +196,20 @@ internal static class WebApplicationExtensions
                     "America/Sao_Paulo"),
             });
 
+        // Fase 3, tarefa 3.2: detecção dos estágios 1 e 2,
+        // diária de madrugada em America/Sao_Paulo, depois da
+        // geração de títulos (ordem da spec 4.1: gera, depois
+        // detecta transições e marcos).
+        RecurringJob.AddOrUpdate(
+            "detectar-estagios-automaticos",
+            (DetectarEstagiosAutomaticosJob job) => job.ExecuteAsync(CancellationToken.None),
+            cfg["HangfireSettings:CronDeteccaoEstagios"] ?? "45 0 * * *",
+            new RecurringJobOptions
+            {
+                TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+                    "America/Sao_Paulo"),
+            });
+
         return app;
     }
 

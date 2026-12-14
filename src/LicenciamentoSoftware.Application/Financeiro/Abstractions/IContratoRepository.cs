@@ -97,6 +97,54 @@ public interface IContratoRepository
             CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<ContratoGeracaoAutomaticaResult>>([]);
 
+    /// <summary>
+    /// Lote de contratos candidatos à detecção automática dos
+    /// estágios 1 e 2 (Fase 3, tarefa 3.2, decisões F1/F7):
+    /// todo contrato do módulo (assinatura ou compra única —
+    /// a régua vale para os dois), de vendedor com o módulo
+    /// ligado, não cancelado, que tenha título aberto vencido
+    /// na data de referência ou transição 1/2 registrada sem
+    /// retorno a a_vencer (para fechar o episódio quando o
+    /// pagamento regulariza). Ordem de id depois do cursor.
+    /// Implementação padrão vazia para dublês de teste
+    /// antigos; o repositório de produção sobrescreve.
+    /// </summary>
+    Task<IReadOnlyList<ContratoDeteccaoEstagiosResult>>
+        ListarContratosDeteccaoEstagiosAsync(
+            DateTime dataReferencia, Guid? depoisDeContratoId,
+            int tamanhoLote, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<ContratoDeteccaoEstagiosResult>>([]);
+
+    /// <summary>
+    /// Última transição de estágio registrada na trilha do
+    /// contrato (tarefa 3.2), tenant-scoped: contrato de
+    /// outro vendedor ou sem transição devolve null.
+    /// Implementação padrão nula para dublês de teste antigos.
+    /// </summary>
+    Task<UltimaTransicaoEstagioResult?>
+        ObterUltimaTransicaoEstagioAsync(
+            Guid idCliente, Guid contratoId,
+            CancellationToken ct = default)
+        => Task.FromResult<UltimaTransicaoEstagioResult?>(null);
+
+    /// <summary>
+    /// Grava a transição de estágio detectada (1/2, ou 0 no
+    /// retorno a a_vencer) na trilha, com ator "sistema",
+    /// dentro da transação — só se ela ainda não foi
+    /// registrada neste episódio (mesmo título, estágio maior
+    /// ou igual já registrado sem retorno depois = no-op).
+    /// Devolve true só quando gravou: rodar o job duas vezes
+    /// não duplica trilha nem marco para a tarefa 3.3.
+    /// Implementação padrão falsa para dublês de teste
+    /// antigos; o repositório de produção sobrescreve.
+    /// </summary>
+    Task<bool> RegistrarTransicaoEstagioAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, Guid? tituloId, int estagio,
+        string descricao, string dadosDepoisJson,
+        CancellationToken ct = default)
+        => Task.FromResult(false);
+
     /// <summary>Sugestões globais da régua (padrões semeados, decisão 0.1).</summary>
     Task<IReadOnlyList<ReguaSugestaoResult>> ListarReguaGlobalAsync(
         CancellationToken ct = default);
