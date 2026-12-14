@@ -126,7 +126,22 @@ public sealed record ContratoDetalheResult(
     int? ReguaDiasAteCancelamento = null,
     decimal? ReguaMultaPercentual = null,
     decimal? ReguaJurosMensalPercentual = null,
-    long? DevolucaoProporcionalCentavos = null);
+    long? DevolucaoProporcionalCentavos = null,
+    // Antecedência da geração automática do próximo título
+    // (Fase 3, decisão F2): 10 ou 5 dias, gravada no contrato.
+    int AntecedenciaGeracaoDias = 10);
+
+/// <summary>
+/// Contrato candidato à geração automática do próximo título
+/// (Fase 3, tarefa 3.1): só os ids e a antecedência gravada,
+/// para o job varrer em lotes sem carregar a carteira inteira
+/// (VM com pouca memória). O detalhe e os títulos são lidos
+/// por contrato, tenant-scoped, na hora de gerar.
+/// </summary>
+public sealed record ContratoGeracaoAutomaticaResult(
+    Guid IdCliente,
+    Guid ContratoId,
+    int AntecedenciaGeracaoDias);
 
 /// <summary>Evento da trilha de auditoria do contrato (seção 4.7 da spec).</summary>
 public sealed record EventoTrilhaResult(

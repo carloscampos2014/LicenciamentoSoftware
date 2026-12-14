@@ -81,7 +81,8 @@ public sealed class CriarContratoHandler
                 command.RegraAmpliacao,
                 command.RegraTransferencia,
                 command.PoliticaDevolucao,
-                command.ReferenciaFiscal);
+                command.ReferenciaFiscal,
+                command.AntecedenciaGeracaoDias ?? 10);
         }
         catch (DomainException ex)
         {
@@ -156,6 +157,7 @@ public sealed class CriarContratoHandler
                 contrato.PoliticaDevolucao,
                 ModoAplicacaoEstagios = modoAplicacaoEstagios,
                 AdiarEfeitoFimSemana = adiarEfeitoFimSemana,
+                contrato.AntecedenciaGeracaoDias,
                 DiasAteCancelamento = diasAteCancelamento,
                 MultaPercentual = multaPercentual,
                 JurosMensalPercentual = jurosMensalPercentual,
@@ -184,7 +186,7 @@ public sealed class CriarContratoHandler
                 if (erro is not null)
                     throw new DomainException(erro);
                 await GeracaoTitulos.InserirComTrilhaAsync(
-                    _repo, _uow, titulos, command.IdUsuario, ct);
+                    _repo, _uow, titulos, command.IdUsuario, "manual", ct);
             }
 
             // Vigência inicial derivada (spec 4.1/4.3, T1.4.4): sem

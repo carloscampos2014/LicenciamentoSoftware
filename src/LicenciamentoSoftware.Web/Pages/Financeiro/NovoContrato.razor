@@ -283,6 +283,21 @@ else
                 (vencimento na data de início)
             </label>
         </div>
+        @if (_tipo == "assinatura")
+        {
+            <div class="form-group">
+                <label class="form-label">Geração automática dos próximos títulos</label>
+                <select class="form-select" @bind="_antecedenciaGeracaoDias">
+                    <option value="10">10 dias antes do vencimento (sugestão)</option>
+                    <option value="5">5 dias antes do vencimento</option>
+                </select>
+                <small class="text-muted">
+                    O título de cada período nasce sozinho nessa
+                    antecedência, no dia de vencimento do contrato.
+                    Você continua podendo gerar à mão antes disso.
+                </small>
+            </div>
+        }
     </div>
 
     <ApiError Erro="@_formErro" Erros="@_formErros" />
@@ -327,6 +342,7 @@ else
     private decimal _jurosMensalPercentual = 1;
     private string _modoAplicacaoEstagios = "manual";
     private bool _adiarEfeitoFimSemana;
+    private int _antecedenciaGeracaoDias = 10;
 
     private bool _salvando;
     private string? _formErro;
@@ -461,7 +477,8 @@ else
                     _reguaCancelamento, _multaPercentual,
                     _jurosMensalPercentual),
                 _modoAplicacaoEstagios,
-                _adiarEfeitoFimSemana));
+                _adiarEfeitoFimSemana,
+                _antecedenciaGeracaoDias));
         _salvando = false;
 
         if (sucesso && contrato is not null)

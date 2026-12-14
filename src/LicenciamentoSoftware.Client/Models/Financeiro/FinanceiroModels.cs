@@ -93,7 +93,8 @@ public sealed record ContratoDetalheResult(
     int? ReguaDiasAteCancelamento = null,
     decimal? ReguaMultaPercentual = null,
     decimal? ReguaJurosMensalPercentual = null,
-    long? DevolucaoProporcionalCentavos = null);
+    long? DevolucaoProporcionalCentavos = null,
+    int AntecedenciaGeracaoDias = 10);
 
 public sealed record EventoTrilhaResult(
     Guid Id,
@@ -127,7 +128,8 @@ public sealed record CriarContratoRequest(
     string PoliticaDevolucao = "proporcional",
     ReguaEscolhaRequest? Regua = null,
     string? ModoAplicacaoEstagios = null,
-    bool? AdiarEfeitoFimSemana = null);
+    bool? AdiarEfeitoFimSemana = null,
+    int? AntecedenciaGeracaoDias = null);
 
 public sealed record ReguaEscolhaRequest(
     int DiasCarencia,

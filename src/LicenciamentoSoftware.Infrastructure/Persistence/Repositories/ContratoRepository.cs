@@ -104,6 +104,47 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     }
 
     /// <summary>
+    /// Lote da varredura diária da geração automática (Fase 3,
+    /// tarefa 3.1): assinatura não cancelada/encerrada de
+    /// vendedor com o módulo ligado (F1 — sem interruptor do
+    /// vendedor; flag do módulo desligada não entra), em ordem
+    /// de id depois do cursor, para não carregar a carteira
+    /// inteira. Compra única nunca entra (F2) e inadimplência
+    /// não é filtro: título vencido não bloqueia a geração.
+    /// </summary>
+    public async Task<IReadOnlyList<ContratoGeracaoAutomaticaResult>>
+        ListarContratosGeracaoAutomaticaAsync(
+            Guid? depoisDeContratoId, int tamanhoLote,
+            CancellationToken ct = default)
+    {
+        var sql = """
+            SELECT c.id_cliente AS "IdCliente",
+                   c.id         AS "ContratoId",
+                   c.antecedencia_geracao_dias
+                                AS "AntecedenciaGeracaoDias"
+            FROM contrato c
+            JOIN cliente v ON v.id = c.id_cliente
+            WHERE v.modulo_financeiro_ativo = TRUE
+              AND c.tipo = 'assinatura'
+              AND c.status NOT IN ('cancelado', 'encerrado')
+            """;
+        if (depoisDeContratoId is not null)
+            sql += "\n  AND c.id > @DepoisDeContratoId";
+        sql += "\nORDER BY c.id\nLIMIT @TamanhoLote";
+
+        var parametros = new DynamicParameters();
+        parametros.Add("TamanhoLote", tamanhoLote);
+        if (depoisDeContratoId is not null)
+            parametros.Add("DepoisDeContratoId", depoisDeContratoId.Value);
+
+        using var conn = _factory.CreateConnection();
+        var itens = await conn.QueryAsync<ContratoGeracaoAutomaticaResult>(
+            new CommandDefinition(sql, parametros,
+                cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    /// <summary>
     /// Dados da régua de um contrato do vendedor (tarefa 2.1):
     /// prazos vigentes da configuracao_regua do contrato (a
     /// versão mais recente em vigência — mudar prazo é gravar
@@ -573,7 +614,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                     FROM confirmacao_estagio ce
                     WHERE ce.contrato_id = c.id AND ce.estagio = 5
                     ORDER BY ce.confirmado_em DESC
-                    LIMIT 1)                   AS "DevolucaoProporcionalCentavos"
+                    LIMIT 1)                   AS "DevolucaoProporcionalCentavos",
+                   c.antecedencia_geracao_dias AS "AntecedenciaGeracaoDias"
             FROM contrato c
             LEFT JOIN licenca l        ON l.id = c.licenca_id
             LEFT JOIN aplicacao a      ON a.id = l.id_aplicativo
@@ -640,7 +682,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                  gerar_primeiro_titulo_automatico, politica_pos_quitacao,
                  regra_ampliacao, regra_transferencia, politica_devolucao,
                  referencia_fiscal, status, criado_em,
-                 modo_aplicacao_estagios, adiar_efeito_fim_semana)
+                 modo_aplicacao_estagios, adiar_efeito_fim_semana,
+                 antecedencia_geracao_dias)
             VALUES
                 (@Id, @IdCliente, @ClienteFinalId, @ClienteNome,
                  @ClienteDocumento, @ClienteContato, @LicencaId, @Tipo,
@@ -651,7 +694,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                  @GerarPrimeiroTituloAutomatico, @PoliticaPosQuitacao,
                  @RegraAmpliacao, @RegraTransferencia, @PoliticaDevolucao,
                  @ReferenciaFiscal, @Status, @CriadoEm,
-                 @ModoAplicacaoEstagios, @AdiarEfeitoFimSemana)
+                 @ModoAplicacaoEstagios, @AdiarEfeitoFimSemana,
+                 @AntecedenciaGeracaoDias)
             """;
         try
         {
@@ -676,6 +720,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                     contrato.Status, contrato.CriadoEm,
                     ModoAplicacaoEstagios = modoAplicacaoEstagios,
                     AdiarEfeitoFimSemana = adiarEfeitoFimSemana,
+                    contrato.AntecedenciaGeracaoDias,
                 },
                 transaction: transaction, cancellationToken: ct));
         }
@@ -782,10 +827,24 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 transaction: transaction, cancellationToken: ct));
     }
 
-    public async Task InserirEventoTrilhaAsync(
+    public Task InserirEventoTrilhaAsync(
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, string tipoEvento, string descricao,
         Guid? atorUsuarioId, string? dadosDepoisJson,
+        CancellationToken ct = default)
+        => InserirEventoTrilhaAsync(
+            connection, transaction, contratoId, tipoEvento,
+            descricao, atorUsuarioId, dadosDepoisJson, "vendedor", ct);
+
+    /// <summary>
+    /// Evento de trilha com ator explícito: "sistema" na
+    /// geração automática da Fase 3 (origem automática na
+    /// trilha), "vendedor" no manual.
+    /// </summary>
+    public async Task InserirEventoTrilhaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string tipoEvento, string descricao,
+        Guid? atorUsuarioId, string? dadosDepoisJson, string ator,
         CancellationToken ct = default)
     {
         const string sql = """
@@ -793,14 +852,15 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 (contrato_id, tipo_evento, descricao, ator,
                  ator_usuario_id, dados_depois)
             VALUES
-                (@ContratoId, @TipoEvento, @Descricao, 'vendedor',
+                (@ContratoId, @TipoEvento, @Descricao, @Ator,
                  @AtorUsuarioId, @DadosDepois::jsonb)
             """;
         await connection.ExecuteAsync(new CommandDefinition(sql,
             new
             {
                 ContratoId = contratoId, TipoEvento = tipoEvento,
-                Descricao = descricao, AtorUsuarioId = atorUsuarioId,
+                Descricao = descricao, Ator = ator,
+                AtorUsuarioId = atorUsuarioId,
                 DadosDepois = dadosDepoisJson,
             },
             transaction: transaction, cancellationToken: ct));
@@ -1135,10 +1195,23 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         }
     }
 
-    public async Task InserirEventoTrilhaTituloAsync(
+    public Task InserirEventoTrilhaTituloAsync(
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, Guid tituloId, string tipoEvento, string descricao,
         Guid? atorUsuarioId, string? dadosDepoisJson,
+        CancellationToken ct = default)
+        => InserirEventoTrilhaTituloAsync(
+            connection, transaction, contratoId, tituloId, tipoEvento,
+            descricao, atorUsuarioId, dadosDepoisJson, "vendedor", ct);
+
+    /// <summary>
+    /// Evento de trilha do título com ator explícito:
+    /// "sistema" no titulo_gerado automático da Fase 3.
+    /// </summary>
+    public async Task InserirEventoTrilhaTituloAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, Guid tituloId, string tipoEvento, string descricao,
+        Guid? atorUsuarioId, string? dadosDepoisJson, string ator,
         CancellationToken ct = default)
     {
         const string sql = """
@@ -1146,7 +1219,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 (contrato_id, titulo_id, tipo_evento, descricao, ator,
                  ator_usuario_id, dados_depois)
             VALUES
-                (@ContratoId, @TituloId, @TipoEvento, @Descricao, 'vendedor',
+                (@ContratoId, @TituloId, @TipoEvento, @Descricao, @Ator,
                  @AtorUsuarioId, @DadosDepois::jsonb)
             """;
         await connection.ExecuteAsync(new CommandDefinition(sql,
@@ -1154,7 +1227,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             {
                 ContratoId = contratoId, TituloId = tituloId,
                 TipoEvento = tipoEvento, Descricao = descricao,
-                AtorUsuarioId = atorUsuarioId,
+                Ator = ator, AtorUsuarioId = atorUsuarioId,
                 DadosDepois = dadosDepoisJson,
             },
             transaction: transaction, cancellationToken: ct));

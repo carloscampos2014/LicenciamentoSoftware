@@ -183,6 +183,19 @@ internal static class WebApplicationExtensions
             (ExcluirEmpresasEncerradasJob job) => job.ExecuteAsync(CancellationToken.None),
             cfg["HangfireSettings:CronExclusaoEmpresas"] ?? "0 3 * * *");
 
+        // Fase 3, tarefa 3.1: geração automática do próximo
+        // título, diária de madrugada em America/Sao_Paulo
+        // (a data de referência do job é a desse fuso, E7).
+        RecurringJob.AddOrUpdate(
+            "gerar-titulos-automaticos",
+            (GerarTitulosAutomaticosJob job) => job.ExecuteAsync(CancellationToken.None),
+            cfg["HangfireSettings:CronGeracaoTitulos"] ?? "30 0 * * *",
+            new RecurringJobOptions
+            {
+                TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+                    "America/Sao_Paulo"),
+            });
+
         return app;
     }
 
