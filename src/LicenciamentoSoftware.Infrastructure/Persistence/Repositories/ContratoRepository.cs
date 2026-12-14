@@ -355,19 +355,19 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    c.id         AS "ContratoId"
             FROM contrato c
             JOIN cliente v ON v.id = c.id_cliente
+            JOIN LATERAL (
+                SELECT dias_ate_suspensao
+                FROM configuracao_regua
+                WHERE contrato_id = c.id
+                  AND (vigencia_fim IS NULL
+                       OR vigencia_fim >= CURRENT_DATE)
+                ORDER BY vigencia_inicio DESC, criado_em DESC
+                LIMIT 1
+            ) cr ON TRUE
             WHERE v.modulo_financeiro_ativo = TRUE
               AND c.status NOT IN ('cancelado', 'encerrado')
               AND EXISTS (
                 SELECT 1 FROM titulo t
-                JOIN LATERAL (
-                    SELECT dias_ate_suspensao
-                    FROM configuracao_regua
-                    WHERE contrato_id = c.id
-                      AND (vigencia_fim IS NULL
-                           OR vigencia_fim >= CURRENT_DATE)
-                    ORDER BY vigencia_inicio DESC, criado_em DESC
-                    LIMIT 1
-                ) cr ON TRUE
                 WHERE t.contrato_id = c.id
                   AND t.status = 'aberto'
                   AND t.vencimento <= @DataReferencia::date + 5
@@ -839,10 +839,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         string? ConfirmacaoMotivo,
         string? ClienteNome,
         string? AplicativoTitulo,
-        long? DevolucaoProporcionalCentavos,
         Guid? ClienteFinalId,
         string? EmailCobranca,
-        bool AvisosOptOut);
+        bool AvisosOptOut,
+        long? DevolucaoProporcionalCentavos);
 
     public async Task<IReadOnlyList<ReguaSugestaoResult>> ListarReguaGlobalAsync(
         CancellationToken ct = default)
