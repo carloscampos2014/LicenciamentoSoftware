@@ -332,6 +332,276 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     }
 
     /// <summary>
+    /// Lote da varredura diária dos avisos automáticos de
+    /// cobrança (Fase 3, tarefa 3.3, decisões F1/F3):
+    /// todo contrato do módulo — assinatura ou compra
+    /// única — de vendedor com o módulo ligado (flag
+    /// desligada não entra), não cancelado/encerrado, com
+    /// título aberto cujo marco pode estar vigente na
+    /// data de referência: do aviso de 5 dias antes do
+    /// vencimento até a véspera da suspensão (vencimento
+    /// + dias até suspensão da régua vigente). Ordem de
+    /// id depois do cursor, sem carregar a carteira
+    /// inteira. O marco exato, o saldo e a idempotência
+    /// são conferidos no serviço; aqui é o filtro grosso.
+    /// </summary>
+    public async Task<IReadOnlyList<ContratoAvisoCobrancaResult>>
+        ListarContratosAvisosCobrancaAsync(
+            DateTime dataReferencia, Guid? depoisDeContratoId,
+            int tamanhoLote, CancellationToken ct = default)
+    {
+        var sql = """
+            SELECT c.id_cliente AS "IdCliente",
+                   c.id         AS "ContratoId"
+            FROM contrato c
+            JOIN cliente v ON v.id = c.id_cliente
+            JOIN LATERAL (
+                SELECT dias_ate_suspensao
+                FROM configuracao_regua
+                WHERE contrato_id = c.id
+                  AND (vigencia_fim IS NULL
+                       OR vigencia_fim >= CURRENT_DATE)
+                ORDER BY vigencia_inicio DESC, criado_em DESC
+                LIMIT 1
+            ) cr ON TRUE
+            WHERE v.modulo_financeiro_ativo = TRUE
+              AND c.status NOT IN ('cancelado', 'encerrado')
+              AND EXISTS (
+                SELECT 1 FROM titulo t
+                WHERE t.contrato_id = c.id
+                  AND t.status = 'aberto'
+                  AND t.vencimento <= @DataReferencia::date + 5
+                  AND t.vencimento + cr.dias_ate_suspensao
+                      > @DataReferencia::date)
+            """;
+        if (depoisDeContratoId is not null)
+            sql += "\n  AND c.id > @DepoisDeContratoId";
+        sql += "\nORDER BY c.id\nLIMIT @TamanhoLote";
+
+        var parametros = new DynamicParameters();
+        parametros.Add("DataReferencia", dataReferencia.Date);
+        parametros.Add("TamanhoLote", tamanhoLote);
+        if (depoisDeContratoId is not null)
+            parametros.Add("DepoisDeContratoId", depoisDeContratoId.Value);
+
+        using var conn = _factory.CreateConnection();
+        var itens = await conn.QueryAsync<ContratoAvisoCobrancaResult>(
+            new CommandDefinition(sql, parametros,
+                cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    /// <summary>
+    /// Dados de envio do aviso de um contrato (tarefa
+    /// 3.3, decisão F3), tenant-scoped: vendedor (nome e
+    /// responder-para) e cliente final (destinatário e
+    /// opt-out). Contrato de outro vendedor é null.
+    /// </summary>
+    public async Task<DadosAvisoContratoResult?>
+        ObterDadosAvisoAsync(
+            Guid idCliente, Guid contratoId,
+            CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT v.razao_social       AS "VendedorNome",
+                   v.email              AS "VendedorEmail",
+                   cf.id                AS "ClienteFinalId",
+                   cf.razao_social      AS "ClienteFinalNome",
+                   cf.email             AS "ClienteFinalEmail",
+                   cf.email_cobranca    AS "EmailCobranca",
+                   COALESCE(cf.avisos_cobranca_opt_out, FALSE)
+                                        AS "AvisosOptOut",
+                   a.titulo             AS "AplicativoTitulo"
+            FROM contrato c
+            JOIN cliente v ON v.id = c.id_cliente
+            LEFT JOIN cliente_final cf
+                   ON cf.id = c.cliente_final_id
+                  AND cf.id_cliente = c.id_cliente
+            LEFT JOIN licenca l   ON l.id = c.licenca_id
+            LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
+            WHERE c.id = @ContratoId AND c.id_cliente = @IdCliente
+            LIMIT 1
+            """;
+        using var conn = _factory.CreateConnection();
+        return await conn.QueryFirstOrDefaultAsync<DadosAvisoContratoResult>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, ContratoId = contratoId },
+                cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// Trava consultiva por (título, marco) na transação
+    /// do aviso (tarefa 3.3): serializa rodadas
+    /// concorrentes do job para o mesmo aviso não sair
+    /// duas vezes enquanto uma rodada envia e registra.
+    /// </summary>
+    public async Task TravarAvisoCobrancaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, string marco,
+        CancellationToken ct = default)
+    {
+        await connection.ExecuteAsync(new CommandDefinition(
+            "SELECT pg_advisory_xact_lock("
+            + "hashtextextended(@Chave, 0))",
+            new
+            {
+                Chave = tituloId.ToString(
+                    "D", System.Globalization.CultureInfo.InvariantCulture)
+                    + ":" + marco,
+            },
+            transaction: transaction, cancellationToken: ct));
+    }
+
+    public async Task<bool> ExisteAvisoCobrancaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, string marco,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT EXISTS (
+                SELECT 1 FROM aviso_cobranca
+                WHERE titulo_id = @TituloId
+                  AND marco = @Marco
+                  AND canal = 'email')
+            """;
+        return await connection.QuerySingleAsync<bool>(
+            new CommandDefinition(sql,
+                new { TituloId = tituloId, Marco = marco },
+                transaction: transaction, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// Grava a tentativa de aviso e o evento de trilha
+    /// 'aviso_cobranca' com ator "sistema" na mesma
+    /// transação (tarefa 3.3, spec 4.5). A unicidade
+    /// (título, marco, canal) decide: conflito é no-op
+    /// sem trilha duplicada, devolvendo false.
+    /// </summary>
+    public async Task<bool> RegistrarAvisoCobrancaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        AvisoCobrancaRegistro aviso, string descricao,
+        string dadosDepoisJson,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            INSERT INTO aviso_cobranca
+                (id_cliente, contrato_id, titulo_id,
+                 cliente_final_id, marco, canal, destinatario,
+                 resultado, motivo, valor_centavos, vencimento,
+                 data_marco, data_referencia, proximo_estagio,
+                 proximo_marco_em)
+            VALUES
+                (@IdCliente, @ContratoId, @TituloId,
+                 @ClienteFinalId, @Marco, 'email', @Destinatario,
+                 @Resultado, @Motivo, @ValorCentavos,
+                 @Vencimento::date, @DataMarco::date,
+                 @DataReferencia::date, @ProximoEstagio,
+                 @ProximoMarcoEm::date)
+            ON CONFLICT (titulo_id, marco, canal) DO NOTHING
+            """;
+        var gravados = await connection.ExecuteAsync(
+            new CommandDefinition(sql,
+                new
+                {
+                    aviso.IdCliente,
+                    aviso.ContratoId,
+                    aviso.TituloId,
+                    aviso.ClienteFinalId,
+                    aviso.Marco,
+                    aviso.Destinatario,
+                    aviso.Resultado,
+                    aviso.Motivo,
+                    aviso.ValorCentavos,
+                    Vencimento = aviso.Vencimento.Date,
+                    DataMarco = aviso.DataMarco.Date,
+                    DataReferencia = aviso.DataReferencia.Date,
+                    aviso.ProximoEstagio,
+                    ProximoMarcoEm = aviso.ProximoMarcoEm?.Date,
+                },
+                transaction: transaction, cancellationToken: ct));
+        if (gravados == 0)
+            return false;
+
+        await InserirEventoTrilhaTituloAsync(
+            connection, transaction, aviso.ContratoId,
+            aviso.TituloId, "aviso_cobranca", descricao,
+            atorUsuarioId: null, dadosDepoisJson, "sistema", ct);
+        return true;
+    }
+
+    /// <summary>
+    /// Último aviso de cada contrato do vendedor (tarefa
+    /// 3.3, decisão F7), para a Inadimplência mostrar
+    /// falha/supressão. Tenant-scoped pelo id_cliente
+    /// gravado no aviso.
+    /// </summary>
+    public async Task<IReadOnlyList<UltimoAvisoContratoResult>>
+        ListarUltimosAvisosAsync(
+            Guid idCliente, IReadOnlyList<Guid> contratoIds,
+            CancellationToken ct = default)
+    {
+        if (contratoIds.Count == 0)
+            return [];
+        const string sql = """
+            SELECT DISTINCT ON (contrato_id)
+                   contrato_id  AS "ContratoId",
+                   marco        AS "Marco",
+                   resultado    AS "Resultado",
+                   motivo       AS "Motivo",
+                   destinatario AS "Destinatario",
+                   criado_em    AS "CriadoEm"
+            FROM aviso_cobranca
+            WHERE id_cliente = @IdCliente
+              AND contrato_id = ANY(@ContratoIds)
+            ORDER BY contrato_id, criado_em DESC, id DESC
+            """;
+        using var conn = _factory.CreateConnection();
+        var itens = await conn.QueryAsync<UltimoAvisoContratoResult>(
+            new CommandDefinition(sql,
+                new
+                {
+                    IdCliente = idCliente,
+                    ContratoIds = contratoIds.ToArray(),
+                },
+                cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    /// <summary>
+    /// Corrige e-mail de cobrança/opt-out do cliente
+    /// final do vendedor (tarefa 3.3, F3/LGPD), na
+    /// transação. A data do opt-out grava quando ele é
+    /// registrado e limpa quando é removido.
+    /// </summary>
+    public async Task<bool> AtualizarAvisosClienteFinalAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid idCliente, Guid clienteFinalId,
+        string? emailCobranca, bool avisosOptOut,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            UPDATE cliente_final
+            SET email_cobranca = @EmailCobranca,
+                avisos_cobranca_opt_out = @AvisosOptOut,
+                avisos_cobranca_opt_out_em =
+                    CASE WHEN @AvisosOptOut THEN now() ELSE NULL END
+            WHERE id = @ClienteFinalId
+              AND id_cliente = @IdCliente
+            """;
+        var atualizados = await connection.ExecuteAsync(
+            new CommandDefinition(sql,
+                new
+                {
+                    IdCliente = idCliente,
+                    ClienteFinalId = clienteFinalId,
+                    EmailCobranca = emailCobranca,
+                    AvisosOptOut = avisosOptOut,
+                },
+                transaction: transaction, cancellationToken: ct));
+        return atualizados > 0;
+    }
+
+    /// <summary>
     /// Dados da régua de um contrato do vendedor (tarefa 2.1):
     /// prazos vigentes da configuracao_regua do contrato (a
     /// versão mais recente em vigência — mudar prazo é gravar
@@ -444,11 +714,18 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    ce.motivo                   AS "ConfirmacaoMotivo",
                    c.cliente_nome              AS "ClienteNome",
                    a.titulo                    AS "AplicativoTitulo",
+                   c.cliente_final_id          AS "ClienteFinalId",
+                   cf.email_cobranca           AS "EmailCobranca",
+                   COALESCE(cf.avisos_cobranca_opt_out, FALSE)
+                                               AS "AvisosOptOut",
                    ce.devolucao_proporcional_centavos
                                                AS "DevolucaoProporcionalCentavos"
             FROM contrato c
             LEFT JOIN licenca l   ON l.id = c.licenca_id
             LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
+            LEFT JOIN cliente_final cf
+                   ON cf.id = c.cliente_final_id
+                  AND cf.id_cliente = c.id_cliente
             LEFT JOIN LATERAL (
                 SELECT id, estagio, confirmado_em, motivo,
                        devolucao_proporcional_centavos
@@ -535,7 +812,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             contratoId,
             linha.ClienteNome,
             linha.AplicativoTitulo,
-            linha.DevolucaoProporcionalCentavos);
+            linha.DevolucaoProporcionalCentavos,
+            linha.ClienteFinalId,
+            linha.EmailCobranca,
+            linha.AvisosOptOut);
     }
 
     // Público porque o Dapper materializa por reflexão de outro
@@ -559,6 +839,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         string? ConfirmacaoMotivo,
         string? ClienteNome,
         string? AplicativoTitulo,
+        Guid? ClienteFinalId,
+        string? EmailCobranca,
+        bool AvisosOptOut,
         long? DevolucaoProporcionalCentavos);
 
     public async Task<IReadOnlyList<ReguaSugestaoResult>> ListarReguaGlobalAsync(

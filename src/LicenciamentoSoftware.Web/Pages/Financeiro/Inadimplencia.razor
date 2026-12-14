@@ -11,7 +11,9 @@
         <p>
             Contratos em atraso, do estágio mais grave ao mais leve.
             Estágio duro no modo manual só vale depois do seu clique
-            de confirmação, com motivo na trilha.
+            de confirmação, com motivo na trilha. Falha ou supressão
+            do aviso automático aparece aqui para você cobrar pelo
+            seu canal — o efeito do estágio não adia por e-mail.
         </p>
     </div>
 </div>
@@ -87,11 +89,62 @@ else
                         <strong>@FormatarReais(item.TotalDevidoCentavos)</strong>
                         devidos hoje
                     </small>
+                    @if (item.UltimoAvisoResultado is "falhou" or "suprimido")
+                    {
+                        <br />
+                        <small class="text-warning">
+                            aviso automático (@item.UltimoAvisoMarco)
+                            @(item.UltimoAvisoResultado == "falhou"
+                                ? "falhou" : "suprimido por opt-out")
+                            @if (item.UltimoAvisoEm is not null)
+                            {
+                                <span>
+                                    em @item.UltimoAvisoEm?.ToString("dd/MM/yyyy")
+                                </span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(item.UltimoAvisoMotivo))
+                            {
+                                <span>— @item.UltimoAvisoMotivo</span>
+                            }
+                        </small>
+                    }
+                    else if (item.UltimoAvisoResultado == "enviado")
+                    {
+                        <br />
+                        <small class="text-muted">
+                            último aviso automático (@item.UltimoAvisoMarco)
+                            enviado
+                            @if (item.UltimoAvisoEm is not null)
+                            {
+                                <span>
+                                    em @item.UltimoAvisoEm?.ToString("dd/MM/yyyy")
+                                </span>
+                            }
+                        </small>
+                    }
                     <br />
                     <button class="btn btn-outline-secondary btn-sm mt-1"
                             @onclick="() => AbrirContrato(item.ContratoId)">
                         Abrir contrato
                     </button>
+                    <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                        <span style="display:inline-flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-left:.5rem">
+                            <input type="email" class="form-control" maxlength="300"
+                                   style="max-width:260px"
+                                   placeholder="E-mail de cobrança (vazio = cadastrado)"
+                                   @bind="_emailsCobranca[item.ContratoId]" />
+                            <label class="form-check-label">
+                                <input type="checkbox" class="form-check-input"
+                                       @bind="_optOuts[item.ContratoId]" />
+                                opt-out de avisos
+                            </label>
+                            <button class="btn btn-outline-secondary btn-sm"
+                                    @onclick="() => SalvarAvisos(item)"
+                                    disabled="@_salvandoAvisos">
+                                Salvar avisos
+                            </button>
+                        </span>
+                    </AuthorizeView>
                     <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
                         <button class="btn btn-outline-primary btn-sm mt-1"
                                 @onclick="() => AbrirContrato(item.ContratoId)">
@@ -146,6 +199,9 @@ else
     private string? _erro;
     private List<InadimplenciaItemResult> _itens = [];
     private readonly Dictionary<Guid, string> _motivos = [];
+    private readonly Dictionary<Guid, string> _emailsCobranca = [];
+    private readonly Dictionary<Guid, bool> _optOuts = [];
+    private bool _salvandoAvisos;
     private bool _confirmando;
     private string? _erroAcao;
     private string? _sucessoAcao;
@@ -176,7 +232,12 @@ else
         }
         _itens = itens.ToList();
         foreach (var item in _itens)
+        {
             _motivos.TryAdd(item.ContratoId, string.Empty);
+            _emailsCobranca[item.ContratoId] =
+                item.EmailCobranca ?? string.Empty;
+            _optOuts[item.ContratoId] = item.AvisosOptOut;
+        }
     }
 
     private void AbrirContrato(Guid contratoId) =>
@@ -212,6 +273,34 @@ else
         }
         catch { _erroAcao = "Erro ao conectar com o servidor."; }
         finally { _confirmando = false; }
+    }
+
+    private async Task SalvarAvisos(InadimplenciaItemResult item)
+    {
+        _erroAcao = null;
+        _sucessoAcao = null;
+        _salvandoAvisos = true;
+        try
+        {
+            var email = _emailsCobranca.GetValueOrDefault(
+                item.ContratoId);
+            var (sucesso, _, erro) =
+                await Service.AtualizarAvisosClienteFinalAsync(
+                    item.ContratoId,
+                    string.IsNullOrWhiteSpace(email) ? null : email.Trim(),
+                    _optOuts.GetValueOrDefault(item.ContratoId));
+            if (!sucesso)
+            {
+                _erroAcao = erro ??
+                    "Não foi possível salvar os avisos do cliente final.";
+                return;
+            }
+            _sucessoAcao =
+                "E-mail de cobrança e opt-out atualizados.";
+            await Recarregar();
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _salvandoAvisos = false; }
     }
 
     private static string StatusTexto(string status) => status switch

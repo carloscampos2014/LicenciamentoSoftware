@@ -200,7 +200,28 @@ public sealed record InadimplenciaItemResult(
     long JurosCentavos,
     long TotalDevidoCentavos,
     DateTime? ProximoMarcoEm,
-    int? ProximoEstagio);
+    int? ProximoEstagio,
+    // Último aviso automático e dados de envio (tarefa
+    // 3.3, decisão F7): falha/supressão visíveis na tela.
+    string? UltimoAvisoMarco = null,
+    string? UltimoAvisoResultado = null,
+    string? UltimoAvisoMotivo = null,
+    DateTime? UltimoAvisoEm = null,
+    Guid? ClienteFinalId = null,
+    string? EmailCobranca = null,
+    bool AvisosOptOut = false);
+
+/// <summary>
+/// Correção do e-mail de cobrança e opt-out do cliente
+/// final (tarefa 3.3, decisão F3).
+/// </summary>
+public sealed record AtualizarAvisosClienteFinalRequest(
+    string? EmailCobranca, bool AvisosOptOut);
+
+public sealed record ClienteFinalAvisosResult(
+    Guid ClienteFinalId,
+    string? EmailCobranca,
+    bool AvisosOptOut);
 
 public sealed record ConfirmarEstagioRequest(int Estagio, string Motivo);
 

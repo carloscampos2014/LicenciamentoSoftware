@@ -59,8 +59,9 @@ public abstract record ObterReguaResult
 /// Lista de inadimplência do vendedor (tarefa 2.6): contratos em
 /// estágio calculado maior ou igual a 1, do mais grave ao mais
 /// leve, com calculado/aplicado, devido com encargos abertos e
-/// o selo de aguardando confirmação. A tela é o aviso nesta
-/// fase — nenhum aviso automático é enviado (Fase 3).
+/// o selo de aguardando confirmação. Desde a tarefa 3.3 a
+/// lista também mostra o último aviso automático de cada
+/// contrato — falha/supressão visíveis (decisão F7).
 /// </summary>
 public sealed class ListarInadimplenciaHandler
 {
@@ -88,6 +89,31 @@ public sealed class ListarInadimplenciaHandler
             .ThenByDescending(item => item.DiasAtraso)
             .ThenBy(item => item.ClienteNome, StringComparer.Ordinal)
             .ToList();
+
+        // Último aviso automático de cada contrato (tarefa
+        // 3.3, decisão F7): falha/supressão visíveis na
+        // tela para o vendedor cobrar pelo canal dele.
+        var ultimos = await _repo.ListarUltimosAvisosAsync(
+                idCliente,
+                itens.Select(item => item.ContratoId).ToList(), ct)
+            ?? [];
+        if (ultimos.Count > 0)
+        {
+            var porContrato = ultimos.ToDictionary(
+                aviso => aviso.ContratoId);
+            itens = itens
+                .Select(item => porContrato.TryGetValue(
+                        item.ContratoId, out var aviso)
+                    ? item with
+                    {
+                        UltimoAvisoMarco = aviso.Marco,
+                        UltimoAvisoResultado = aviso.Resultado,
+                        UltimoAvisoMotivo = aviso.Motivo,
+                        UltimoAvisoEm = aviso.CriadoEm,
+                    }
+                    : item)
+                .ToList();
+        }
         return new ListarInadimplenciaResult.Sucesso(itens);
     }
 }
@@ -487,10 +513,13 @@ internal static class ReguaMontagem
             EstagioDesde(calculado, prazos),
             saldo, multa, juros, saldo + multa + juros,
             calculado.ProximoMarcoEm,
-            calculado.ProximoEstagio);
+            calculado.ProximoEstagio,
+            ClienteFinalId: dados.ClienteFinalId,
+            EmailCobranca: dados.EmailCobranca,
+            AvisosOptOut: dados.AvisosOptOut);
     }
 
-    private static ComposicaoDevido ComposicaoDe(
+    internal static ComposicaoDevido ComposicaoDe(
         DadosReguaContratoResult dados, TituloAbertoRegua titulo,
         DateTime referencia)
     {

@@ -269,6 +269,41 @@ public sealed class FinanceiroApiService(HttpClient http)
             .ReadFromJsonAsync<List<InadimplenciaItemResult>>(ct);
     }
 
+    /// <summary>
+    /// Corrige o e-mail de cobrança e/ou o opt-out do
+    /// cliente final do contrato (tarefa 3.3, decisão F3).
+    /// Operador/Administrador; Leitor recebe o erro de papel.
+    /// </summary>
+    public async Task<(bool Sucesso, ClienteFinalAvisosResult? Resultado, string? Erro)>
+        AtualizarAvisosClienteFinalAsync(
+            Guid contratoId, string? emailCobranca,
+            bool avisosOptOut, CancellationToken ct = default)
+    {
+        var response = await http.PutAsJsonAsync(
+            $"financeiro/contratos/{contratoId}/avisos-cliente-final",
+            new AtualizarAvisosClienteFinalRequest(
+                emailCobranca, avisosOptOut), ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var resultado = await response.Content
+                .ReadFromJsonAsync<ClienteFinalAvisosResult>(ct);
+            return (true, resultado, null);
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            var body = await response.Content.ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                body?.Erros is { Count: > 0 }
+                    ? string.Join(" ", body.Erros)
+                    : "Dados inválidos.");
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            return (false, null,
+                "Seu papel não permite corrigir o e-mail de cobrança.");
+        return (false, null,
+            "Módulo financeiro indisponível ou contrato não encontrado.");
+    }
+
     public async Task<(bool Sucesso, ReguaContratoResult? Regua, string? Erro)>
         ConfirmarEstagioAsync(
             Guid contratoId, int estagio, string motivo,
