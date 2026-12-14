@@ -31,7 +31,7 @@
 --                     'parcela_compra_unica'));
 --   (o CHECK antigo só volta se nenhum título 'renegociacao'
 --    tiver sido gravado; a função fn_baixa_validar_saldo volta
---    à versão da V012 reaplicando aquele trecho)
+--    à versão da V016 reaplicando aquele trecho)
 -- =========================================================
 
 ALTER TABLE titulo
@@ -49,13 +49,17 @@ CREATE INDEX IF NOT EXISTS idx_titulo_origem
     ON titulo(titulo_origem_id)
     WHERE titulo_origem_id IS NOT NULL;
 
--- Saldo do título (V012) + renegociado não aceita baixa nem
--- estorno (E4): o original nunca é baixado.
+-- Saldo de principal (V016, decisão E3) + renegociado não
+-- aceita baixa nem estorno (E4): o original nunca é baixado.
+-- O teto continua sendo o principal abatido — a parte de
+-- juros/multa da baixa não conta para ele.
 CREATE OR REPLACE FUNCTION fn_baixa_validar_saldo() RETURNS trigger AS $$
 DECLARE
     v_valor_titulo BIGINT;
     v_status_titulo VARCHAR(20);
+    v_principal_abatido BIGINT;
     v_total_baixado BIGINT;
+    v_principal_novo BIGINT;
 BEGIN
     SELECT valor_centavos, status INTO v_valor_titulo, v_status_titulo
     FROM titulo
@@ -74,16 +78,33 @@ BEGIN
         RAISE EXCEPTION 'Título % está renegociado e não aceita baixa nem estorno: baixe o título do acordo.', NEW.titulo_id;
     END IF;
 
-    SELECT COALESCE(SUM(valor_centavos), 0) INTO v_total_baixado
+    -- Principal abatido líquido: decomposição com sinal do
+    -- tipo; sem decomposição (anterior à Fase 2), o valor
+    -- integral já carrega o sinal.
+    SELECT COALESCE(SUM(COALESCE(
+               CASE WHEN tipo = 'estorno'
+                    THEN -valor_principal_centavos
+                    ELSE valor_principal_centavos END,
+               valor_centavos)), 0),
+           COALESCE(SUM(valor_centavos), 0)
+      INTO v_principal_abatido, v_total_baixado
     FROM baixa
     WHERE titulo_id = NEW.titulo_id;
 
-    IF v_total_baixado + NEW.valor_centavos > v_valor_titulo THEN
-        RAISE EXCEPTION 'Baixa de % centavos excede o saldo do título % (valor %, já baixado %).',
-            NEW.valor_centavos, NEW.titulo_id, v_valor_titulo, v_total_baixado;
+    v_principal_novo := COALESCE(
+        CASE WHEN NEW.tipo = 'estorno'
+             THEN -NEW.valor_principal_centavos
+             ELSE NEW.valor_principal_centavos END,
+        NEW.valor_centavos);
+
+    IF v_principal_abatido + v_principal_novo > v_valor_titulo THEN
+        RAISE EXCEPTION 'Baixa de % centavos excede o saldo do título % (valor %, principal já abatido %).',
+            NEW.valor_centavos, NEW.titulo_id, v_valor_titulo,
+            v_principal_abatido;
     END IF;
 
-    IF v_total_baixado + NEW.valor_centavos < 0 THEN
+    IF v_principal_abatido + v_principal_novo < 0
+       OR v_total_baixado + NEW.valor_centavos < 0 THEN
         RAISE EXCEPTION 'Estorno de % centavos excede o total baixado do título % (já baixado %).',
             NEW.valor_centavos, NEW.titulo_id, v_total_baixado;
     END IF;
