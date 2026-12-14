@@ -252,7 +252,7 @@ public class RenegociacaoHandlerTests
     [Fact]
     public void SituacaoExibida_RenegociadoEhStatusGravado()
     {
-        Titulo.SituacaoExibida(
+        Domain.Entities.Titulo.SituacaoExibida(
                 "renegociado", Inicio, Registro)
             .Should().Be("renegociado");
     }
