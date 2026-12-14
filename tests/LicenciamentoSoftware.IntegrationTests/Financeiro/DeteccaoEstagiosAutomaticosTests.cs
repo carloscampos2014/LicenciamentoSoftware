@@ -354,11 +354,18 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
             .Subject.Estagio.Should().Be(1);
         Transicoes(conn, contratoDesligado.Id).Should().BeEmpty();
 
-        // Isolamento: régua do contrato alheio não aparece.
+        // Isolamento: com a flag desligada, módulo inativo sem
+        // vazar dado (D7); outro vendedor com o módulo ligado
+        // não enxerga o contrato alheio.
         var handler = new ObterReguaContratoHandler(
             new ContratoRepository(new DbConnectionFactory(_connectionString)));
         (await handler.HandleAsync(
                 desligado.Cliente, contratoLigado.Id,
+                new DateTime(2025, 3, 3)))
+            .Should().BeOfType<ObterReguaResult.ModuloInativo>();
+        var outro = SemearVendedor(conn, moduloAtivo: true);
+        (await handler.HandleAsync(
+                outro.Cliente, contratoLigado.Id,
                 new DateTime(2025, 3, 3)))
             .Should().BeOfType<ObterReguaResult.NaoEncontrado>();
     }
