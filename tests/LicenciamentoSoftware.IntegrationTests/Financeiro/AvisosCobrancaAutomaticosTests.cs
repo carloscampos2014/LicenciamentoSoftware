@@ -435,8 +435,7 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
 
     private sealed class EmailFalso : IEmailService
     {
-        private readonly List<EmailCobranca> _enviados = [];
-        public IReadOnlyList<EmailCobranca> Enviados => _enviados;
+        public List<EmailCobranca> Enviados { get; } = [];
         public int Tentativas { get; private set; }
         public bool Falhar { get; set; }
 
@@ -462,7 +461,7 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
                 throw new InvalidOperationException(
                     "SMTP recusou o destinatário (teste).");
             }
-            _enviados.Add(email);
+            Enviados.Add(email);
             return Task.CompletedTask;
         }
     }
