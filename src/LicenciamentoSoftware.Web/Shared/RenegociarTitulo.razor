@@ -1,0 +1,216 @@
+@inject FinanceiroApiService Service
+
+@* Renegociação de um título em aberto (tarefa 2.7, decisão
+   E4): novo vencimento, parcelamento do atrasado ou junção
+   com o período seguinte. Encargos abertos entram no acordo
+   por padrão; perdoar parcial ou total pede motivo e fica na
+   trilha. Registrar devolve o estágio ao normal na hora; a
+   vigência só anda na quitação do acordo. A composição é a
+   devolvida pelo servidor — nada é recalculado aqui além da
+   estimativa do acordo a partir dela. *@
+
+@if (PodeRenegociar)
+{
+    <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+        <button class="btn btn-outline-primary btn-sm mt-2"
+                @onclick="AlternarFormulario">
+            Renegociar
+        </button>
+    </AuthorizeView>
+}
+
+@if (_mostrarFormulario && PodeRenegociar)
+{
+    <div class="mt-2">
+        <small class="text-muted">
+            Devido hoje: principal @FormatarReais(Titulo.SaldoCentavos) +
+            multa @FormatarReais(Titulo.MultaCentavos) +
+            juros @FormatarReais(Titulo.JurosCentavos) =
+            <strong>@FormatarReais(Titulo.TotalDevidoCentavos)</strong>.
+            O título original fica marcado renegociado, nunca apagado;
+            o estágio volta ao normal no registro e a vigência só
+            anda quando o acordo for quitado.
+        </small>
+        @if (OutroTituloVencido)
+        {
+            <br />
+            <small class="text-danger">
+                Atenção: há outro título vencido neste contrato.
+                Renegociar só este pode não normalizar o estágio —
+                o resultado mostra o estágio que restar.
+            </small>
+        }
+        <div class="mt-2" style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:end">
+            <div>
+                <label class="form-label">Forma</label>
+                <select class="form-select" @bind="_forma">
+                    <option value="reagendar">Novo vencimento</option>
+                    <option value="parcelamento">Parcelamento do atrasado</option>
+                    @if (Contrato.Tipo != "compra_unica"
+                         && Titulo.Tipo is "periodo" or "renegociacao")
+                    {
+                        <option value="juncao">Junção com o período seguinte</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label">
+                    @(_forma == "parcelamento"
+                        ? "Primeiro vencimento" : "Vencimento do acordo")
+                </label>
+                <input type="date" class="form-control" @bind="_vencimento" />
+            </div>
+            @if (_forma == "parcelamento")
+            {
+                <div>
+                    <label class="form-label">Parcelas mensais</label>
+                    <input type="number" min="2" max="60" class="form-control"
+                           style="max-width:120px" @bind="_parcelas" />
+                </div>
+            }
+            <div>
+                <label class="form-label">Perdoar encargos (R$)</label>
+                <input type="number" step="0.01" min="0" class="form-control"
+                       style="max-width:160px" @bind="_perdaoReais" />
+            </div>
+            @if (_perdaoReais > 0)
+            {
+                <div>
+                    <label class="form-label">Motivo do perdão (obrigatório)</label>
+                    <input class="form-control" maxlength="500"
+                           @bind="_motivoPerdao" />
+                </div>
+            }
+            <button class="btn btn-primary" @onclick="Confirmar"
+                    disabled="@_salvando">
+                @(_salvando ? "Registrando..." : "Registrar renegociação")
+            </button>
+        </div>
+        <small class="text-muted">
+            Acordo estimado: <strong>@FormatarReais(ValorEstimadoCentavos)</strong>
+            @if (_forma == "parcelamento" && _parcelas >= 2)
+            {
+                <span>
+                    em @_parcelas parcelas mensais a partir de
+                    @_vencimento.ToString("dd/MM/yyyy")
+                </span>
+            }
+            @if (_forma == "juncao")
+            {
+                <span>
+                    (saldo renegociado + valor do período seguinte;
+                    o servidor fecha a conta no registro)
+                </span>
+            }
+        </small>
+    </div>
+}
+
+@if (_erro is not null)
+{
+    <div class="alert alert-danger mt-2">@_erro</div>
+}
+@if (_sucesso is not null)
+{
+    <div class="alert alert-success mt-2">@_sucesso</div>
+}
+
+@code {
+    [Parameter, EditorRequired] public TituloResult Titulo { get; set; } = default!;
+    [Parameter, EditorRequired] public ContratoDetalheResult Contrato { get; set; } = default!;
+    [Parameter] public IReadOnlyList<TituloResult> Titulos { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool _mostrarFormulario;
+    private bool _salvando;
+    private string _forma = "reagendar";
+    private DateTime _vencimento = DateTime.Today.AddDays(15);
+    private int _parcelas = 2;
+    private decimal _perdaoReais;
+    private string? _motivoPerdao;
+    private string? _erro;
+    private string? _sucesso;
+
+    private bool PodeRenegociar =>
+        Titulo.Status == "aberto"
+        && Titulo.SaldoCentavos > 0
+        && Contrato.Status is not ("cancelado" or "encerrado");
+
+    private bool OutroTituloVencido => Titulos.Any(t =>
+        t.Id != Titulo.Id
+        && t.Status == "aberto"
+        && t.SaldoCentavos > 0
+        && t.Vencimento.Date < DateTime.Today);
+
+    private long ValorEstimadoCentavos
+    {
+        get
+        {
+            var perdao = (long)Math.Round(
+                _perdaoReais * 100m, MidpointRounding.AwayFromZero);
+            var valor = Titulo.TotalDevidoCentavos - perdao;
+            if (_forma == "juncao")
+                valor += Contrato.ValorPeriodoCentavos;
+            return Math.Max(valor, 0);
+        }
+    }
+
+    private void AlternarFormulario()
+    {
+        _mostrarFormulario = !_mostrarFormulario;
+        _erro = null;
+        _sucesso = null;
+        if (_vencimento.Date < DateTime.Today)
+            _vencimento = DateTime.Today.AddDays(15);
+    }
+
+    private async Task Confirmar()
+    {
+        var perdao = (long)Math.Round(
+            _perdaoReais * 100m, MidpointRounding.AwayFromZero);
+        if (perdao > 0 && string.IsNullOrWhiteSpace(_motivoPerdao))
+        {
+            _erro = "Informe o motivo do perdão dos encargos.";
+            return;
+        }
+        _salvando = true;
+        _erro = null;
+        _sucesso = null;
+        try
+        {
+            var (sucesso, resultado, erro) =
+                await Service.RenegociarTituloAsync(
+                    Titulo.Id,
+                    new RenegociarTituloRequest(
+                        _forma, _vencimento,
+                        _forma == "parcelamento" ? _parcelas : null,
+                        perdao,
+                        perdao > 0 ? _motivoPerdao!.Trim() : null));
+            if (!sucesso || resultado is null)
+            {
+                _erro = erro ?? "Não foi possível registrar a renegociação.";
+                return;
+            }
+            _sucesso = resultado.EstagioCalculadoApos == 0
+                ? "Renegociação registrada: estágio de volta ao " +
+                  "normal. A vigência anda na quitação do acordo."
+                : "Renegociação registrada, mas outro título " +
+                  $"vencido mantém o estágio " +
+                  $"{resultado.EstagioCalculadoApos} " +
+                  $"({resultado.StatusFinanceiroApos}).";
+            _mostrarFormulario = false;
+            await OnChanged.InvokeAsync();
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _salvando = false; }
+    }
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

@@ -295,6 +295,37 @@ public sealed class FinanceiroApiService(HttpClient http)
             response, "Só o Administrador pode reverter confirmação.", ct);
     }
 
+    /// <summary>
+    /// Renegociação do título (tarefa 2.7, decisão E4):
+    /// Operador/Administrador; Leitor recebe o erro de papel.
+    /// </summary>
+    public async Task<(bool Sucesso, RenegociacaoRegistradaResult? Resultado, string? Erro)>
+        RenegociarTituloAsync(
+            Guid tituloId, RenegociarTituloRequest request,
+            CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"financeiro/titulos/{tituloId}/renegociar", request, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var resultado = await response.Content
+                .ReadFromJsonAsync<RenegociacaoRegistradaResult>(ct);
+            return (true, resultado, null);
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            var body = await response.Content.ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                body?.Erros is { Count: > 0 }
+                    ? string.Join(" ", body.Erros)
+                    : "Dados inválidos.");
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            return (false, null, "Seu papel não permite renegociar título.");
+        return (false, null,
+            "Módulo financeiro indisponível ou título não encontrado.");
+    }
+
     private static async Task<(bool, ReguaContratoResult?, string?)>
         LerResultadoReguaAsync(
             HttpResponseMessage response, string erroPapel,

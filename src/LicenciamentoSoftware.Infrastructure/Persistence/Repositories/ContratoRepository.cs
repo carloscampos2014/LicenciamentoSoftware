@@ -553,11 +553,15 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    c.criado_em                 AS "CriadoEm",
                    (c.tipo = 'compra_unica' AND (
                        (SELECT COUNT(*) FROM titulo t
-                         WHERE t.contrato_id = c.id)
+                         WHERE t.contrato_id = c.id
+                           AND t.tipo = 'parcela_compra_unica')
                            < COALESCE(c.numero_parcelas, 1)
                        OR EXISTS (SELECT 1 FROM titulo t
                                   WHERE t.contrato_id = c.id
-                                    AND t.status <> 'baixado')
+                                    AND t.status IN ('aberto', 'cancelado'))
+                       OR NOT EXISTS (SELECT 1 FROM titulo t
+                                      WHERE t.contrato_id = c.id
+                                        AND t.status = 'baixado')
                    ))                          AS "LicencaProvisoria",
                    c.quantidade_pendente       AS "QuantidadePendente",
                    c.modo_aplicacao_estagios   AS "ModoAplicacaoEstagios",
@@ -836,6 +840,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                t.meses_fotografados        AS "MesesFotografados",
                t.desconto_percentual       AS "DescontoPercentual",
                t.criado_em                 AS "CriadoEm",
+               t.titulo_origem_id          AS "TituloOrigemId",
                COALESCE(cr.multa_percentual, 0)
                                            AS "MultaPercentual",
                COALESCE(cr.juros_mensal_percentual, 0)
@@ -875,6 +880,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         int? MesesFotografados,
         decimal? DescontoPercentual,
         DateTime CriadoEm,
+        Guid? TituloOrigemId,
         decimal MultaPercentual,
         decimal JurosMensalPercentual);
 
@@ -912,7 +918,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 linha.CriadoEm,
                 composicao.DiasAtraso, composicao.MultaCentavos,
                 composicao.JurosCentavos,
-                composicao.TotalDevidoCentavos);
+                composicao.TotalDevidoCentavos,
+                linha.TituloOrigemId);
         }).ToList();
     }
 
@@ -923,7 +930,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
              AND t.vencimento >= CURRENT_DATE)
          OR (@Situacao = 'vencido' AND t.status = 'aberto'
              AND t.vencimento < CURRENT_DATE)
-         OR (@Situacao IN ('baixado', 'cancelado') AND t.status = @Situacao))
+         OR (@Situacao IN ('baixado', 'cancelado', 'renegociado')
+             AND t.status = @Situacao))
         """;
 
     public async Task<PagedResult<TituloResult>> ListarTitulosAsync(
@@ -1105,12 +1113,14 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 (id, contrato_id, numero, tipo, valor_centavos,
                  vencimento, status, periodo_inicio, periodo_fim,
                  quantidade_fotografada, preco_unitario_centavos,
-                 meses_fotografados, desconto_percentual, criado_em)
+                 meses_fotografados, desconto_percentual, criado_em,
+                 titulo_origem_id)
             VALUES
                 (@Id, @ContratoId, @Numero, @Tipo, @ValorCentavos,
                  @Vencimento, @Status, @PeriodoInicio, @PeriodoFim,
                  @QuantidadeFotografada, @PrecoUnitarioCentavos,
-                 @MesesFotografados, @DescontoPercentual, @CriadoEm)
+                 @MesesFotografados, @DescontoPercentual, @CriadoEm,
+                 @TituloOrigemId)
             """;
         try
         {
@@ -1335,6 +1345,24 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         return "Valor acima do saldo do título. Excedente não vira baixa.";
     }
 
+    public async Task<bool> MarcarTituloRenegociadoAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, CancellationToken ct = default)
+    {
+        // Só título aberto vira renegociado (decisão E4): a
+        // condição no UPDATE fecha a corrida com baixa ou outra
+        // renegociação na mesma leitura.
+        const string sql = """
+            UPDATE titulo SET status = 'renegociado'
+            WHERE id = @TituloId AND status = 'aberto'
+            """;
+        var afetados = await connection.ExecuteAsync(
+            new CommandDefinition(sql,
+                new { TituloId = tituloId },
+                transaction: transaction, cancellationToken: ct));
+        return afetados == 1;
+    }
+
     public async Task<IReadOnlyList<Domain.ValueObjects.TituloQuitado>>
         ListarTitulosQuitadosAsync(
             IDbConnection connection, IDbTransaction transaction,
@@ -1344,17 +1372,68 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         // quitação é a data da baixa que completou o valor: a
         // maior data_baixa entre as baixas do título (estorno que
         // reabre tira o título da lista pelo status).
+        //
+        // Período renegociado (tarefa 2.7, decisão E4) conta uma
+        // vez só quando toda a cadeia do acordo quitou: existe
+        // descendente e toda folha da cadeia (descendente sem
+        // filho) está baixada — parcelamento só estende depois
+        // da última parcela, re-renegociação segue a cadeia até
+        // a folha. Meses são os do maior título da cadeia: na
+        // junção o acordo fotografou os dois períodos e a
+        // vigência estende os dois. DataQuitacao é a maior data
+        // de baixa dos descendentes.
         const string sql = """
-            SELECT COALESCE(t.meses_fotografados, 1) AS "MesesFotografados",
-                   (SELECT MAX(b.data_baixa)::timestamp
-                      FROM baixa b
-                     WHERE b.titulo_id = t.id AND b.tipo = 'baixa')
-                       AS "DataQuitacao"
-            FROM titulo t
-            WHERE t.contrato_id = @ContratoId
-              AND t.tipo = 'periodo'
-              AND t.status = 'baixado'
-            ORDER BY t.numero
+            WITH RECURSIVE cadeia AS (
+                SELECT t.id AS raiz_id, t.id, t.status,
+                       t.meses_fotografados, 0 AS nivel
+                FROM titulo t
+                WHERE t.contrato_id = @ContratoId
+                  AND t.tipo = 'periodo'
+                UNION ALL
+                SELECT c.raiz_id, filho.id, filho.status,
+                       filho.meses_fotografados, c.nivel + 1
+                FROM cadeia c
+                JOIN titulo filho
+                  ON filho.titulo_origem_id = c.id
+            )
+            SELECT GREATEST(
+                       COALESCE(raiz.meses_fotografados, 1),
+                       COALESCE((SELECT MAX(c.meses_fotografados)
+                                 FROM cadeia c
+                                 WHERE c.raiz_id = raiz.id
+                                   AND c.nivel > 0), 1))::integer
+                       AS "MesesFotografados",
+                   (CASE WHEN raiz.status = 'baixado' THEN
+                        (SELECT MAX(b.data_baixa)
+                           FROM baixa b
+                          WHERE b.titulo_id = raiz.id
+                            AND b.tipo = 'baixa')
+                    ELSE
+                        (SELECT MAX(b.data_baixa)
+                           FROM baixa b
+                           JOIN cadeia c ON c.id = b.titulo_id
+                          WHERE c.raiz_id = raiz.id
+                            AND c.nivel > 0
+                            AND b.tipo = 'baixa')
+                    END)::timestamp AS "DataQuitacao"
+            FROM titulo raiz
+            WHERE raiz.contrato_id = @ContratoId
+              AND raiz.tipo = 'periodo'
+              AND (raiz.status = 'baixado'
+                   OR (raiz.status = 'renegociado'
+                       AND EXISTS (SELECT 1 FROM cadeia c
+                                   WHERE c.raiz_id = raiz.id
+                                     AND c.nivel > 0)
+                       AND NOT EXISTS (
+                           SELECT 1 FROM cadeia folha
+                           WHERE folha.raiz_id = raiz.id
+                             AND folha.nivel > 0
+                             AND folha.status <> 'baixado'
+                             AND NOT EXISTS (
+                                 SELECT 1 FROM titulo filho
+                                 WHERE filho.titulo_origem_id
+                                       = folha.id))))
+            ORDER BY raiz.numero, raiz.periodo_inicio
             """;
         var itens = await connection.QueryAsync<Domain.ValueObjects.TituloQuitado>(
             new CommandDefinition(sql,
@@ -1367,11 +1446,18 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, CancellationToken ct = default)
     {
+        // Quitada por completo: existe título, nenhum aberto ou
+        // cancelado e ao menos um baixado. Parcela renegociada
+        // com acordo baixado é definitiva (tarefa 2.7); acordo
+        // aberto ou título cancelado bloqueia.
         const string sql = """
             SELECT EXISTS (SELECT 1 FROM titulo WHERE contrato_id = @ContratoId)
                AND NOT EXISTS (SELECT 1 FROM titulo
                                 WHERE contrato_id = @ContratoId
-                                  AND status <> 'baixado')
+                                  AND status IN ('aberto', 'cancelado'))
+               AND EXISTS (SELECT 1 FROM titulo
+                            WHERE contrato_id = @ContratoId
+                              AND status = 'baixado')
             """;
         return await connection.ExecuteScalarAsync<bool>(
             new CommandDefinition(sql,

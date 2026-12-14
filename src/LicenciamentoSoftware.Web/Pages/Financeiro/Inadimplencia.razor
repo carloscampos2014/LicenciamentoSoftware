@@ -92,6 +92,12 @@ else
                             @onclick="() => AbrirContrato(item.ContratoId)">
                         Abrir contrato
                     </button>
+                    <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                        <button class="btn btn-outline-primary btn-sm mt-1"
+                                @onclick="() => AbrirContrato(item.ContratoId)">
+                            Renegociar no contrato
+                        </button>
+                    </AuthorizeView>
                     @if (item.AguardandoConfirmacao)
                     {
                         <AuthorizeView Roles="AdministradorCliente,OperadorCliente">

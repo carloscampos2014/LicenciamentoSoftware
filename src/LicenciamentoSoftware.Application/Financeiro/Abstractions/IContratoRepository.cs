@@ -263,10 +263,26 @@ public interface IContratoRepository
         CancellationToken ct = default);
 
     /// <summary>
+    /// Marca o título original como renegociado (tarefa 2.7,
+    /// decisão E4) na transação do acordo: só título aberto
+    /// marca; devolve false se ele já não estava aberto (corrida
+    /// com baixa/renegociação). O original nunca é apagado nem
+    /// baixado — quem recebe baixa é o título do acordo.
+    /// </summary>
+    Task<bool> MarcarTituloRenegociadoAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, CancellationToken ct = default);
+
+    /// <summary>
     /// Títulos de período quitados do contrato, em ordem de número,
     /// lidos na transação (depois do lançamento) para o recálculo
     /// da vigência derivada (seção 4.3). DataQuitacao é a data da
-    /// baixa que completou o valor do título.
+    /// baixa que completou o valor do título. Período renegociado
+    /// (tarefa 2.7) conta uma vez só, quando toda a cadeia do
+    /// acordo está quitada (toda folha baixada, ao menos um
+    /// descendente), com os meses do maior título da cadeia — a
+    /// junção estende os dois períodos — e DataQuitacao na maior
+    /// data de baixa dos descendentes quitados.
     /// </summary>
     Task<IReadOnlyList<Domain.ValueObjects.TituloQuitado>>
         ListarTitulosQuitadosAsync(
@@ -274,9 +290,12 @@ public interface IContratoRepository
             Guid contratoId, CancellationToken ct = default);
 
     /// <summary>
-    /// True se todos os títulos da compra única estão quitados
-    /// (e existe ao menos um), lido na transação — última quitação
-    /// torna a licença definitiva e encerra o contrato (1.4).
+    /// True se a compra única está quitada por completo (existe
+    /// título, nenhum aberto ou cancelado e ao menos um baixado),
+    /// lido na transação — última quitação torna a licença
+    /// definitiva e encerra o contrato (1.4). Parcela renegociada
+    /// com o acordo baixado conta como quitada (tarefa 2.7);
+    /// acordo ainda aberto bloqueia a definitiva.
     /// </summary>
     Task<bool> CompraUnicaQuitadaAsync(
         IDbConnection connection, IDbTransaction transaction,

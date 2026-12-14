@@ -324,10 +324,26 @@ else if (_contrato is not null)
                 @foreach (var titulo in _titulos)
                 {
                     <div class="item-card-row">
-                        <strong>Título @titulo.Numero</strong>
+                        <strong>
+                            @(titulo.Tipo == "renegociacao"
+                                ? $"Acordo de renegociação {titulo.Numero}"
+                                : $"Título {titulo.Numero}")
+                        </strong>
                         <span class="badge @SituacaoBadge(titulo.SituacaoExibida)">
                             @SituacaoTexto(titulo.SituacaoExibida)
                         </span>
+                        @if (titulo.TituloOrigemId is not null)
+                        {
+                            <span class="badge bg-info text-dark">
+                                acordo do título @NumeroOrigem(titulo)
+                            </span>
+                        }
+                        @if (titulo.Status == "renegociado")
+                        {
+                            <span class="badge bg-info text-dark">
+                                acordo no(s) título(s) @NumerosAcordo(titulo)
+                            </span>
+                        }
                         @if (titulo.PeriodoInicio is not null)
                         {
                             <span>
@@ -364,6 +380,9 @@ else if (_contrato is not null)
                             </small>
                         }
                         <BaixasTitulo Titulo="titulo" OnChanged="RecarregarTudo" />
+                        <RenegociarTitulo Titulo="titulo" Contrato="_contrato"
+                                          Titulos="_titulos"
+                                          OnChanged="RecarregarTudo" />
                     </div>
                 }
             </div>
@@ -494,20 +513,17 @@ else if (_contrato is not null)
         if (_titulos.Count == 0)
             return _contrato.DataInicio?.Date ?? DateTime.Today;
 
-        var meses = _contrato.Periodicidade switch
-        {
-            "trimestral" => 3,
-            "quadrimestral" => 4,
-            "semestral" => 6,
-            "anual" => 12,
-            _ => 1,
-        };
-        var ultimoInicio = _titulos
-            .Where(t => t.PeriodoInicio is not null)
-            .Select(t => t.PeriodoInicio!.Value)
-            .DefaultIfEmpty(_contrato.DataInicio ?? DateTime.Today)
+        // Próximo período é o seguinte à maior cobertura já
+        // cobrada — título de período ou acordo de junção, que
+        // cobre também o período seguinte (tarefa 2.7).
+        var ultimoFim = _titulos
+            .Where(t => t.PeriodoFim is not null
+                        && t.Tipo is "periodo" or "renegociacao")
+            .Select(t => t.PeriodoFim!.Value)
+            .DefaultIfEmpty(
+                (_contrato.DataInicio ?? DateTime.Today).AddDays(-1))
             .Max();
-        var proximoInicio = ultimoInicio.AddMonths(meses);
+        var proximoInicio = ultimoFim.AddDays(1);
         var dia = Math.Min(
             _contrato.DiaVencimento ?? 1,
             DateTime.DaysInMonth(proximoInicio.Year, proximoInicio.Month));
@@ -661,6 +677,25 @@ else if (_contrato is not null)
         finally { _alterandoQuantidade = false; }
     }
 
+    private string NumeroOrigem(TituloResult titulo)
+    {
+        var origem = _titulos.FirstOrDefault(
+            t => t.Id == titulo.TituloOrigemId);
+        return origem is null
+            ? "original"
+            : origem.Tipo == "renegociacao"
+                ? $"de renegociação {origem.Numero}"
+                : origem.Numero.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private string NumerosAcordo(TituloResult titulo) =>
+        string.Join(", ", _titulos
+            .Where(t => t.TituloOrigemId == titulo.Id)
+            .OrderBy(t => t.Numero)
+            .Select(t => t.Numero.ToString(
+                System.Globalization.CultureInfo.InvariantCulture)));
+
     private static string SituacaoTexto(string situacao) => situacao switch
     {
         "a_vencer" => "A vencer",
@@ -668,6 +703,7 @@ else if (_contrato is not null)
         "aberto" => "Aberto",
         "baixado" => "Baixado",
         "cancelado" => "Cancelado",
+        "renegociado" => "Renegociado",
         _ => situacao,
     };
 
@@ -677,6 +713,7 @@ else if (_contrato is not null)
         "a_vencer" => "bg-warning text-dark",
         "baixado" => "bg-success",
         "cancelado" => "bg-secondary",
+        "renegociado" => "bg-info text-dark",
         _ => "bg-primary",
     };
 

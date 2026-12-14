@@ -171,7 +171,10 @@ public sealed record TituloResult(
     int DiasAtraso = 0,
     long MultaCentavos = 0,
     long JurosCentavos = 0,
-    long TotalDevidoCentavos = 0);
+    long TotalDevidoCentavos = 0,
+    // Cadeia da renegociação (tarefa 2.7, decisão E4): título
+    // do acordo aponta o original renegociado; null nos demais.
+    Guid? TituloOrigemId = null);
 
 /// <summary>
 /// Lançamento de baixa ou estorno de um título (tarefa 1.4,
@@ -419,3 +422,33 @@ public sealed record DadosCancelamentoResult(
     DateTime DataInicio,
     string? PoliticaDevolucao,
     long TotalPagoPrincipalCentavos);
+
+/// <summary>
+/// Resultado de registrar uma renegociação (tarefa 2.7,
+/// decisão E4): título original já marcado renegociado (nunca
+/// apagado nem baixado), título(s) do acordo gerado(s) ligado(s)
+/// a ele, a composição fechada no ato (principal, multa, juros,
+/// encargos incorporados e perdoados) e o estágio calculado
+/// logo depois do registro — normal na hora quando o título
+/// renegociado era o que mandava; se outro título vencido
+/// continua segurando a régua (ambiguidade A4), o estágio
+/// resultante vem aqui para a tela avisar, sem fingir
+/// normalização. A vigência não anda no registro: só na
+/// quitação do acordo. ConfirmacaoEncerradaEstagio diz o
+/// estágio duro confirmado que a renegociação encerrou, quando
+/// houve (spec seção 4.2).
+/// </summary>
+public sealed record RenegociacaoRegistradaResult(
+    TituloResult TituloOriginal,
+    IReadOnlyList<TituloResult> TitulosAcordo,
+    string Forma,
+    long SaldoPrincipalCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long EncargosIncorporadosCentavos,
+    long ValorPerdoadoCentavos,
+    long ValorRenegociadoCentavos,
+    long ValorPeriodoSeguinteCentavos,
+    int EstagioCalculadoApos,
+    string StatusFinanceiroApos,
+    int? ConfirmacaoEncerradaEstagio);

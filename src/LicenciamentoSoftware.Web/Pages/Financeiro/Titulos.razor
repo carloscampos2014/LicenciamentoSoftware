@@ -22,6 +22,7 @@
         <option value="aberto">Aberto</option>
         <option value="baixado">Baixado</option>
         <option value="cancelado">Cancelado</option>
+        <option value="renegociado">Renegociado</option>
     </select>
     <label class="text-muted" style="align-self:center">
         Vencimento de
@@ -189,6 +190,7 @@ else
         "aberto" => "Aberto",
         "baixado" => "Baixado",
         "cancelado" => "Cancelado",
+        "renegociado" => "Renegociado",
         _ => situacao,
     };
 
@@ -198,6 +200,7 @@ else
         "a_vencer" => "bg-warning text-dark",
         "baixado" => "bg-success",
         "cancelado" => "bg-secondary",
+        "renegociado" => "bg-info text-dark",
         _ => "bg-primary",
     };
 

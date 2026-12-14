@@ -12,9 +12,12 @@ namespace LicenciamentoSoftware.Domain.Entities;
 /// servidor e fotografado com os componentes — mudar preço ou
 /// desconto do contrato depois não altera título já gerado (D4).
 ///
-/// Situação: o banco guarda aberto/baixado/cancelado; "a vencer" e
-/// "vencido" são calculados da data na exibição, sem job e sem
-/// edição manual. "Renegociado" só é produzido na Fase 2 (2.7).
+/// Situação: o banco guarda aberto/baixado/cancelado/renegociado;
+/// "a vencer" e "vencido" são calculados da data na exibição, sem
+/// job e sem edição manual. Título renegociado (tarefa 2.7,
+/// decisão E4) nunca é apagado nem baixado: o acordo nasce em
+/// título(s) novo(s) do tipo "renegociacao", ligado(s) a ele por
+/// TituloOrigemId, e a cadeia original -> acordo fica visível.
 /// </summary>
 public sealed class Titulo
 {
@@ -32,6 +35,7 @@ public sealed class Titulo
     public int MesesFotografados { get; private set; }
     public decimal DescontoPercentual { get; private set; }
     public DateTime CriadoEm { get; private set; }
+    public Guid? TituloOrigemId { get; private set; }
 
     private Titulo() { }
 
@@ -221,10 +225,69 @@ public sealed class Titulo
     }
 
     /// <summary>
+    /// Título do acordo de renegociação (tarefa 2.7, decisão
+    /// E4): tipo próprio "renegociacao" — reagendar com o tipo do
+    /// original colidiria com a unicidade de período — numerado
+    /// em sequência dentro do tipo e ligado ao original por
+    /// TituloOrigemId. O valor é o saldo renegociado já fechado
+    /// pelo handler (principal + encargos incorporados − perdão;
+    /// na junção, mais o valor do período seguinte), nunca
+    /// recalculado aqui da fotografia. Período de referência e
+    /// fotografia vêm do original; na junção, o período cobre
+    /// também o seguinte e os meses somam os dois períodos, para
+    /// a vigência estender os dois só na quitação do acordo e a
+    /// geração do próximo título não duplicar o período juntado.
+    /// </summary>
+    public static Titulo GerarRenegociacao(
+        Guid contratoId,
+        int numero,
+        Guid tituloOrigemId,
+        long valorCentavos,
+        DateTime vencimento,
+        DateTime? periodoInicio,
+        DateTime? periodoFim,
+        int quantidade,
+        long precoUnitarioCentavos,
+        int meses,
+        decimal descontoPercentual)
+    {
+        ValidarComum(contratoId, numero, quantidade, precoUnitarioCentavos);
+        if (tituloOrigemId == Guid.Empty)
+            throw new DomainException(
+                "Título do acordo precisa do título original.");
+        if (valorCentavos <= 0)
+            throw new DomainException(
+                "Valor do acordo deve ser maior que zero.");
+        if (meses < 1)
+            throw new DomainException(
+                "Meses fotografados do acordo devem ser ao menos 1.");
+
+        return new Titulo
+        {
+            Id = Guid.NewGuid(),
+            ContratoId = contratoId,
+            Numero = numero,
+            Tipo = "renegociacao",
+            ValorCentavos = valorCentavos,
+            Vencimento = vencimento.Date,
+            Status = "aberto",
+            PeriodoInicio = periodoInicio?.Date,
+            PeriodoFim = periodoFim?.Date,
+            QuantidadeFotografada = quantidade,
+            PrecoUnitarioCentavos = precoUnitarioCentavos,
+            MesesFotografados = meses,
+            DescontoPercentual = descontoPercentual,
+            CriadoEm = DateTime.UtcNow,
+            TituloOrigemId = tituloOrigemId,
+        };
+    }
+
+    /// <summary>
     /// Situação exibida (tarefa 1.3, teste T1.3.4): título aberto
     /// com vencimento hoje ou no futuro é "a vencer"; vencido
-    /// ontem ou antes é "vencido". Baixado/cancelado são o status
-    /// gravado. Nunca devolve "renegociado" nesta fase.
+    /// ontem ou antes é "vencido". Baixado/cancelado/renegociado
+    /// são o status gravado — renegociado sai do cálculo da
+    /// régua e quem pode vencer de novo é o título do acordo.
     /// </summary>
     public static string SituacaoExibida(
         string status, DateTime vencimento, DateTime hoje)
