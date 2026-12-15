@@ -45,7 +45,7 @@ ALTER TABLE fila_conciliacao
     ADD COLUMN IF NOT EXISTS resolucao VARCHAR(40)
         CHECK (resolucao IS NULL OR resolucao IN (
             'vincular_titulo',
-            'baixa_parcial',
+            'baixar_parcial',
             'credito_proximo_titulo',
             'devolver',
             'cancelar_baixa',

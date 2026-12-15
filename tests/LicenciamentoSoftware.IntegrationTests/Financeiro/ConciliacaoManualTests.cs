@@ -118,22 +118,16 @@ public class ConciliacaoManualTests : IDisposable
         item.AcoesPossiveis.Should().Contain(
             AcoesConciliacao.Devolver);
 
-        var brutoDiag = await ResolverBrutoAsync(
+        var resolvido = await ResolverAsync(
             cenario, item.Id,
             AcoesConciliacao.BaixarParcial, null,
             "Cliente pagou a menos; saldo de R$ 1,01 " +
             "fica para cobrar.");
-        brutoDiag.Should().BeOfType<
-            ResolverConciliacaoResult.Invalido>(); // diag
-        var resolvido = brutoDiag.Should().BeOfType<
-            ResolverConciliacaoResult.Sucesso>()
-            .Subject.Item;
         resolvido.Estado.Should().Be("resolvida");
         resolvido.Resolucao.Should()
             .Be(AcoesConciliacao.BaixarParcial);
         resolvido.AcoesPossiveis.Should().BeEmpty();
 
-        if (DateTime.UtcNow.Year < 3000) return; // diag
         var baixas = Baixas(conn, cenario.Fatura.TituloId);
         baixas.Should().ContainSingle();
         baixas[0].ValorCentavos.Should().Be(26_899);
@@ -192,7 +186,7 @@ public class ConciliacaoManualTests : IDisposable
     // próximo título nasce, abate R$ 270,00, quita,
     // estende a vigência e o excedente de R$ 1,01
     // continua pendente no mesmo contrato.
-    [Fact(Skip = "diag")]
+    [Fact]
     public async Task T471_Maior_CreditoAbateProximoTituloQuandoNasce()
     {
         using var conn = Abrir();
@@ -329,7 +323,7 @@ public class ConciliacaoManualTests : IDisposable
     // T4.7.1 (cancelado + vincular) — Pix de título
     // cancelado entra na fila; vincular ao título
     // certo (o próximo, aberto) baixa nele e quita.
-    [Fact(Skip = "diag")]
+    [Fact]
     public async Task T471_TituloCancelado_VincularAoTituloCerto()
     {
         using var conn = Abrir();
@@ -390,7 +384,7 @@ public class ConciliacaoManualTests : IDisposable
     // T4.7.1 (estorno G6) — estorno confirmado reverte
     // a baixa sozinho e aparece no histórico como já
     // revertido, sem ação pendente para o vendedor.
-    [Fact(Skip = "diag")]
+    [Fact]
     public async Task T471_Estorno_ApareceRevertidoNoHistorico()
     {
         using var conn = Abrir();
@@ -434,7 +428,7 @@ public class ConciliacaoManualTests : IDisposable
     // novo da mesma transação) e divergência forçada
     // caindo na fila e resolvendo. O mesmo roteiro na
     // sandbox de verdade é o checklist manual da PR.
-    [Fact(Skip = "diag")]
+    [Fact]
     public async Task T481_CicloCompletoComDuplicidadeEDivergencia()
     {
         using var conn = Abrir();
@@ -489,7 +483,7 @@ public class ConciliacaoManualTests : IDisposable
     // Isolamento e módulo desligado: item de outro
     // vendedor não aparece nem resolve; módulo
     // desligado lista como indisponível.
-    [Fact(Skip = "diag")]
+    [Fact]
     public async Task Isolamento_ModuloDesligadoEOutroVendedor()
     {
         using var conn = Abrir();
