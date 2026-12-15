@@ -237,7 +237,7 @@ public class MarcoSaidaFase3Tests : IDisposable
     // mas o estágio restritivo (3, modo manual da E2)
     // só aplica com a confirmação do vendedor: é o
     // único toque além da baixa/renegociação.
-    [Fact(Skip = "diagnostico CI")]
+    [Fact]
     public async Task T371_EstagioDuroSoComConfirmacaoDoVendedor()
     {
         using var conn = Abrir();
