@@ -1851,7 +1851,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                b.criado_em           AS "CriadoEm",
                b.valor_juros_centavos     AS "ValorJurosCentavos",
                b.valor_multa_centavos     AS "ValorMultaCentavos",
-               b.valor_principal_centavos AS "ValorPrincipalCentavos"
+               b.valor_principal_centavos AS "ValorPrincipalCentavos",
+               b.id_transacao_provedor    AS "IdTransacaoProvedor",
+               b.diferenca_tolerancia_centavos
+                   AS "DiferencaToleranciaCentavos"
         FROM baixa b
         JOIN titulo t   ON t.id = b.titulo_id
         JOIN contrato c ON c.id = t.contrato_id
@@ -1957,7 +1960,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         decimal MultaPercentual,
         decimal JurosMensalPercentual);
 
-    public async Task<Guid> InserirBaixaAsync(
+    public Task<Guid> InserirBaixaAsync(
         IDbConnection connection, IDbTransaction transaction,
         Guid tituloId, string tipo, long valorCentavos,
         DateTime dataBaixa, string? formaRecebimento, string origem,
@@ -1965,18 +1968,49 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         long? valorJurosCentavos, long? valorMultaCentavos,
         long? valorPrincipalCentavos,
         CancellationToken ct = default)
+        => InserirBaixaAsync(
+            connection, transaction, tituloId, tipo,
+            valorCentavos, dataBaixa, formaRecebimento,
+            origem, observacao, registradoPor, estornoDeId,
+            valorJurosCentavos, valorMultaCentavos,
+            valorPrincipalCentavos,
+            idTransacaoProvedor: null,
+            diferencaToleranciaCentavos: 0, ct);
+
+    /// <summary>
+    /// Lançamento com transação do provedor e diferença
+    /// de tolerância absorvida (Fase 4, tarefa 4.5,
+    /// decisão G5): a baixa automática grava o recebido
+    /// de fato e a decomposição fecha a composição
+    /// fotografada; o índice único (título, transação)
+    /// barra baixar a mesma transação duas vezes.
+    /// </summary>
+    public async Task<Guid> InserirBaixaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, string tipo, long valorCentavos,
+        DateTime dataBaixa, string? formaRecebimento, string origem,
+        string? observacao, Guid? registradoPor, Guid? estornoDeId,
+        long? valorJurosCentavos, long? valorMultaCentavos,
+        long? valorPrincipalCentavos,
+        string? idTransacaoProvedor,
+        long diferencaToleranciaCentavos,
+        CancellationToken ct = default)
     {
         const string sql = """
             INSERT INTO baixa
                 (titulo_id, tipo, valor_centavos, data_baixa, origem,
                  forma_recebimento, observacao, registrado_por,
                  estorno_de_id, valor_juros_centavos,
-                 valor_multa_centavos, valor_principal_centavos)
+                 valor_multa_centavos, valor_principal_centavos,
+                 id_transacao_provedor,
+                 diferenca_tolerancia_centavos)
             VALUES
                 (@TituloId, @Tipo, @ValorCentavos, @DataBaixa, @Origem,
                  @FormaRecebimento, @Observacao, @RegistradoPor,
                  @EstornoDeId, @ValorJurosCentavos,
-                 @ValorMultaCentavos, @ValorPrincipalCentavos)
+                 @ValorMultaCentavos, @ValorPrincipalCentavos,
+                 @IdTransacaoProvedor,
+                 @DiferencaToleranciaCentavos)
             RETURNING id
             """;
         try
@@ -1995,6 +2029,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                         ValorJurosCentavos = valorJurosCentavos,
                         ValorMultaCentavos = valorMultaCentavos,
                         ValorPrincipalCentavos = valorPrincipalCentavos,
+                        IdTransacaoProvedor = idTransacaoProvedor,
+                        DiferencaToleranciaCentavos =
+                            diferencaToleranciaCentavos,
                     },
                     transaction: transaction, cancellationToken: ct));
         }

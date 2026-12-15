@@ -59,6 +59,17 @@ public class BaixaHandlerTests
                 Arg.Any<long?>(), Arg.Any<long?>(), Arg.Any<long?>(),
                 Arg.Any<CancellationToken>())
             .Returns(BaixaId);
+        // Estorno espelha transação/diferença da baixa
+        // original (4.5, G5): sobrecarga nova.
+        _repo.InserirBaixaAsync(
+                Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
+                Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<long>(),
+                Arg.Any<DateTime>(), Arg.Any<string?>(), Arg.Any<string>(),
+                Arg.Any<string?>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(),
+                Arg.Any<long?>(), Arg.Any<long?>(), Arg.Any<long?>(),
+                Arg.Any<string?>(), Arg.Any<long>(),
+                Arg.Any<CancellationToken>())
+            .Returns(BaixaId);
         _repo.BuscarBaixaDoVendedorAsync(
                 Vendedor, BaixaId, Arg.Any<CancellationToken>())
             .Returns(Baixa());
@@ -260,6 +271,7 @@ public class BaixaHandlerTests
             Arg.Any<DateTime>(), Arg.Any<string?>(), "manual",
             "valor lançado errado", Arg.Any<Guid?>(), BaixaId,
             Arg.Any<long?>(), Arg.Any<long?>(), Arg.Any<long?>(),
+            Arg.Any<string?>(), Arg.Any<long>(),
             Arg.Any<CancellationToken>());
     }
 

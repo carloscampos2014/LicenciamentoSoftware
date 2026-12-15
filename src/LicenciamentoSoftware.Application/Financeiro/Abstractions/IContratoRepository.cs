@@ -450,6 +450,36 @@ public interface IContratoRepository
         CancellationToken ct = default);
 
     /// <summary>
+    /// Mesmo lançamento com o id da transação do
+    /// provedor e a diferença de tolerância absorvida
+    /// (Fase 4, tarefa 4.5, decisão G5): a baixa
+    /// automática grava o valor realmente recebido, a
+    /// decomposição fecha a composição fotografada e a
+    /// diferença (fotografado menos recebido, até
+    /// R$ 1,00) fecha a conta sem saldo residual. O
+    /// índice único (título, transação) barra baixar a
+    /// mesma transação duas vezes. A padrão cai na
+    /// sobrecarga antiga para dublês de teste; produção
+    /// sobrescreve gravando os dois campos.
+    /// </summary>
+    Task<Guid> InserirBaixaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, string tipo, long valorCentavos,
+        DateTime dataBaixa, string? formaRecebimento, string origem,
+        string? observacao, Guid? registradoPor, Guid? estornoDeId,
+        long? valorJurosCentavos, long? valorMultaCentavos,
+        long? valorPrincipalCentavos,
+        string? idTransacaoProvedor,
+        long diferencaToleranciaCentavos,
+        CancellationToken ct = default)
+        => InserirBaixaAsync(
+            connection, transaction, tituloId, tipo,
+            valorCentavos, dataBaixa, formaRecebimento,
+            origem, observacao, registradoPor, estornoDeId,
+            valorJurosCentavos, valorMultaCentavos,
+            valorPrincipalCentavos, ct);
+
+    /// <summary>
     /// Marca o título original como renegociado (tarefa 2.7,
     /// decisão E4) na transação do acordo: só título aberto
     /// marca; devolve false se ele já não estava aberto (corrida

@@ -81,18 +81,18 @@ public interface IWebhookProvedorService
 /// falhando registra a tentativa e pede reentrega:
 /// a chave só é consumida quando o evento conclui.
 ///
-/// Fronteira: 4.4 registra, valida e atualiza o
-/// estado da cobrança (paga fica
-/// 'paga_aguardando_baixa'). Baixa automática com a
-/// tolerância de R$ 1,00 (G5), reversão de estorno
-/// (G6) e fila de divergências são as tarefas
-/// 4.5/4.7 — o critério da issue ("mesmo evento 2
-/// vezes baixa 1 vez só") se fecha lá, sobre esta
-/// trava. Módulo financeiro desligado não bloqueia
-/// o registro: dinheiro que entrou na conta do
-/// vendedor não pode sumir porque a flag desligou;
-/// quem decide o efeito é a conciliação. Nenhuma
-/// credencial entra em evento, trilha ou log.
+/// Com o detalhe consultado, a rotina de conciliação
+/// (tarefa 4.5) decide na mesma transação do evento:
+/// baixa automática com a tolerância de R$ 1,00
+/// (G5), reversão de estorno confirmado (G6), fila de
+/// divergências ou nada — o mesmo evento 2 vezes
+/// baixa 1 vez só, sobre a chave única do evento e o
+/// índice (título, transação) da baixa. Módulo
+/// financeiro desligado não bloqueia o registro:
+/// dinheiro que entrou na conta do vendedor não pode
+/// sumir porque a flag desligou; o efeito espera na
+/// fila de conciliação. Nenhuma credencial entra em
+/// evento, trilha ou log.
 /// </summary>
 public sealed class WebhookProvedorService
     : IWebhookProvedorService
@@ -102,6 +102,7 @@ public sealed class WebhookProvedorService
     private readonly IEventoProvedorRepository _eventos;
     private readonly IProtetorCredencialProvedor _protetor;
     private readonly IProvedorPix _provedor;
+    private readonly IConciliacaoPixService _conciliacao;
     private readonly Func<IUnitOfWork> _uowFactory;
     private readonly ILogger<WebhookProvedorService> _logger;
 
@@ -125,6 +126,7 @@ public sealed class WebhookProvedorService
         IEventoProvedorRepository eventos,
         IProtetorCredencialProvedor protetor,
         IProvedorPix provedor,
+        IConciliacaoPixService conciliacao,
         Func<IUnitOfWork> uowFactory,
         ILogger<WebhookProvedorService> logger)
     {
@@ -133,6 +135,7 @@ public sealed class WebhookProvedorService
         _eventos = eventos;
         _protetor = protetor;
         _provedor = provedor;
+        _conciliacao = conciliacao;
         _uowFactory = uowFactory;
         _logger = logger;
     }
@@ -263,7 +266,7 @@ public sealed class WebhookProvedorService
                     "provedor deve reentregar e a " +
                     "conferência periódica é a reserva.",
                 ct);
-            return insercao == InsercaoEventoProvedor.Duplicado
+            return insercao.Insercao == InsercaoEventoProvedor.Duplicado
                 ? new WebhookProvedorResultado(
                     ResultadoWebhookProvedor.Duplicado, null)
                 : new WebhookProvedorResultado(
@@ -272,111 +275,104 @@ public sealed class WebhookProvedorService
         }
 
         var detalhe = consulta.Valor;
-        var (resultado, novoEstado, motivoEvento, descricao) =
-            Classificar(dona, detalhe);
-
-        var gravacao = await GravarEventoAsync(
-            new NovoEventoProvedor(
-                Guid.NewGuid(), provedor,
-                chave,
-                idEvento, idRecurso, tipo,
-                AssinaturaValida: true,
-                dona.IdCliente, dona.Id, dona.Ambiente,
-                detalhe.Estado.ToString(),
-                detalhe.ValorCentavos,
-                detalhe.ValorPagoCentavos,
-                Limpar(detalhe.IdTransacao, 120),
-                resultado,
-                Limpar(motivoEvento, 500)),
-            dona,
-            tipoTrilha: "webhook_provedor_recebido",
-            descricao,
-            ct,
-            novoEstado,
-            detalhe.StatusProvedor,
-            detalhe.DetalheStatusProvedor);
-
-        return gravacao == InsercaoEventoProvedor.Duplicado
-            ? new WebhookProvedorResultado(
-                ResultadoWebhookProvedor.Duplicado, null)
-            : new WebhookProvedorResultado(
-                ResultadoWebhookProvedor.Aceito, null);
+        return await GravarEventoEConciliarAsync(
+            provedor, chave, idEvento, idRecurso, tipo,
+            dona, detalhe, ct);
     }
 
-    // Classifica o detalhe consultado sem baixar
-    // título (4.5): estado da cobrança só avança a
-    // partir de pendente; paga sobre cobrança já
-    // encerrada, estorno e referência divergente
-    // ficam registrados para a conciliação decidir.
-    private static (string Resultado, string? NovoEstado,
-        string? Motivo, string Descricao) Classificar(
-        LinhaCobrancaPix dona, CobrancaProvedor detalhe)
+    // Evento + conciliação na mesma transação: o
+    // evento grava primeiro (resultado provisório,
+    // invisível fora da transação) para a fila poder
+    // referenciá-lo; a conciliação decide baixa,
+    // reversão, fila ou nada; o resultado final fecha
+    // o evento antes do commit. Evento duplicado na
+    // corrida desfaz tudo — o efeito já aconteceu na
+    // primeira entrega.
+    private async Task<WebhookProvedorResultado>
+        GravarEventoEConciliarAsync(
+            string provedor, string chave,
+            string? idEvento, string idRecurso,
+            string? tipo, LinhaCobrancaPix dona,
+            CobrancaProvedor detalhe, CancellationToken ct)
     {
-        if (!string.Equals(
-                detalhe.IdProvedor, dona.IdProvedor,
-                StringComparison.Ordinal)
-            || !string.Equals(
-                detalhe.Referencia, dona.Referencia,
-                StringComparison.Ordinal))
+        using var uow = _uowFactory();
+        await uow.BeginAsync(cancellationToken: ct);
+        try
         {
-            return (
-                "aguardando_conciliacao", null,
-                "referencia_divergente",
-                "Webhook válido, mas a cobrança " +
-                "consultada no provedor não confere com " +
-                "a nossa referência: nenhum estado " +
-                "mudou, fica para a conciliação.");
-        }
+            var eventoId = Guid.NewGuid();
+            var insercao = await _eventos.InserirEventoAsync(
+                uow.Connection, uow.Transaction,
+                new NovoEventoProvedor(
+                    eventoId, provedor, chave,
+                    idEvento, idRecurso, tipo,
+                    AssinaturaValida: true,
+                    dona.IdCliente, dona.Id, dona.Ambiente,
+                    detalhe.Estado.ToString(),
+                    detalhe.ValorCentavos,
+                    detalhe.ValorPagoCentavos,
+                    Limpar(detalhe.IdTransacao, 120),
+                    "paga_aguardando_baixa",
+                    Motivo: null),
+                ct);
+            if (insercao.Insercao
+                == InsercaoEventoProvedor.Duplicado)
+            {
+                await uow.RollbackAsync(ct);
+                return new WebhookProvedorResultado(
+                    ResultadoWebhookProvedor.Duplicado, null);
+            }
 
-        return detalhe.Estado switch
+            var conciliacao = await _conciliacao
+                .ConciliarAsync(
+                    uow,
+                    new PedidoConciliacaoPix(
+                        dona, detalhe, insercao.EventoId,
+                        "webhook"),
+                    ct);
+            await _eventos.AtualizarResultadoEventoAsync(
+                uow.Connection, uow.Transaction,
+                insercao.EventoId,
+                conciliacao.ResultadoEvento,
+                Limpar(conciliacao.Motivo, 500), ct);
+            await _eventos.MarcarUltimoWebhookAsync(
+                uow.Connection, uow.Transaction,
+                dona.IdCliente, ct);
+            await _contratos.InserirEventoTrilhaTituloAsync(
+                uow.Connection, uow.Transaction,
+                dona.ContratoId, dona.TituloId,
+                "webhook_provedor_recebido",
+                "Webhook válido: " + conciliacao.Descricao,
+                atorUsuarioId: null,
+                JsonSerializer.Serialize(new
+                {
+                    Origem = "automática",
+                    EventoProvedorId = insercao.EventoId,
+                    Provedor = provedor,
+                    IdEventoProvedor = idEvento,
+                    IdRecursoProvedor = idRecurso,
+                    Tipo = tipo,
+                    AssinaturaValida = true,
+                    Resultado = conciliacao.ResultadoEvento,
+                    conciliacao.Motivo,
+                    EstadoProvedor = detalhe.Estado.ToString(),
+                    detalhe.ValorPagoCentavos,
+                    IdTransacaoProvedor =
+                        Limpar(detalhe.IdTransacao, 120),
+                    CobrancaPixId = dona.Id,
+                    dona.Referencia,
+                    dona.Ambiente,
+                    conciliacao.BaixaId,
+                }),
+                "sistema", ct);
+            await uow.CommitAsync(ct);
+            return new WebhookProvedorResultado(
+                ResultadoWebhookProvedor.Aceito, null);
+        }
+        catch
         {
-            EstadoCobrancaProvedor.Paga
-                when dona.Estado == "pendente" => (
-                    "paga_aguardando_baixa", "paga", null,
-                    "Webhook válido: provedor confirmou o " +
-                    "pagamento da cobrança Pix. A baixa " +
-                    "automática é da conciliação (4.5)."),
-            EstadoCobrancaProvedor.Paga => (
-                "aguardando_conciliacao", null,
-                "paga_apos_encerramento",
-                "Webhook válido: provedor confirmou " +
-                "pagamento de cobrança já encerrada " +
-                "aqui (" + dona.Estado + "): nenhum " +
-                "estado mudou, fica para a conciliação."),
-            EstadoCobrancaProvedor.Expirada
-                when dona.Estado == "pendente" => (
-                    "expirada", "expirada", null,
-                    "Webhook válido: cobrança Pix " +
-                    "expirou no provedor sem pagamento " +
-                    "(G1: sem reemissão, acerto manual)."),
-            EstadoCobrancaProvedor.Cancelada
-                when dona.Estado == "pendente" => (
-                    "cancelada", "cancelada", null,
-                    "Webhook válido: cobrança Pix " +
-                    "cancelada no provedor."),
-            EstadoCobrancaProvedor.Estornada => (
-                "estorno_registrado", null, null,
-                "Webhook válido: provedor confirmou " +
-                "estorno/devolução. A reversão da " +
-                "baixa é da conciliação (4.5, G6)."),
-            EstadoCobrancaProvedor.Pendente => (
-                "sem_pagamento", null, null,
-                "Webhook válido sem pagamento: cobrança " +
-                "segue pendente no provedor."),
-            EstadoCobrancaProvedor.Expirada
-                or EstadoCobrancaProvedor.Cancelada => (
-                    "sem_pagamento", null,
-                    "evento_apos_encerramento",
-                    "Webhook válido fora de ordem: " +
-                    "cobrança já encerrada aqui (" +
-                    dona.Estado + ") não regride."),
-            _ => (
-                "estado_desconhecido", null,
-                "estado_desconhecido_do_provedor",
-                "Webhook válido com estado do provedor " +
-                "não reconhecido: nenhum estado mudou, " +
-                "fica registrado para diagnóstico."),
-        };
+            await uow.RollbackAsync(ct);
+            throw;
+        }
     }
 
     private async Task<CredencialProvedor?> CredencialDeAsync(
@@ -439,19 +435,17 @@ public sealed class WebhookProvedorService
             ResultadoWebhookProvedor.Rejeitado, motivo);
     }
 
-    // Evento + estado da cobrança + último webhook +
-    // trilha na mesma transação. Duplicado não toca
+    // Evento + último webhook + trilha na mesma
+    // transação (rejeitado e consulta que falhou: sem
+    // efeito na cobrança). Duplicado não toca
     // em nada além da tentativa de inserção: o
     // efeito já aconteceu na primeira entrega.
-    private async Task<InsercaoEventoProvedor>
+    private async Task<ResultadoInsercaoEventoProvedor>
         GravarEventoAsync(
             NovoEventoProvedor evento,
             LinhaCobrancaPix? cobranca,
             string tipoTrilha, string descricao,
-            CancellationToken ct,
-            string? novoEstado = null,
-            string? statusProvedor = null,
-            string? detalheStatusProvedor = null)
+            CancellationToken ct)
     {
         using var uow = _uowFactory();
         await uow.BeginAsync(cancellationToken: ct);
@@ -459,19 +453,10 @@ public sealed class WebhookProvedorService
         {
             var insercao = await _eventos.InserirEventoAsync(
                 uow.Connection, uow.Transaction, evento, ct);
-            if (insercao != InsercaoEventoProvedor.Duplicado
+            if (insercao.Insercao
+                    != InsercaoEventoProvedor.Duplicado
                 && cobranca is not null)
             {
-                if (novoEstado is not null)
-                {
-                    await _eventos
-                        .AtualizarEstadoCobrancaAsync(
-                            uow.Connection, uow.Transaction,
-                            cobranca.Id, novoEstado,
-                            Limpar(statusProvedor, 60),
-                            Limpar(detalheStatusProvedor, 200),
-                            ct);
-                }
                 if (evento.AssinaturaValida)
                 {
                     await _eventos.MarcarUltimoWebhookAsync(
@@ -488,7 +473,7 @@ public sealed class WebhookProvedorService
                         JsonSerializer.Serialize(new
                         {
                             Origem = "automática",
-                            EventoProvedorId = evento.Id,
+                            EventoProvedorId = insercao.EventoId,
                             evento.Provedor,
                             evento.IdEventoProvedor,
                             evento.IdRecursoProvedor,

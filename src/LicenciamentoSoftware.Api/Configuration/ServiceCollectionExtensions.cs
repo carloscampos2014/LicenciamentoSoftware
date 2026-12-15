@@ -415,10 +415,18 @@ internal static class ServiceCollectionExtensions
             CobrancaPixRepository>();
         // Fase 4, tarefa 4.4: webhook do provedor
         // (G4) — endpoint público autenticado por
-        // assinatura, evento registrado sem duplicar;
-        // a baixa automática é a 4.5.
+        // assinatura, evento registrado sem duplicar.
+        // Tarefa 4.5: a conciliação decide baixa
+        // automática (G5), reversão de estorno (G6) e
+        // fila de divergências na mesma transação do
+        // evento; a conferência periódica (4.6) chama
+        // a mesma rotina.
         services.AddScoped<IEventoProvedorRepository,
             EventoProvedorRepository>();
+        services.AddScoped<IConciliacaoPixRepository,
+            ConciliacaoPixRepository>();
+        services.AddScoped<IConciliacaoPixService,
+            ConciliacaoPixService>();
         services.AddScoped<IWebhookProvedorService>(sp =>
             new WebhookProvedorService(
                 sp.GetRequiredService<IContratoRepository>(),
@@ -426,6 +434,7 @@ internal static class ServiceCollectionExtensions
                 sp.GetRequiredService<IEventoProvedorRepository>(),
                 sp.GetRequiredService<IProtetorCredencialProvedor>(),
                 sp.GetRequiredService<IProvedorPix>(),
+                sp.GetRequiredService<IConciliacaoPixService>(),
                 () => new UnitOfWork(
                     sp.GetRequiredService<DbConnectionFactory>()),
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WebhookProvedorService>>()));
