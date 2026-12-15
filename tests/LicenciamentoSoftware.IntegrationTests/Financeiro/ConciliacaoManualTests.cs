@@ -87,7 +87,7 @@ public class ConciliacaoManualTests : IDisposable
     // NÃO estende. Quitar o saldo depois estende
     // exatamente um período. Resolver de novo não
     // duplica a baixa.
-    [Fact(Skip = "diag")]
+    [Fact]
     public async Task T471_Menor_BaixaParcialMantemSaldoSemEstenderVigencia()
     {
         using var conn = Abrir();
