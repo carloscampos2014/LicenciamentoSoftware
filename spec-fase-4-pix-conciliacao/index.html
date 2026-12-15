@@ -1,0 +1,2464 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentação completa da plataforma LicenseManager">
+      
+      
+        <meta name="author" content="Carlos Alberto de Lima Campos">
+      
+      
+        <link rel="canonical" href="https://carloscampos2014.github.io/LicenciamentoSoftware/spec-fase-4-pix-conciliacao/">
+      
+      
+        <link rel="prev" href="../spec-fase-3-cobranca-faturas/">
+      
+      
+        <link rel="next" href="../sdks/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Spec da Fase 4 — Pix e Conciliação - LicenseManager Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#spec-da-fase-4-pix-e-conciliacao" class="md-skip">
+          Ir para o conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href=".." title="LicenseManager Docs" class="md-header__button md-logo" aria-label="LicenseManager Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LicenseManager Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Spec da Fase 4 — Pix e Conciliação
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando a pesquisa
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/carloscampos2014/LicenciamentoSoftware" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    carloscampos2014/LicenciamentoSoftware
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guia de Início Rápido
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../architecture.md" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Arquitetura
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../development-plan/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Plano de Desenvolvimento
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../planejamento-financeiro-licencas/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Planejamento Financeiro de Licenças
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cronograma-implementacao-modulo-financeiro/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cronograma de Implementação — Módulo Financeiro
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../spec-fase-0-decisoes-fundacao/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 0 — Decisões e Fundação Técnica
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../spec-fase-1-nucleo-financeiro/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 1 — Núcleo Financeiro
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../spec-fase-2-regua-inadimplencia/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 2 — Régua de Inadimplência
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../spec-fase-3-cobranca-faturas/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 3 — Automação de Cobrança e Faturas
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Spec da Fase 4 — Pix e Conciliação
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../sdks/" class="md-tabs__link">
+          
+  
+  
+  SDKs
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-validacao/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API de Validação
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contribuindo
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="LicenseManager Docs" class="md-nav__button md-logo" aria-label="LicenseManager Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LicenseManager Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/carloscampos2014/LicenciamentoSoftware" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    carloscampos2014/LicenciamentoSoftware
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia de Início Rápido
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plano de Desenvolvimento
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../planejamento-financeiro-licencas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Planejamento Financeiro de Licenças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cronograma-implementacao-modulo-financeiro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cronograma de Implementação — Módulo Financeiro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spec-fase-0-decisoes-fundacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 0 — Decisões e Fundação Técnica
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spec-fase-1-nucleo-financeiro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 1 — Núcleo Financeiro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spec-fase-2-regua-inadimplencia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 2 — Régua de Inadimplência
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spec-fase-3-cobranca-faturas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 3 — Automação de Cobrança e Faturas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 4 — Pix e Conciliação
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spec da Fase 4 — Pix e Conciliação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-contexto-e-objetivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Contexto e objetivo
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Contexto e objetivo">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-que-ja-existe-e-a-fase-4-reaproveita" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que já existe e a Fase 4 reaproveita
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fora-de-escopo-desta-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fora de escopo desta fase
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-decisoes-da-fase-4-fechadas-g1-a-g7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Decisões da Fase 4 — fechadas (G1 a G7)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Decisões da Fase 4 — fechadas (G1 a G7)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#g1-valor-e-validade-do-pix-quando-o-titulo-atrasa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G1 — Valor e validade do Pix quando o título atrasa
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g2-quando-a-cobranca-nasce-e-se-o-provedor-estiver-fora-do-ar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G2 — Quando a cobrança nasce, e se o provedor estiver fora do ar
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g3-como-o-vendedor-entrega-as-credenciais" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G3 — Como o vendedor entrega as credenciais
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g4-webhook-manda-conferencia-e-reserva" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G4 — Webhook manda, conferência é reserva
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g5-pagamento-que-nao-casa-tolerancia-de-r-100" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G5 — Pagamento que não casa: tolerância de R$ 1,00
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g6-estorno-e-devolucao-a-plataforma-nao-movimenta-dinheiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G6 — Estorno e devolução: a plataforma não movimenta dinheiro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g7-teste-e-producao-sem-misturar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G7 — Teste e produção sem misturar
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-requisitos-por-tarefa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Requisitos por tarefa
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Requisitos por tarefa">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-camada-de-integracao-com-o-provedor-issue-296" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 — Camada de integração com o provedor (issue #296)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-credenciais-do-vendedor-criptografadas-issue-297" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 — Credenciais do vendedor criptografadas (issue #297)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-cobranca-pix-ao-gerar-a-fatura-issue-298" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 — Cobrança Pix ao gerar a fatura (issue #298)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-webhook-com-assinatura-e-repeticao-sem-duplicar-issue-299" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 — Webhook com assinatura e repetição sem duplicar (issue #299)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-baixa-automatica-a-partir-do-webhook-issue-300" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 — Baixa automática a partir do webhook (issue #300)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#46-conferencia-periodica-com-o-provedor-issue-301" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 — Conferência periódica com o provedor (issue #301)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#47-tela-de-conciliacao-manual-issue-302" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.7 — Tela de conciliação manual (issue #302)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-desenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Desenho
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Desenho">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-camada-de-provedor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Camada de provedor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-credenciais" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Credenciais
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-cobranca-ciclo-de-vida" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 Cobrança: ciclo de vida
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-webhook-e-conciliacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Webhook e conciliação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-migracao-aditiva-proposta-v026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Migração aditiva proposta (V026)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#46-endpoints-e-telas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 Endpoints e telas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#47-trilha-de-auditoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.7 Trilha de auditoria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-testes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Testes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-ambiguidades-e-conflitos-para-carlos-ver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Ambiguidades e conflitos para Carlos ver
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-riscos-da-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Riscos da fase
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-marco-de-saida-da-fase-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Marco de saída da Fase 4
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-proximos-passos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Próximos passos
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SDKs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    SDKs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão Geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/csharp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C# / .NET
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/java/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Java / Kotlin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JavaScript / TypeScript
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/rust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/ruby/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ruby
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/delphi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delphi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/php/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PHP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sdks/vb6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VB6 / COM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-validacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API de Validação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-contexto-e-objetivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Contexto e objetivo
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Contexto e objetivo">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-que-ja-existe-e-a-fase-4-reaproveita" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que já existe e a Fase 4 reaproveita
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fora-de-escopo-desta-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fora de escopo desta fase
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-decisoes-da-fase-4-fechadas-g1-a-g7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Decisões da Fase 4 — fechadas (G1 a G7)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Decisões da Fase 4 — fechadas (G1 a G7)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#g1-valor-e-validade-do-pix-quando-o-titulo-atrasa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G1 — Valor e validade do Pix quando o título atrasa
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g2-quando-a-cobranca-nasce-e-se-o-provedor-estiver-fora-do-ar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G2 — Quando a cobrança nasce, e se o provedor estiver fora do ar
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g3-como-o-vendedor-entrega-as-credenciais" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G3 — Como o vendedor entrega as credenciais
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g4-webhook-manda-conferencia-e-reserva" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G4 — Webhook manda, conferência é reserva
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g5-pagamento-que-nao-casa-tolerancia-de-r-100" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G5 — Pagamento que não casa: tolerância de R$ 1,00
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g6-estorno-e-devolucao-a-plataforma-nao-movimenta-dinheiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G6 — Estorno e devolução: a plataforma não movimenta dinheiro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#g7-teste-e-producao-sem-misturar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        G7 — Teste e produção sem misturar
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-requisitos-por-tarefa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Requisitos por tarefa
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Requisitos por tarefa">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-camada-de-integracao-com-o-provedor-issue-296" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 — Camada de integração com o provedor (issue #296)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-credenciais-do-vendedor-criptografadas-issue-297" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 — Credenciais do vendedor criptografadas (issue #297)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-cobranca-pix-ao-gerar-a-fatura-issue-298" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 — Cobrança Pix ao gerar a fatura (issue #298)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-webhook-com-assinatura-e-repeticao-sem-duplicar-issue-299" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 — Webhook com assinatura e repetição sem duplicar (issue #299)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-baixa-automatica-a-partir-do-webhook-issue-300" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 — Baixa automática a partir do webhook (issue #300)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#46-conferencia-periodica-com-o-provedor-issue-301" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 — Conferência periódica com o provedor (issue #301)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#47-tela-de-conciliacao-manual-issue-302" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.7 — Tela de conciliação manual (issue #302)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-desenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Desenho
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Desenho">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-camada-de-provedor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Camada de provedor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-credenciais" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Credenciais
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-cobranca-ciclo-de-vida" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 Cobrança: ciclo de vida
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-webhook-e-conciliacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Webhook e conciliação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-migracao-aditiva-proposta-v026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Migração aditiva proposta (V026)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#46-endpoints-e-telas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.6 Endpoints e telas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#47-trilha-de-auditoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.7 Trilha de auditoria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-testes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Testes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-ambiguidades-e-conflitos-para-carlos-ver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Ambiguidades e conflitos para Carlos ver
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-riscos-da-fase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Riscos da fase
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-marco-de-saida-da-fase-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Marco de saída da Fase 4
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-proximos-passos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Próximos passos
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="spec-da-fase-4-pix-e-conciliacao">Spec da Fase 4 — Pix e Conciliação<a class="headerlink" href="#spec-da-fase-4-pix-e-conciliacao" title="Permanent link">&para;</a></h1>
+<p>A fatura em PDF passa a trazer o QR Code e o copia-e-cola do Pix da conta do próprio vendedor. O cliente final paga, o provedor avisa, a plataforma baixa o título, estende a vigência e reverte o estágio — sem ninguém digitar nada. O que não casa além da tolerância de R$ 1,00 (G5) vai para uma fila de conciliação manual, nunca para uma baixa inventada.</p>
+<ul>
+<li><strong>Base:</strong> Specs das Fases 0–3 (PRs #309, #311, #319, #332; Fases 0–3 concluídas, Fase 3 fechada em 15/12/2026)</li>
+<li><strong>Cronograma:</strong> Fase 4, tarefas 4.1 a 4.7 — issues #296 a #302</li>
+<li><strong>Status:</strong> FINAL — 7 de 7 decisões fechadas em 15/12/2026</li>
+</ul>
+<h2 id="1-contexto-e-objetivo">1. Contexto e objetivo<a class="headerlink" href="#1-contexto-e-objetivo" title="Permanent link">&para;</a></h2>
+<p>As Fases 0 a 3 estão em produção: contrato sobre licença existente, título com valor fotografado, baixa manual e estorno com vigência derivada, régua de inadimplência calculada na leitura com confirmação do vendedor nos estágios duros, renegociação, título e fatura gerados por jobs da plataforma, avisos nos marcos com a fatura em PDF anexada e referência fiscal registrada. O PDF já tem o espaço do Pix reservado desde a 3.5. O que ainda é manual: <strong>receber o pagamento</strong> — o cliente final paga fora da plataforma e o vendedor dá a baixa à mão.</p>
+<p><strong>Objetivo da Fase 4:</strong> pagar uma fatura Pix de teste ponta a ponta — QR, pagamento, webhook, baixa, licença estendida — e forçar uma duplicidade e uma divergência de valor para ver a repetição sem duplicar e a fila manual funcionando (marco de saída do cronograma). O dinheiro cai <strong>direto na conta do vendedor no provedor</strong>; a plataforma nunca guarda dinheiro nem dado de cartão.</p>
+<p><strong>Provedor primeiro: Mercado Pago</strong> (decisão 0.5 da Fase 0 — Carlos tem conta pessoal e não tem empresa; a aplicação sandbox “LicenseManager”, API de Orders, já existe desde 11/12/2026, com credenciais de teste e contas de teste vendedor/comprador). A camada de integração nasce atrás de uma interface de provedor, para um segundo provedor (ex.: Asaas) entrar depois sem redesenhar cobrança, webhook ou conciliação.</p>
+<h3 id="o-que-ja-existe-e-a-fase-4-reaproveita">O que já existe e a Fase 4 reaproveita<a class="headerlink" href="#o-que-ja-existe-e-a-fase-4-reaproveita" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Fatura e PDF:</strong> fotografia imutável, numeração mês/ano/documento/sequência, substituta ligada, PDF sob demanda (PDFsharp 6.2.4 MIT fixado) com espaço do Pix reservado e a regra de multa/juros declarada (F4).</li>
+<li><strong>Baixa com decomposição:</strong> a baixa já sabe abater juros → multa → principal (E3), estender a vigência só na quitação e reverter o estágio na leitura (E1). A baixa automática reusa esse caminho de produção — não cria um segundo.</li>
+<li><strong>Idempotência no banco:</strong> já existe índice único parcial (título, id da transação do provedor) desde a V012, esperando exatamente esta fase.</li>
+<li><strong>Criptografia:</strong> o padrão Data Protection já protege o segredo TOTP; credencial de provedor segue o mesmo padrão, com finalidade própria.</li>
+<li><strong>Jobs:</strong> Hangfire + <code>IScheduledJob</code> na VM de 951 MB — conferência periódica entra como job em lotes, sem varredura pesada.</li>
+<li><strong>API de Orders do Mercado Pago</strong> (documentação oficial consultada em 15/12/2026): cobrança Pix via <code>POST /v1/orders</code> com <code>external_reference</code> obrigatório (até 64 caracteres) e <code>expiration_time</code>; a resposta traz a string EMV do QR/copia-e-cola e, após o pagamento, o <code>e2e_id</code>. Webhook do tópico <code>orders</code> com assinatura secreta por aplicação/ambiente no cabeçalho <code>x-signature</code> (HMAC-SHA256); a notificação traz só o id do recurso — o detalhe é consultado na API. Em teste, order com valores predefinidos aprova sozinha, o que permite o marco de saída sem pagamento real.</li>
+</ul>
+<h3 id="fora-de-escopo-desta-fase">Fora de escopo desta fase<a class="headerlink" href="#fora-de-escopo-desta-fase" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Cartão, boleto e outros meios:</strong> só Pix. A interface de provedor não impede, mas nenhuma tela, teste ou promessa cobre outro meio.</li>
+<li><strong>Devolução de dinheiro pela plataforma:</strong> quem devolve Pix é o vendedor, na conta dele. A plataforma nunca movimenta dinheiro — mas, sabendo do estorno confirmado, reverte a baixa automaticamente (G6).</li>
+<li><strong>Portal do cliente final:</strong> continua futuro. O cliente final paga pelo QR/copia-e-cola dentro do PDF (F4 — sem link público).</li>
+<li><strong>Automação dos estágios 3 e 4:</strong> Fase 5. Pagamento reverte estágio na leitura como já acontece com a baixa manual; confirmação de estágio duro não muda.</li>
+<li><strong>Segundo provedor:</strong> interface preparada, integração só do Mercado Pago.</li>
+</ul>
+<blockquote>
+<p><strong>Como ler esta spec:</strong> é a <strong>versão final</strong>, com as decisões <strong>G1 a G7 fechadas por Carlos em 15/12/2026</strong>, revisadas uma por vez. G2, G3, G4 e G7 fecharam como proposto; <strong>G1, G5 e G6 fecharam com correção de Carlos</strong> (Pix só até o vencimento; tolerância de R$ 1,00; estorno reverte a baixa sozinho). A automação continua sendo <strong>job da plataforma para todos, sem interruptor do vendedor</strong> (F1); o que é do vendedor é a conta no provedor e as credenciais dela.</p>
+<p><strong>Contexto que não mudou:</strong> o LicenseManager é projeto pessoal, gratuito para quem usa, <strong>não lançado, sem cliente real vendendo e sem público-alvo escolhido</strong>. A única conta de provedor que existe é a sandbox pessoal de Carlos. E um risco novo desta fase: baixa automática errada estende licença de quem não pagou — por isso valor conferido, assinatura validada e repetição sem duplicar são requisitos, e divergência acima da tolerância de R$ 1,00 nunca baixa sozinha.</p>
+</blockquote>
+<h2 id="2-decisoes-da-fase-4-fechadas-g1-a-g7">2. Decisões da Fase 4 — fechadas (G1 a G7)<a class="headerlink" href="#2-decisoes-da-fase-4-fechadas-g1-a-g7" title="Permanent link">&para;</a></h2>
+<p>Sete decisões que mudam comportamento, tela ou teste, revisadas por Carlos <strong>uma por vez em 15/12/2026</strong>. A numeração continua a série: D foi a Fase 1, E a Fase 2, F a Fase 3, <strong>G é a Fase 4</strong>. <strong>7 de 7 decisões fechadas</strong> — G1, G5 e G6 com correção de Carlos sobre a proposta.</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Decisão</th>
+<th>Classe</th>
+<th>Decisão fechada (15/12/2026)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>G1</strong></td>
+<td>Valor e validade do Pix: o QR nasce com que valor e expira quando, se o título vencer e os encargos entrarem?</td>
+<td>Plataforma</td>
+<td><strong>Correção de Carlos:</strong> Pix válido só até o vencimento; depois, sem Pix — acerto manual com encargos</td>
+</tr>
+<tr>
+<td><strong>G2</strong></td>
+<td>Quando a cobrança Pix é criada — e o que acontece se o provedor falhar?</td>
+<td>Plataforma</td>
+<td>Junto com a fatura; falha não bloqueia fatura nem aviso, job tenta de novo</td>
+</tr>
+<tr>
+<td><strong>G3</strong></td>
+<td>Como o vendedor entrega as credenciais do provedor à plataforma?</td>
+<td>Plataforma (UX) + vendedor fornece</td>
+<td>Vendedor cola token e segredo do webhook em tela só do Administrador; criptografado, nunca exibido</td>
+</tr>
+<tr>
+<td><strong>G4</strong></td>
+<td>Quem manda na confirmação do pagamento: webhook ou consulta periódica?</td>
+<td>Plataforma</td>
+<td>Webhook é o caminho normal; conferência periódica é reserva; consulta manual na tela</td>
+</tr>
+<tr>
+<td><strong>G5</strong></td>
+<td>Pagamento que não casa (valor menor/maior, duplicado, título cancelado): baixa sozinho ou espera o vendedor?</td>
+<td>Plataforma</td>
+<td><strong>Correção de Carlos:</strong> diferença de até R$ 1,00 (para menos ou para mais) baixa automático; acima disso, fila manual</td>
+</tr>
+<tr>
+<td><strong>G6</strong></td>
+<td>Estorno/devolução do Pix: a plataforma devolve, reverte a baixa sozinha, ou só registra?</td>
+<td>Plataforma</td>
+<td><strong>Correção de Carlos:</strong> estorno confirmado reverte a baixa automaticamente; plataforma nunca movimenta dinheiro</td>
+</tr>
+<tr>
+<td><strong>G7</strong></td>
+<td>Teste e produção: como cada vendedor troca de ambiente sem misturar dinheiro de verdade com teste?</td>
+<td>Escolha do vendedor (conta) + plataforma (trava)</td>
+<td>Credenciais separadas por ambiente; produção só com token e segredo de produção cadastrados</td>
+</tr>
+</tbody>
+</table>
+<h3 id="g1-valor-e-validade-do-pix-quando-o-titulo-atrasa">G1 — Valor e validade do Pix quando o título atrasa<a class="headerlink" href="#g1-valor-e-validade-do-pix-quando-o-titulo-atrasa" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> Situação: na F4 ficou fechado que a fatura declara multa e juros e o cálculo é feito na hora do pagamento pelo banco/provedor — verdade para boleto. No Pix do Mercado Pago, porém, <strong>o valor do QR é fixo na criação da cobrança</strong>: quem paga, paga aquele valor exato. Título de R$ 270,00 vencendo em 10/02/2027, pago em 20/02, deve R$ 277,20 (multa R$ 5,40 + juros R$ 1,80). Se o QR nasceu em 31/01 com R$ 270,00 e continua válido, o cliente paga R$ 270,00 e sobram R$ 7,20 de divergência — todo mês, para todo atrasado.</p>
+<ul>
+<li><strong>Opção A — QR único com o valor do título, validade longa:</strong> simples, mas pagamento atrasado sempre diverge e cai na fila manual (G5) ou perdoa encargos sem ninguém decidir.</li>
+<li><strong>Opção B — reemitir a cobrança a cada marco de aviso, com o total atualizado (proposta original, não escolhida):</strong> o aviso de 11/02 (vencido) traria QR novo de R$ 275,49, e o de antes da suspensão, o total daquele dia.</li>
+<li><strong>Opção C — QR expira no vencimento (escolha de Carlos):</strong> “o Pix só tem validade até o vencimento; depois do vencimento, sem Pix (acerto manual)”.</li>
+</ul>
+<blockquote>
+<p><strong>Decisão fechada — correção de Carlos</strong> <strong>Opção C:</strong> a cobrança Pix nasce pelo valor do título com <strong>validade só até o vencimento</strong> (expira no fim do dia do vencimento, America/Sao_Paulo). <strong>Depois do vencimento não há Pix nem reemissão</strong>: o acerto do título vencido, com multa e juros, é manual (baixa manual ou renegociação — e a fatura substituta da renegociação, com vencimento futuro, nasce com Pix novo válido até o vencimento dela). Nos avisos de vencido/tolerância/antes da suspensão e em PDF baixado após o vencimento, o espaço do Pix <strong>não mostra QR nem copia-e-cola pagável</strong>: mostra que o Pix expirou no vencimento, o total atualizado com encargos e que o acerto é com o vendedor. Fatura emitida sob demanda para título já vencido também sai sem Pix. A regra declarada de multa/juros continua impressa (F4).</p>
+</blockquote>
+<h3 id="g2-quando-a-cobranca-nasce-e-se-o-provedor-estiver-fora-do-ar">G2 — Quando a cobrança nasce, e se o provedor estiver fora do ar<a class="headerlink" href="#g2-quando-a-cobranca-nasce-e-se-o-provedor-estiver-fora-do-ar" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> Situação: a issue #298 pede a cobrança “ao gerar a fatura”. Mas gerar fatura é transação no banco da plataforma e criar cobrança é chamada de rede ao provedor — se o Mercado Pago estiver fora do ar às 00:30, o job da Fase 3 não pode travar título, fatura e aviso de todo mundo por causa disso. E vendedor sem credencial cadastrada simplesmente não tem Pix (critério da issue #297: fatura sai sem Pix, baixa manual).</p>
+<p><strong>Exemplo:</strong> em 31/01/2027 nascem título e fatura de fevereiro (R$ 270,00). O provedor responde erro. O aviso de 05/02 sai com o PDF <strong>sem</strong> QR — ou espera? Se a cobrança é tentada de novo pelo job no dia seguinte e nasce em 01/02, o aviso de 05/02 já leva o QR.</p>
+<ul>
+<li><strong>Opção A — tudo ou nada:</strong> sem cobrança, sem fatura/aviso. Um provedor fora do ar vira cobrança parada para todos.</li>
+<li><strong>Opção B — cobrança é passo separado e repetível:</strong> título e fatura nascem como hoje; a criação da cobrança é registrada como pendente e tentada de novo pelo job até conseguir ou até o título sair do caminho (pago/cancelado/renegociado). Aviso que sair antes leva PDF sem QR, com a falha na trilha e visível na tela.</li>
+<li><strong>Opção C — cobrança só sob demanda:</strong> vendedor clica para gerar o Pix de cada fatura. Volta o toque manual que a Fase 3 eliminou.</li>
+</ul>
+<blockquote>
+<p><strong>Decisão fechada — como proposto</strong> <strong>Opção B:</strong> cobrança criada junto com a fatura quando há credencial ativa, como passo separado e repetível sem duplicar (referência própria por título), com nova tentativa automática enquanto o título não venceu. Falha do provedor nunca bloqueia título, fatura ou aviso; fica registrada e visível. Sem credencial, fatura sai sem Pix e nada é tentado.</p>
+</blockquote>
+<h3 id="g3-como-o-vendedor-entrega-as-credenciais">G3 — Como o vendedor entrega as credenciais<a class="headerlink" href="#g3-como-o-vendedor-entrega-as-credenciais" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma (experiência e segurança); as credenciais são do vendedor, da conta dele.</strong> Situação: para cobrar na conta do vendedor, a plataforma precisa do Access Token da aplicação dele no Mercado Pago e do segredo do webhook. É uma chave que movimenta dinheiro na conta dele — o cuidado é o mesmo de senha: criptografada em repouso, nunca exibida de volta, nunca em log, nunca em resposta de API (critério da issue #297).</p>
+<p><strong>Exemplo:</strong> vendedor cria a aplicação no painel do Mercado Pago (como Carlos fez na sandbox), copia o Access Token e cola numa tela “Provedor Pix” do LicenseManager, visível só para AdministradorCliente. A plataforma testa a conexão na hora (consulta à API), guarda criptografado e daí em diante só mostra “credencial ativa desde 15/12, ambiente teste” — o valor nunca volta para a tela. Trocar a credencial é colar outra por cima; a antiga deixa de valer.</p>
+<ul>
+<li><strong>Opção A — vendedor cola token e segredo:</strong> funciona com qualquer provedor, sem cadastro de plataforma no provedor. O vendedor precisa seguir um passo a passo no painel dele.</li>
+<li><strong>Opção B — “Conectar com Mercado Pago” (OAuth):</strong> experiência melhor, mas exige a plataforma virar aplicação integradora aprovada, com fluxo de autorização e renovação de token — projeto dentro do projeto, sem cliente real ainda.</li>
+</ul>
+<blockquote>
+<p><strong>Decisão fechada — como proposto</strong> <strong>Opção A nesta fase:</strong> colar token + segredo do webhook, tela só do AdministradorCliente, teste de conexão ao salvar, armazenamento criptografado (Data Protection, finalidade própria), nunca exibido/logado/devolvido. OAuth fica como evolução quando houver vendedor real pedindo. A tela mostra a URL do webhook da plataforma para o vendedor cadastrar no painel dele, com o passo a passo.</p>
+</blockquote>
+<h3 id="g4-webhook-manda-conferencia-e-reserva">G4 — Webhook manda, conferência é reserva<a class="headerlink" href="#g4-webhook-manda-conferencia-e-reserva" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> Situação: há dois jeitos de saber que o Pix foi pago — o provedor avisar (webhook, segundos) ou a plataforma perguntar de tempos em tempos (conferência, 4.6). Webhook pode se perder (deploy, queda, URL errada no painel do vendedor); pergunta periódica sozinha deixaria o cliente esperando a licença liberar.</p>
+<p><strong>Exemplo:</strong> cliente paga R$ 270,00 às 10:00 de 10/02/2027. Com webhook, a baixa entra em segundos e a vigência estende na hora (critério da issue #300). Se o webhook se perder, a conferência da noite encontra a cobrança paga e baixa igual — sem duplicar, porque a trava contra duplicar é a mesma (índice título+transação).</p>
+<ul>
+<li><strong>Opção A — só webhook:</strong> rápido, mas pagamento com webhook perdido só aparece quando alguém reclamar.</li>
+<li><strong>Opção B — webhook + conferência periódica de reserva:</strong> a issue #301 já pede isso; a conferência consulta as cobranças abertas recentes de cada vendedor e concilia o que o webhook não trouxe.</li>
+<li><strong>Opção C — só conferência frequente:</strong> simples de operar, mas “pagou e não liberou” vira o comportamento normal por minutos/horas.</li>
+</ul>
+<blockquote>
+<p><strong>Decisão fechada — como proposto</strong> <strong>Opção B:</strong> webhook validado (assinatura + consulta ao provedor antes de qualquer efeito) é o caminho normal; job de conferência (diário, em lotes, respeitando a VM) é a reserva; e um botão “consultar agora” na tela para o vendedor forçar a consulta de uma cobrança. Os três caminhos deságuam na mesma rotina de conciliação, que pode repetir sem duplicar baixa.</p>
+</blockquote>
+<h3 id="g5-pagamento-que-nao-casa-tolerancia-de-r-100">G5 — Pagamento que não casa: tolerância de R$ 1,00<a class="headerlink" href="#g5-pagamento-que-nao-casa-tolerancia-de-r-100" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> Situação: nem todo Pix que entra é o pagamento certo do título certo. Valor menor (pagou o QR antigo), valor maior (pagou duas vezes ou errou), duplicado (webhook repetido ou pagamento repetido), título já cancelado/renegociado/baixado à mão. Baixar automático no escuro estende licença sem o valor certo; ignorar some com dinheiro do vendedor.</p>
+<p><strong>Exemplo:</strong> título de R$ 270,00 vencido, total atualizado R$ 277,20. Entra Pix de R$ 270,00 (QR antigo). Isso está bem acima de uma diferença pequena: vai para a fila manual. Já uma diferença de centavos — pagou R$ 269,90 ou R$ 270,50 numa cobrança de R$ 270,00 — não vale uma ida à fila.</p>
+<ul>
+<li><strong>Opção A — só valor exato baixa automático (proposta original, não escolhida):</strong> todo o resto iria à fila de conciliação manual (4.7).</li>
+<li><strong>Opção B — valor menor baixa parcial automático; maior/duplicado/cancelado vão à fila:</strong> menos fila, mas a plataforma decide sozinha que pagamento menor era daquele título.</li>
+<li><strong>Opção C — tolerância pequena (escolha de Carlos, com o valor dele):</strong> “aceita diferença pequena e baixa” — <strong>até R$ 1,00, para menos ou para mais</strong>.</li>
+</ul>
+<blockquote>
+<p><strong>Decisão fechada — correção de Carlos</strong> <strong>Tolerância de até R$ 1,00, para menos ou para mais:</strong> cobrança de R$ 270,00 paga com R$ 269,90 ou R$ 270,50 <strong>baixa automático e quita o título</strong> — a baixa registra o valor realmente recebido com a decomposição juros → multa → principal (E3), a diferença é registrada na trilha e o saldo fecha (diferença absorvida, sem saldo residual nem crédito). Pagamento de R$ 268,99 (diferença de R$ 1,01) ou qualquer divergência maior entra na fila manual com as ações da issue #302, sem estender vigência e sem sumir — dinheiro recebido sempre aparece em algum lugar da tela do vendedor. Duplicado e Pix de título cancelado/renegociado/já baixado vão à fila independente do valor.</p>
+</blockquote>
+<h3 id="g6-estorno-e-devolucao-a-plataforma-nao-movimenta-dinheiro">G6 — Estorno e devolução: a plataforma não movimenta dinheiro<a class="headerlink" href="#g6-estorno-e-devolucao-a-plataforma-nao-movimenta-dinheiro" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: decisão da plataforma.</strong> Situação: Pix pago pode ser devolvido — vendedor devolve pelo painel dele, ou há contestação. O dinheiro sai da conta do vendedor, não da plataforma (que nunca o guardou). A pergunta é o que a plataforma faz com a baixa e a vigência quando isso acontece: reverter sozinha pode suspender um cliente que está em conversa com o vendedor; não fazer nada deixa licença estendida por pagamento que voltou.</p>
+<p><strong>Exemplo:</strong> cliente pagou R$ 270,00 em 10/02/2027, vigência estendeu até 18/03. Em 15/02 o vendedor devolve o Pix (cobrou errado). O provedor avisa o estorno. Se a plataforma reverte a baixa na hora, a vigência volta e a régua retoma de onde estava; se só registra, o vendedor confirma a reversão na tela de conciliação quando resolver com o cliente.</p>
+<ul>
+<li><strong>Opção A — só registra e põe na fila; vendedor confirma a reversão (proposta original, não escolhida).</strong></li>
+<li><strong>Opção B — reverte a baixa automaticamente ao saber do estorno (escolha de Carlos):</strong> “reverte a baixa sozinho” — vigência e régua recalculam na hora.</li>
+<li><strong>Opção C — plataforma também devolve o dinheiro via API:</strong> fora de escopo — movimentar dinheiro do vendedor é outro nível de responsabilidade e permissão.</li>
+</ul>
+<blockquote>
+<p><strong>Decisão fechada — correção de Carlos</strong> <strong>Opção B:</strong> estorno/devolução <strong>confirmado pelo provedor</strong> (webhook validado ou conferência, com consulta ao provedor antes do efeito) <strong>reverte a baixa automaticamente</strong>, reusando o estorno de baixa que já existe: lançamento de estorno, vigência e estágio recalculados na leitura. O fato fica registrado na trilha e visível ao vendedor na fila de conciliação como item já revertido — ele fica sabendo pelo registro, sem precisar clicar. A plataforma nunca devolve nem movimenta dinheiro; quem devolve é o vendedor, na conta dele.</p>
+</blockquote>
+<h3 id="g7-teste-e-producao-sem-misturar">G7 — Teste e produção sem misturar<a class="headerlink" href="#g7-teste-e-producao-sem-misturar" title="Permanent link">&para;</a></h3>
+<p><strong>Classe: escolha do vendedor (qual conta/ambiente ele usa) com trava da plataforma.</strong> Situação: cada vendedor tem, no provedor, credenciais de teste e de produção separadas — e segredo de webhook por ambiente. Cobrança de teste não recebe dinheiro de verdade; cobrança de produção com token de teste não nasce. Misturar os dois é o erro clássico: fatura real com QR de mentira, ou teste baixando título de verdade.</p>
+<p><strong>Exemplo:</strong> Carlos valida o marco de saída na sandbox dele (ambiente teste). Um vendedor futuro cadastra primeiro o token de teste, vê o QR nascer na fatura de um contrato de teste, depois cadastra token e segredo de produção e vira a chave do ambiente na conta dele. A partir daí, cobrança nova nasce em produção; cobrança de teste antiga continua marcada como teste e nunca baixa título.</p>
+<ul>
+<li><strong>Opção A — um ambiente por vendedor, chave na tela:</strong> credenciais de teste e produção guardadas separadas; o ambiente ativo é um só, trocado pelo AdministradorCliente, com trilha.</li>
+<li><strong>Opção B — ambiente por contrato:</strong> flexível, mas multiplica o jeito de errar.</li>
+<li><strong>Opção C — plataforma inteira em teste até “lançar”:</strong> simples hoje (sem cliente real), mas prende o primeiro vendedor real a uma virada global.</li>
+</ul>
+<blockquote>
+<p><strong>Decisão fechada — como proposto</strong> <strong>Opção A:</strong> ambiente é da conta do vendedor, um ativo por vez (teste <strong>ou</strong> produção), credenciais separadas por ambiente, troca só pelo AdministradorCliente com trilha e aviso claro na tela (“ambiente de teste — cobranças não recebem dinheiro de verdade”). Produção só ativa com token e segredo de produção cadastrados e conexão testada com sucesso.</p>
+</blockquote>
+<h2 id="3-requisitos-por-tarefa">3. Requisitos por tarefa<a class="headerlink" href="#3-requisitos-por-tarefa" title="Permanent link">&para;</a></h2>
+<p>Cada requisito amarra a tarefa do cronograma e o critério de aceite da issue, citado como está. “Aceite” é o que precisa ser verdade em tela ou em teste. Valores, prazos e marcos vêm das regras já fechadas (E3, F1–F3) e das decisões G1–G7 fechadas em 15/12/2026 — nenhuma constante nova espalhada pelo código.</p>
+<h3 id="41-camada-de-integracao-com-o-provedor-issue-296">4.1 — Camada de integração com o provedor (issue #296)<a class="headerlink" href="#41-camada-de-integracao-com-o-provedor-issue-296" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Cobrança de teste criada e consultada pela API do provedor a partir do LicenseManager.”</p>
+<ul>
+<li>Interface de provedor na camada de aplicação (criar cobrança, consultar cobrança, cancelar cobrança, validar assinatura de webhook), com implementação Mercado Pago (API de Orders) atrás dela. Nenhum tipo do provedor vaza para domínio, tela ou teste de regra.</li>
+<li>Ambientes de teste e produção separados na configuração da credencial (G7); a mesma chamada muda só pela credencial usada.</li>
+<li>Chamadas com timeout, chave de idempotência (repetir a chamada sem duplicar a cobrança) do provedor e erro traduzido para linguagem da plataforma — falha de rede/provedor nunca vira exceção crua na tela nem derruba job.</li>
+<li>Referência própria da plataforma em toda cobrança (<code>external_reference</code>), ligando provedor ↔ título/fatura sem depender de texto livre.</li>
+</ul>
+<h3 id="42-credenciais-do-vendedor-criptografadas-issue-297">4.2 — Credenciais do vendedor criptografadas (issue #297)<a class="headerlink" href="#42-credenciais-do-vendedor-criptografadas-issue-297" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Nenhuma credencial aparece em tela, log ou resposta de API; sem credencial ativa, a fatura sai sem Pix e a baixa volta a ser manual.”</p>
+<ul>
+<li>Access Token e segredo do webhook por vendedor e por ambiente, criptografados em repouso (Data Protection, finalidade própria), separados por conta — credencial de um vendedor nunca é usada em cobrança de outro.</li>
+<li>Salvar, substituir e remover credencial só pelo AdministradorCliente, com teste de conexão ao salvar e trilha de quem/quando (sem o valor).</li>
+<li>Nenhuma tela, log, resposta de API ou trilha contém o valor da credencial — só estado (ativa/inativa, ambiente, desde quando).</li>
+<li>Sem credencial ativa: fatura e avisos saem sem Pix, baixa continua manual, e nada quebra (G2).</li>
+</ul>
+<h3 id="43-cobranca-pix-ao-gerar-a-fatura-issue-298">4.3 — Cobrança Pix ao gerar a fatura (issue #298)<a class="headerlink" href="#43-cobranca-pix-ao-gerar-a-fatura-issue-298" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Fatura de teste exibe QR e copia e cola pagáveis na conta do vendedor — o dinheiro não passa pela plataforma, que não guarda dado de cartão.”</p>
+<ul>
+<li>Cobrança criada junto com a fatura (G2) pelo valor do título, <strong>válida só até o vencimento</strong> (G1), com referência e txid/identificador próprios, QR Code e copia-e-cola embutidos no PDF, no espaço reservado desde a 3.5.</li>
+<li>Uma cobrança por título, sem reemissão: vencido o título, o Pix expira e o acerto é manual (G1); cobrança de título pago, cancelado ou renegociado é cancelada/expirada e nunca aparece como pagável em PDF novo. Fatura substituta de renegociação, com vencimento futuro, nasce com Pix novo válido até o vencimento dela.</li>
+<li>PDF de aviso após o vencimento, ou baixado depois dele, <strong>não mostra QR nem copia-e-cola pagável</strong>: mostra o Pix expirado no vencimento, o total atualizado com encargos e o acerto manual com o vendedor (G1).</li>
+<li>Valor da cobrança fotografado com a composição que o gerou (principal/multa/juros), para a conferência da baixa (4.5) e da fila (4.7).</li>
+</ul>
+<h3 id="44-webhook-com-assinatura-e-repeticao-sem-duplicar-issue-299">4.4 — Webhook com assinatura e repetição sem duplicar (issue #299)<a class="headerlink" href="#44-webhook-com-assinatura-e-repeticao-sem-duplicar-issue-299" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “O mesmo evento enviado 2 vezes baixa o título 1 vez só; evento com assinatura inválida é rejeitado e registrado.”</p>
+<ul>
+<li>Endpoint público único de webhook por provedor — o <strong>único</strong> endpoint público novo da fase (a F4 continua valendo: sem link público de fatura). Sem sessão de usuário; a autenticação é a assinatura do provedor.</li>
+<li>Assinatura validada com o segredo do vendedor/ambiente dono da cobrança (HMAC-SHA256, cabeçalho <code>x-signature</code> no Mercado Pago), comparação em tempo constante. Assinatura inválida: rejeitado, registrado na trilha/log de segurança, nenhuma baixa.</li>
+<li>Notificação traz só o id do recurso: o detalhe (valor, status, pagador) é consultado na API do provedor com a credencial do vendedor antes de qualquer efeito — nunca confiar no corpo do webhook para valor.</li>
+<li>Repetir sem duplicar, em duas camadas: evento repetido não reprocessa; baixa repetida é barrada pelo índice (título, id da transação do provedor) que existe desde a V012.</li>
+<li>Resposta rápida ao provedor e processamento sem travar a requisição além do necessário; erro interno não vira baixa parcial.</li>
+</ul>
+<h3 id="45-baixa-automatica-a-partir-do-webhook-issue-300">4.5 — Baixa automática a partir do webhook (issue #300)<a class="headerlink" href="#45-baixa-automatica-a-partir-do-webhook-issue-300" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Pagamento de teste confirmado aparece como baixa em segundos, com a vigência estendida em 1 período e a origem ‘automática’ na trilha.”</p>
+<ul>
+<li>Pagamento confirmado e valor conferido com tolerância de até R$ 1,00 para menos ou para mais (G5): baixa registrada pelo mesmo caminho da baixa manual, pelo valor realmente recebido, com decomposição juros → multa → principal (E3), diferença registrada na trilha e saldo fechado, forma de recebimento Pix automático, id da transação do provedor e origem automática na trilha.</li>
+<li>Quitação estende a vigência em exatamente 1 período pela política do contrato (0.2) e reverte o estágio na leitura (E1) — suspensão cai sem clique.</li>
+<li>Valor divergente além de R$ 1,00 não baixa: vai para a fila de conciliação (4.7) com o motivo (G5). Estorno confirmado depois reverte a baixa automaticamente (G6).</li>
+<li>Baixa automática nunca acontece em ambiente de teste sobre título de produção, nem o contrário (G7).</li>
+</ul>
+<h3 id="46-conferencia-periodica-com-o-provedor-issue-301">4.6 — Conferência periódica com o provedor (issue #301)<a class="headerlink" href="#46-conferencia-periodica-com-o-provedor-issue-301" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Pagamento feito com o webhook desligado em teste é conciliado pela conferência, sem baixa duplicada.”</p>
+<ul>
+<li>Job diário (padrão Hangfire, lotes, VM de 951 MB) consulta as cobranças abertas recentes de cada vendedor com credencial ativa e concilia pela mesma rotina do webhook (G4), inclusive detectando estorno e revertendo a baixa (G6).</li>
+<li>Cobrança expirada/cancelada no provedor é marcada como tal; cobrança paga sem webhook baixa igual; nada duplica. Cobrança vencida sem pagamento expira — sem reemissão (G1).</li>
+<li>Falha de um vendedor/provedor não bloqueia os outros; resultado do job registrado.</li>
+</ul>
+<h3 id="47-tela-de-conciliacao-manual-issue-302">4.7 — Tela de conciliação manual (issue #302)<a class="headerlink" href="#47-tela-de-conciliacao-manual-issue-302" title="Permanent link">&para;</a></h3>
+<p><strong>Critério da issue:</strong> “Cada divergência lista as ações possíveis com registro na trilha: vincular ao título certo, baixar parcial mantendo o saldo, virar crédito para o título seguinte ou devolver e cancelar a baixa. Baixa parcial não estende a licença até o saldo quitar ou haver acordo registrado.”</p>
+<ul>
+<li>Fila de divergências do vendedor: sem referência, valor menor, valor maior, duplicado, Pix de título cancelado/renegociado/já baixado — e o estorno (G6) como item já revertido automaticamente, para o vendedor ver — cada item com valor, data, pagador quando o provedor informa, cobrança e título relacionados.</li>
+<li>Ações por item, com papéis D7 e trilha de quem/quando/motivo: vincular ao título certo, baixar parcial mantendo saldo, registrar crédito para o título seguinte, marcar como devolvido/cancelar a baixa.</li>
+<li>Baixa parcial não estende vigência até o saldo quitar ou haver acordo (renegociação) registrado — regra que já vale desde a Fase 1.</li>
+<li>Item resolvido sai da fila e continua consultável no histórico; dinheiro recebido nunca some da tela sem resolução registrada.</li>
+</ul>
+<h2 id="4-desenho">4. Desenho<a class="headerlink" href="#4-desenho" title="Permanent link">&para;</a></h2>
+<h3 id="41-camada-de-provedor">4.1 Camada de provedor<a class="headerlink" href="#41-camada-de-provedor" title="Permanent link">&para;</a></h3>
+<p>Interface na aplicação com operações mínimas — criar cobrança, consultar, cancelar, validar assinatura — e implementação Mercado Pago usando a API de Orders (<code>POST /v1/orders</code>, consulta por id, cancelamento), com <code>external_reference</code> próprio (até 64 caracteres) e <code>expiration_time</code> no fim do dia do vencimento (G1). HTTP com timeout e chave de idempotência (repetir a chamada sem duplicar a cobrança); erros do provedor traduzidos. Teste de regra usa dublê do provedor; o caminho real é provado na sandbox (marco de saída), nunca com dinheiro de verdade em CI.</p>
+<h3 id="42-credenciais">4.2 Credenciais<a class="headerlink" href="#42-credenciais" title="Permanent link">&para;</a></h3>
+<p>Tabela de credencial por vendedor e ambiente: token e segredo do webhook criptografados com Data Protection (finalidade própria, mesmo padrão do TOTP), estado, quem cadastrou e quando. Descriptografia só no momento da chamada/validacão, em memória, sem log. A chave de proteção continua sendo a da plataforma — backup da chave é pré-requisito operacional já conhecido (se a chave se perde, credencial e TOTP ficam ilegíveis e o vendedor recadastra).</p>
+<h3 id="43-cobranca-ciclo-de-vida">4.3 Cobrança: ciclo de vida<a class="headerlink" href="#43-cobranca-ciclo-de-vida" title="Permanent link">&para;</a></h3>
+<p>Tabela de cobrança ligada a título e fatura: referência própria, id no provedor, txid/identificador, valor e composição fotografados, QR/copia-e-cola, validade até o vencimento, estado (pendente, paga, expirada, cancelada, divergente), ambiente e trilha. Uma cobrança por título, sem reemissão após o vencimento (G1). O PDF embute QR/copia-e-cola no espaço reservado enquanto o Pix está válido; após o vencimento, o espaço mostra o Pix expirado, o total atualizado com encargos e o acerto manual — nunca QR morto como se fosse pagável.</p>
+<h3 id="44-webhook-e-conciliacao">4.4 Webhook e conciliação<a class="headerlink" href="#44-webhook-e-conciliacao" title="Permanent link">&para;</a></h3>
+<p>Endpoint público de webhook valida assinatura com o segredo do dono da cobrança, registra o evento (evento repetido não reprocessa) e dispara a rotina de conciliação: consulta o recurso no provedor, confere valor e estado, e decide — baixa automática (valor exato ou dentro da tolerância de R$ 1,00, G5), reversão automática de baixa (estorno confirmado, G6), fila manual (divergência maior) ou nada (evento sem pagamento). Conferência periódica (4.6) e botão de consulta chamam a mesma rotina. A baixa usa o caminho existente, com id da transação do provedor gravado — o índice único da V012 é a última trava contra duplicidade.</p>
+<h3 id="45-migracao-aditiva-proposta-v026">4.5 Migração aditiva proposta (V026)<a class="headerlink" href="#45-migracao-aditiva-proposta-v026" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Tabela <code>credencial_provedor</code>: vendedor, provedor, ambiente (teste/produção), token e segredo criptografados, estado, criado/atualizado por e em. Unicidade (vendedor, provedor, ambiente).</li>
+<li>Tabela <code>cobranca_pix</code>: vendedor, título, fatura, referência, id do provedor, txid, valor/composição fotografados, copia-e-cola, validade, estado, ambiente. Unicidade da referência; uma cobrança por título.</li>
+<li>Tabela <code>evento_provedor</code>: webhook/conferência recebidos, assinatura válida ou não, resultado da conciliação — idempotência e auditoria.</li>
+<li>Fila de conciliação como estado/registro próprio ligado à cobrança e ao título, com resolução e trilha.</li>
+<li>Aditiva, com rollback documentado, sem tocar licença, contrato, título, fatura ou baixa existentes. Numeração V026 é proposta — confirmar a próxima livre na implementação (V025 foi a última da Fase 3).</li>
+</ul>
+<h3 id="46-endpoints-e-telas">4.6 Endpoints e telas<a class="headerlink" href="#46-endpoints-e-telas" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Vendedor (papéis D7, módulo desligado = 404 sem vazar): tela <strong>Provedor Pix</strong> (credenciais por ambiente, teste de conexão, URL do webhook e passo a passo — só AdministradorCliente), cobrança vigente no detalhe da fatura/título com consulta manual, tela <strong>Conciliação</strong> com a fila e as ações da 4.7.</li>
+<li>Público: <strong>só o webhook do provedor</strong>, autenticado por assinatura. Nenhum link público de fatura (F4).</li>
+<li>Financeiro ganha os itens Provedor Pix e Conciliação no menu, visíveis só com o módulo ligado.</li>
+</ul>
+<h3 id="47-trilha-de-auditoria">4.7 Trilha de auditoria<a class="headerlink" href="#47-trilha-de-auditoria" title="Permanent link">&para;</a></h3>
+<p>Eventos novos na trilha existente, com origem (automática/manual): credencial cadastrada/substituída/removida e ambiente trocado (sem valores), cobrança criada/cancelada/expirada, webhook recebido/rejeitado, baixa automática (com a diferença quando dentro da tolerância), divergência registrada e resolvida, estorno detectado e baixa revertida automaticamente. Sem trilha, a tarefa não está pronta.</p>
+<h2 id="5-testes">5. Testes<a class="headerlink" href="#5-testes" title="Permanent link">&para;</a></h2>
+<p>Bateria T4.x com PostgreSQL real nos caminhos de produção, provedor por dublê fiel à API de Orders (respostas gravadas da documentação/sandbox), asserções tipadas, nenhum Skip nos testes-chave, datas determinísticas. CI nunca chama o provedor de verdade nem movimenta dinheiro; o ponta a ponta real é o marco de saída na sandbox de Carlos.</p>
+<table>
+<thead>
+<tr>
+<th>Teste</th>
+<th>Cobre</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>T4.1.1</strong></td>
+<td>Cobrança de teste criada e consultada pela camada de provedor (dublê), com referência própria; erro do provedor traduzido sem derrubar o chamador (issue #296).</td>
+</tr>
+<tr>
+<td><strong>T4.2.1</strong></td>
+<td>Credencial salva criptografada e nunca devolvida em tela/API/log; isolamento entre vendedores; sem credencial, fatura sem Pix e baixa manual (issue #297).</td>
+</tr>
+<tr>
+<td><strong>T4.3.1</strong></td>
+<td>Fatura com QR e copia-e-cola válidos até o vencimento no PDF; após o vencimento, aviso/PDF sem QR pagável, com total atualizado e acerto manual; título pago/cancelado sem QR pagável (G1, issue #298).</td>
+</tr>
+<tr>
+<td><strong>T4.4.1</strong></td>
+<td>Mesmo webhook 2 vezes baixa 1 vez; assinatura inválida rejeitada e registrada; valor vem da consulta ao provedor, não do corpo do webhook (issue #299).</td>
+</tr>
+<tr>
+<td><strong>T4.5.1</strong></td>
+<td>Pagamento exato baixa com decomposição, estende 1 período, reverte estágio, origem automática na trilha; R$ 269,90 e R$ 270,50 numa cobrança de R$ 270,00 baixam e quitam com a diferença na trilha; R$ 268,99 não baixa e vai à fila (G5, issue #300). Estorno confirmado reverte a baixa e recalcula vigência/estágio (G6).</td>
+</tr>
+<tr>
+<td><strong>T4.6.1</strong></td>
+<td>Pagamento sem webhook é conciliado pela conferência, sem duplicar; falha de um vendedor não bloqueia os outros (issue #301).</td>
+</tr>
+<tr>
+<td><strong>T4.7.1</strong></td>
+<td>Cada divergência (menor, maior, duplicado, cancelado, estorno) entra na fila e cada ação resolve com trilha; baixa parcial não estende vigência (issue #302).</td>
+</tr>
+<tr>
+<td><strong>T4.8.1</strong></td>
+<td><strong>Marco de saída:</strong> na sandbox, fatura Pix de teste paga ponta a ponta — QR, pagamento, webhook, baixa, licença estendida — mais duplicidade forçada e divergência de valor forçada, provando repetição sem duplicar e fila manual.</td>
+</tr>
+</tbody>
+</table>
+<p>Módulo desligado e isolamento entre vendedores provados em cada endpoint novo; webhook é o único endpoint público e rejeita assinatura inválida; ambiente de teste nunca baixa título de produção (G7).</p>
+<h2 id="6-ambiguidades-e-conflitos-para-carlos-ver">6. Ambiguidades e conflitos para Carlos ver<a class="headerlink" href="#6-ambiguidades-e-conflitos-para-carlos-ver" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A1 — F4 × Pix de valor fixo: resolvida pela G1.</strong> “Cálculo na hora do pagamento pelo banco” vale para boleto; no Pix o valor do QR é fixo na criação. Carlos fechou: Pix válido só até o vencimento; depois, acerto manual com encargos — sem reemissão.</li>
+<li><strong>A2 — Pagador no Pix:</strong> a API pode exigir dados do pagador (e-mail do cliente final já existe desde a V001). Confirmar na implementação o mínimo exigido e não enviar dado além do necessário.</li>
+<li><strong>A3 — QR no PDF:</strong> gerar a imagem do QR a partir da string EMV exige biblioteca de QR leve, no mesmo espírito do PDFsharp fixado — escolher na 4.3 com licença verificada, sem dependência nativa pesada.</li>
+<li><strong>A4 — Webhook do vendedor:</strong> cada vendedor cadastra a URL da plataforma na aplicação dele e entrega o segredo (G3). Se ele errar a URL, a conferência (4.6) é a rede de proteção — e a tela precisa mostrar “último webhook recebido” para o erro aparecer.</li>
+<li><strong>A5 — Taxas do provedor:</strong> o valor que cai na conta do vendedor pode ser líquido de taxa. A baixa é pelo valor da cobrança (o que o cliente pagou), não pelo líquido — registrar a taxa quando o provedor informar, sem inventar.</li>
+<li><strong>A6 — Crédito para o título seguinte (4.7):</strong> a issue pede a ação; o desenho do crédito (onde guarda, como abate o próximo título) é detalhe da tarefa 4.7, sem virar conta-corrente do cliente final.</li>
+</ul>
+<h2 id="7-riscos-da-fase">7. Riscos da fase<a class="headerlink" href="#7-riscos-da-fase" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Baixa automática errada:</strong> estende licença sem pagamento certo. Mitigação: assinatura validada, valor consultado no provedor e conferido, trava contra duplicar no banco, divergência acima de R$ 1,00 na fila (G5).</li>
+<li><strong>Credencial vazada:</strong> token do vendedor movimenta dinheiro na conta dele. Mitigação: criptografia em repouso, nunca exibida/logada, tela só do Administrador, rotação por substituição (G3).</li>
+<li><strong>Webhook falso ou repetido:</strong> endpoint público é alvo. Mitigação: HMAC com segredo por vendedor/ambiente, comparação em tempo constante, repetição sem duplicar evento nem baixa, registro de rejeição. Estorno falso não reverte nada: a reversão automática (G6) só acontece com estorno confirmado na consulta ao provedor.</li>
+<li><strong>Provedor fora do ar ou mudando a API:</strong> cobrança e confirmação param. Mitigação: fatura/aviso não bloqueiam (G2), conferência de reserva (G4), interface isolando o provedor.</li>
+<li><strong>Ambiente trocado:</strong> QR de teste em fatura real, ou teste baixando título real. Mitigação: ambiente único por vendedor, trava de produção e marcação em toda cobrança (G7).</li>
+</ul>
+<h2 id="8-marco-de-saida-da-fase-4">8. Marco de saída da Fase 4<a class="headerlink" href="#8-marco-de-saida-da-fase-4" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>Marco de saída (cronograma)</strong> Pagar uma fatura Pix de teste ponta a ponta — QR, pagamento, webhook, baixa, licença estendida — e forçar uma duplicidade e uma divergência de valor para ver a repetição sem duplicar e a fila manual funcionando. Provado pelo T4.8.1 na sandbox do Mercado Pago, com trilha completa do ciclo.</p>
+</blockquote>
+<ul>
+<li>☑ Decisões G1 a G7 fechadas por Carlos em 15/12/2026, uma por vez, e registradas nesta spec</li>
+<li>☐ Requisitos 4.1 a 4.7 contra as issues #296 a #302, um PR por tarefa (ou grupo), merge de Carlos</li>
+<li>☐ Desenho entregue: camada de provedor (Mercado Pago primeiro), credenciais criptografadas, cobrança no PDF, webhook assinado que pode repetir sem duplicar, baixa automática, conferência de reserva, fila de conciliação, papéis D7</li>
+<li>☐ Bateria T4.x verde nos dois runs de CI, integração executando, nenhum Skip nos testes-chave</li>
+<li>☐ Dinheiro direto na conta do vendedor; plataforma sem guardar dinheiro nem dado de cartão</li>
+</ul>
+<h2 id="9-proximos-passos">9. Próximos passos<a class="headerlink" href="#9-proximos-passos" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Decisões <strong>G1 a G7</strong> revisadas e fechadas por Carlos em 15/12/2026 (G1, G5 e G6 com correção dele).</li>
+<li>Spec final subida para <code>docs/</code> do repositório (PR só de documentação).</li>
+<li>Implementação tarefa a tarefa (4.1 a 4.7), um PR por tarefa com <code>Close #número</code>, CI verde nos dois runs e merge de Carlos — ritmo das fases anteriores, começando só com o ok de Carlos. O marco de saída usa a sandbox já existente.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Voltar ao topo
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "Mais 1 nesta p\u00e1gina", "search.result.more.other": "Mais # nesta p\u00e1gina", "search.result.none": "Nenhum resultado encontrado", "search.result.one": "1 resultado encontrado", "search.result.other": "# resultados encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
