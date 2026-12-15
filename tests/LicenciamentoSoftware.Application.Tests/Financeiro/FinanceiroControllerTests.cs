@@ -6,6 +6,7 @@ using LicenciamentoSoftware.Application.Financeiro.Handlers;
 using LicenciamentoSoftware.Application.Financeiro.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace LicenciamentoSoftware.Application.Tests.Financeiro;
@@ -81,6 +82,15 @@ public class FinanceiroControllerTests
                 _uow),
             new TrocarAmbienteProvedorHandler(
                 _repo, _credenciais, _uow),
+            new ConferenciaProvedorService(
+                _repo, _credenciais,
+                Substitute.For<ICobrancaPixRepository>(),
+                Substitute.For<IEventoProvedorRepository>(),
+                _protetor, _provedor,
+                Substitute.For<IConciliacaoPixService>(),
+                () => _uow,
+                NullLogger<ConferenciaProvedorService>
+                    .Instance),
             _currentUser);
     }
 
@@ -527,6 +537,31 @@ public class FinanceiroControllerTests
                 new TrocarAmbienteProvedorRequest("producao"),
                 default))
             .Should().BeOfType<NotFoundResult>();
+    }
+
+    // 4.6/G4: "consultar agora" é do OperadorCliente
+    // (quem dá baixa, D7) e flag desligada responde
+    // 404 sem consultar provedor nenhum.
+    [Fact]
+    public async Task ConsultarPixFatura_FlagDesligada_404()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(
+                Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        (await _controller.ConsultarPixFatura(
+                Guid.NewGuid(), default))
+            .Should().BeOfType<NotFoundResult>();
+
+        var metodo = typeof(FinanceiroController)
+            .GetMethod(
+                nameof(FinanceiroController
+                    .ConsultarPixFatura))!;
+        var policy = metodo
+            .GetCustomAttributes(
+                typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        policy.Policy.Should().Be("OperadorCliente");
     }
 
     [Fact]

@@ -198,6 +198,14 @@ else
                                 @onclick="() => Reenviar(fatura)">
                             Reenviar por e-mail
                         </button>
+                        @if (fatura.PixEstado is "pendente" or "paga" or "divergente")
+                        {
+                            <button class="btn btn-outline-secondary btn-sm"
+                                    disabled="@(_acaoEmCurso == fatura.Id)"
+                                    @onclick="() => ConsultarPix(fatura)">
+                                Consultar Pix agora
+                            </button>
+                        }
                         <button class="btn btn-outline-secondary btn-sm"
                                 @onclick="() => EditarReferencia(fatura)">
                             Referência fiscal
@@ -306,6 +314,31 @@ else
             {
                 _erroAcao = erro ??
                     "Não foi possível reenviar a fatura.";
+            }
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _acaoEmCurso = null; }
+    }
+
+    private async Task ConsultarPix(FaturaResult fatura)
+    {
+        _acaoEmCurso = fatura.Id;
+        _mensagem = null;
+        _erroAcao = null;
+        try
+        {
+            var (sucesso, consulta, erro) =
+                await Service.ConsultarPixFaturaAsync(fatura.Id);
+            if (sucesso && consulta is not null)
+            {
+                _mensagem =
+                    $"Fatura {fatura.Numero}: {consulta.Descricao}";
+                await Recarregar();
+            }
+            else
+            {
+                _erroAcao = erro ??
+                    "Não foi possível consultar o provedor Pix.";
             }
         }
         catch { _erroAcao = "Erro ao conectar com o servidor."; }

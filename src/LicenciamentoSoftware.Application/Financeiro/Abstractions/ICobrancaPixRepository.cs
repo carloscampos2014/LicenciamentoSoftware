@@ -156,4 +156,25 @@ public interface ICobrancaPixRepository
             DateTime dataReferencia, Guid? depoisDeFaturaId,
             int tamanhoLote,
             CancellationToken ct = default);
+
+    /// <summary>
+    /// Lote de cobranças candidatas à conferência
+    /// periódica (tarefa 4.6, decisão G4) depois do
+    /// cursor: com id no provedor e dentro das
+    /// janelas recentes — pendente/expirada/cancelada
+    /// com validade de até 30 dias atrás (pagamento
+    /// sem webhook; expirada/cancelada só enquanto o
+    /// fato ainda não está na fila) e paga/divergente
+    /// atualizada há até 90 dias (detecção de
+    /// estorno, G6). Ordem de id da cobrança, sem
+    /// carregar a carteira inteira (VM de 951 MB).
+    /// Módulo desligado entra: o registro nunca é
+    /// bloqueado e o efeito espera na fila (4.5).
+    /// </summary>
+    Task<IReadOnlyList<LinhaCobrancaPix>>
+        ListarParaConferenciaAsync(
+            DateTime dataReferencia,
+            Guid? depoisDeCobrancaId,
+            int tamanhoLote,
+            CancellationToken ct = default);
 }
