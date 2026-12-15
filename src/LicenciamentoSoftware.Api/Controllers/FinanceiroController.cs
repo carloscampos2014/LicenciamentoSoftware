@@ -922,7 +922,7 @@ public sealed class FinanceiroController : ControllerBase
     private static readonly string[] ErroAmbienteInvalido =
         ["Ambiente inválido: use teste ou producao."];
 
-    private IActionResult AmbienteInvalido() =>
+    private UnprocessableEntityObjectResult AmbienteInvalido() =>
         UnprocessableEntity(new
         {
             Erros = ErroAmbienteInvalido,
