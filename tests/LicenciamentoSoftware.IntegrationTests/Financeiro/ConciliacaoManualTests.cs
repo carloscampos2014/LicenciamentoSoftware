@@ -118,11 +118,16 @@ public class ConciliacaoManualTests : IDisposable
         item.AcoesPossiveis.Should().Contain(
             AcoesConciliacao.Devolver);
 
-        var resolvido = await ResolverAsync(
+        var brutoDiag = await ResolverBrutoAsync(
             cenario, item.Id,
             AcoesConciliacao.BaixarParcial, null,
             "Cliente pagou a menos; saldo de R$ 1,01 " +
             "fica para cobrar.");
+        brutoDiag.Should().BeOfType<
+            ResolverConciliacaoResult.Invalido>(); // diag
+        var resolvido = brutoDiag.Should().BeOfType<
+            ResolverConciliacaoResult.Sucesso>()
+            .Subject.Item;
         resolvido.Estado.Should().Be("resolvida");
         resolvido.Resolucao.Should()
             .Be(AcoesConciliacao.BaixarParcial);
