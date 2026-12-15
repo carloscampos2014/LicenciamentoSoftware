@@ -43,6 +43,14 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
     private static readonly TimeSpan ValidadeMaxima =
         TimeSpan.FromHours(3600);
 
+    private static readonly Action<ILogger, string, string,
+        Exception?> _logFalhaRede =
+        LoggerMessage.Define<string, string>(
+            LogLevel.Warning,
+            new EventId(1, "ProvedorPix_FalhaRede"),
+            "Falha de rede ao chamar o provedor Pix "
+            + "({Metodo} {Caminho}).");
+
     private readonly HttpClient _http;
     private readonly IClock _relogio;
     private readonly ILogger<MercadoPagoProvedorPix> _log;
@@ -88,8 +96,7 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
     {
         var invalido = ValidarNovaCobranca(cobranca);
         if (invalido is not null)
-            return ResultadoProvedor<CobrancaProvedor>
-                .Falha(invalido);
+            return ResultadoProvedor.Falha<CobrancaProvedor>(invalido);
 
         var agora = new DateTimeOffset(
             _relogio.UtcNow, TimeSpan.Zero);
@@ -97,7 +104,7 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
         if (validade <= TimeSpan.Zero
             || validade > ValidadeMaxima)
         {
-            return ResultadoProvedor<CobrancaProvedor>.Falha(
+            return ResultadoProvedor.Falha<CobrancaProvedor>(
                 new ErroProvedor(
                     TipoErroProvedor.RequisicaoInvalida,
                     "Validade da cobrança fora do intervalo "
@@ -180,8 +187,8 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
             credencial, HttpMethod.Get, "users/me",
             null, null, cancellationToken);
         return resposta.Erro is null
-            ? ResultadoProvedor<bool>.Ok(true)
-            : ResultadoProvedor<bool>.Falha(resposta.Erro);
+            ? ResultadoProvedor.Ok(true)
+            : ResultadoProvedor.Falha<bool>(resposta.Erro);
     }
 
     public bool ValidarAssinaturaWebhook(
@@ -199,7 +206,7 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
         string? v1 = null;
         foreach (var parte in cabecalhoAssinatura.Split(','))
         {
-            var igual = parte.IndexOf('=');
+            var igual = parte.IndexOf('=', StringComparison.Ordinal);
             if (igual <= 0)
                 continue;
             var chave = parte[..igual].Trim();
@@ -243,18 +250,17 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
             credencial, metodo, caminho, corpo,
             chaveIdempotencia, cancellationToken);
         if (resposta.Erro is not null)
-            return ResultadoProvedor<CobrancaProvedor>
-                .Falha(resposta.Erro);
+            return ResultadoProvedor.Falha<CobrancaProvedor>(resposta.Erro);
 
         var cobranca = LerOrdem(resposta.Corpo!);
         return cobranca is null
-            ? ResultadoProvedor<CobrancaProvedor>.Falha(
+            ? ResultadoProvedor.Falha<CobrancaProvedor>(
                 new ErroProvedor(
                     TipoErroProvedor.RespostaInvalida,
                     "O provedor respondeu sem os dados da "
                     + "cobrança.",
                     resposta.CodigoHttp, null))
-            : ResultadoProvedor<CobrancaProvedor>.Ok(cobranca);
+            : ResultadoProvedor.Ok(cobranca);
     }
 
     private sealed record RespostaHttp(
@@ -336,11 +342,8 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
             }
             catch (HttpRequestException ex)
             {
-                _log.LogWarning(
-                    ex,
-                    "Falha de rede ao chamar o provedor Pix "
-                    + "({Metodo} {Caminho}).",
-                    metodo.Method, caminho);
+                _logFalhaRede(
+                    _log, metodo.Method, caminho, ex);
                 ultimoErro = new ErroProvedor(
                     TipoErroProvedor.ProvedorIndisponivel,
                     "Não foi possível falar com o provedor "
@@ -484,18 +487,18 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
         string? status, string? detalhe)
     {
         var texto = $"{status}/{detalhe}".ToLowerInvariant();
-        if (texto.Contains("refund")
-            || texto.Contains("charged_back")
-            || texto.Contains("chargeback"))
+        if (texto.Contains("refund", StringComparison.Ordinal)
+            || texto.Contains("charged_back", StringComparison.Ordinal)
+            || texto.Contains("chargeback", StringComparison.Ordinal))
             return EstadoCobrancaProvedor.Estornada;
-        if (texto.Contains("accredited")
+        if (texto.Contains("accredited", StringComparison.Ordinal)
             || status == "processed"
             || status == "approved"
             || status == "paid")
             return EstadoCobrancaProvedor.Paga;
-        if (texto.Contains("expired"))
+        if (texto.Contains("expired", StringComparison.Ordinal))
             return EstadoCobrancaProvedor.Expirada;
-        if (texto.Contains("cancel"))
+        if (texto.Contains("cancel", StringComparison.Ordinal))
             return EstadoCobrancaProvedor.Cancelada;
         if (status is "created" or "processing"
             or "action_required" or "pending"
@@ -525,7 +528,7 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
         }
         else if (string.IsNullOrWhiteSpace(
                      cobranca.EmailPagador)
-                 || !cobranca.EmailPagador.Contains('@'))
+                 || !cobranca.EmailPagador.Contains('@', StringComparison.Ordinal))
         {
             problema =
                 "E-mail do pagador é obrigatório para a "

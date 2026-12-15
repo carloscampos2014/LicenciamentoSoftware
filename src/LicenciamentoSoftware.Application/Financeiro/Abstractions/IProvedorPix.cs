@@ -118,11 +118,20 @@ public sealed record ResultadoProvedor<T>(
     ErroProvedor? Erro)
 {
     public bool Sucesso => Erro is null;
+}
 
-    public static ResultadoProvedor<T> Ok(T valor) =>
+/// <summary>
+/// Fábricas do <see cref="ResultadoProvedor{T}"/> fora
+/// do tipo genérico (CA1000: membro estático em tipo
+/// genérico exige repetir o parâmetro de tipo a cada
+/// chamada).
+/// </summary>
+public static class ResultadoProvedor
+{
+    public static ResultadoProvedor<T> Ok<T>(T valor) =>
         new(valor, null);
 
-    public static ResultadoProvedor<T> Falha(
+    public static ResultadoProvedor<T> Falha<T>(
         ErroProvedor erro) => new(default, erro);
 }
 

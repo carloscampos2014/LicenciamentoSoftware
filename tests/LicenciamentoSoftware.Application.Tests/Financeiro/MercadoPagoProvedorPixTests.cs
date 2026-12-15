@@ -380,8 +380,7 @@ public class MercadoPagoProvedorPixTests
     {
         private readonly List<PedidoCapturado> _pedidos = [];
 
-        public IReadOnlyList<PedidoCapturado> Pedidos =>
-            _pedidos;
+        public List<PedidoCapturado> Pedidos => _pedidos;
 
         public ProvedorDuble(
             Func<HttpRequestMessage, HttpResponseMessage>
