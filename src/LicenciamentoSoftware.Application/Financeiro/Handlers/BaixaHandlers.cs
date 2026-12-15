@@ -104,6 +104,62 @@ public static class RecalculoVigencia
         return fim;
     }
 
+    /// <summary>
+    /// Baixa que tira o atraso encerra o estágio aplicado
+    /// confirmado na mesma transação (decisões E1/E2,
+    /// tarefa 2.6): recalcula a régua já com o lançamento
+    /// gravado e, se o calculado caiu abaixo do
+    /// confirmado, encerra a confirmação com trilha.
+    /// Parcial que mantém o estágio não encerra nada.
+    /// Compartilhado pela baixa manual e pela automática
+    /// do Pix (tarefa 4.5) — um caminho só.
+    /// </summary>
+    internal static async Task
+        EncerrarConfirmacaoSeBaixaReverteuAsync(
+            IContratoRepository repo, IUnitOfWork uow,
+            Guid idCliente, Guid contratoId, Guid baixaId,
+            Guid? atorUsuarioId, string ator,
+            CancellationToken ct)
+    {
+        var dadosRegua = await repo
+            .ObterDadosReguaTransacaoAsync(
+                uow.Connection, uow.Transaction,
+                idCliente, contratoId, ct);
+        if (dadosRegua?.EstagioConfirmado is not { } confirmado)
+            return;
+        var referencia = ReguaInadimplencia.DataReferencia(
+            DateTimeOffset.UtcNow);
+        var calculado = ReguaInadimplencia.Calcular(
+            dadosRegua.StatusContrato,
+            dadosRegua.TitulosAbertos,
+            new PrazosRegua(
+                dadosRegua.DiasCarencia,
+                dadosRegua.DiasAteRestrito,
+                dadosRegua.DiasAteSuspensao,
+                dadosRegua.PrazoXDias,
+                dadosRegua.DiasAteCancelamento),
+            referencia);
+        if (calculado.Estagio >= confirmado)
+            return;
+        await repo.EncerrarConfirmacaoAtivaAsync(
+            uow.Connection, uow.Transaction, contratoId,
+            "baixa_reverteu_estagio", ct);
+        await repo.InserirEventoTrilhaAsync(
+            uow.Connection, uow.Transaction, contratoId,
+            "estagio_revertido_baixa",
+            $"Baixa reverteu o estágio aplicado {confirmado}: " +
+            $"estágio calculado agora é {calculado.Estagio} " +
+            $"({calculado.StatusFinanceiro}).",
+            atorUsuarioId,
+            JsonSerializer.Serialize(new
+            {
+                EstagioConfirmadoEncerrado = confirmado,
+                EstagioCalculado = calculado.Estagio,
+                BaixaId = baixaId,
+            }),
+            ator, ct);
+    }
+
     internal static string FormatarReais(long centavos)
     {
         var sinal = centavos < 0 ? "-" : string.Empty;
@@ -117,6 +173,7 @@ public static class RecalculoVigencia
     internal static string FormaTexto(string? forma) => forma switch
     {
         "pix_manual" => "Pix manual",
+        "pix_automatico" => "Pix automático",
         "transferencia" => "transferência",
         "boleto" => "boleto",
         "cartao" => "cartão",
@@ -276,49 +333,11 @@ public sealed class RegistrarBaixaHandler
                     command.IdUsuario, dadosDepois, ct);
             }
 
-            // Baixa que tira o atraso encerra o estágio aplicado
-            // confirmado na mesma transação (decisões E1/E2,
-            // tarefa 2.6): recalcula a régua já com o lançamento
-            // gravado e, se o calculado caiu abaixo do
-            // confirmado, encerra a confirmação com trilha.
-            // Parcial que mantém o estágio não encerra nada.
-            var dadosRegua = await _repo.ObterDadosReguaTransacaoAsync(
-                _uow.Connection, _uow.Transaction,
-                command.IdCliente, contrato.Id, ct);
-            if (dadosRegua?.EstagioConfirmado is { } confirmado)
-            {
-                var referencia = ReguaInadimplencia.DataReferencia(
-                    DateTimeOffset.UtcNow);
-                var calculado = ReguaInadimplencia.Calcular(
-                    dadosRegua.StatusContrato,
-                    dadosRegua.TitulosAbertos,
-                    new PrazosRegua(
-                        dadosRegua.DiasCarencia,
-                        dadosRegua.DiasAteRestrito,
-                        dadosRegua.DiasAteSuspensao,
-                        dadosRegua.PrazoXDias,
-                        dadosRegua.DiasAteCancelamento),
-                    referencia);
-                if (calculado.Estagio < confirmado)
-                {
-                    await _repo.EncerrarConfirmacaoAtivaAsync(
-                        _uow.Connection, _uow.Transaction, contrato.Id,
-                        "baixa_reverteu_estagio", ct);
-                    await _repo.InserirEventoTrilhaAsync(
-                        _uow.Connection, _uow.Transaction, contrato.Id,
-                        "estagio_revertido_baixa",
-                        $"Baixa reverteu o estágio aplicado {confirmado}: " +
-                        $"estágio calculado agora é {calculado.Estagio} " +
-                        $"({calculado.StatusFinanceiro}).",
-                        command.IdUsuario,
-                        JsonSerializer.Serialize(new
-                        {
-                            EstagioConfirmadoEncerrado = confirmado,
-                            EstagioCalculado = calculado.Estagio,
-                            BaixaId = baixaId,
-                        }), ct);
-                }
-            }
+            await RecalculoVigencia
+                .EncerrarConfirmacaoSeBaixaReverteuAsync(
+                    _repo, _uow, command.IdCliente,
+                    contrato.Id, baixaId, command.IdUsuario,
+                    "vendedor", ct);
 
             vigenciaFim = await RecalculoVigencia.RecalcularAsync(
                 _repo, _uow, contrato, command.IdUsuario, ct);
@@ -457,7 +476,12 @@ public sealed class EstornarBaixaHandler
                 estornoDeId: baixa.Id,
                 baixa.ValorJurosCentavos,
                 baixa.ValorMultaCentavos,
-                baixa.ValorPrincipalCentavos, ct);
+                baixa.ValorPrincipalCentavos,
+                // Baixa automática estornada à mão espelha
+                // transação e diferença absorvida (G5),
+                // para a decomposição continuar fechando.
+                baixa.IdTransacaoProvedor,
+                baixa.DiferencaToleranciaCentavos, ct);
 
             var dadosDepois = JsonSerializer.Serialize(new
             {

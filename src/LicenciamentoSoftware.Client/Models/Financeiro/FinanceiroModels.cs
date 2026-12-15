@@ -273,7 +273,10 @@ public sealed record GerarProximoTituloRequest(DateTime? Vencimento = null);
 /// Estorno tem valor negativo e aponta a baixa original. A
 /// decomposição (tarefa 2.2, decisão E3) diz quanto abateu de
 /// juros, multa e principal; null em lançamento anterior à
-/// Fase 2.
+/// Fase 2. Baixa automática do Pix (tarefa 4.5, decisão G5)
+/// traz forma "pix_automatico", origem "automatica", o id da
+/// transação do provedor e a diferença de tolerância
+/// absorvida (até R$ 1,00; zero no exato e no manual).
 /// </summary>
 public sealed record BaixaResult(
     Guid Id,
@@ -290,7 +293,9 @@ public sealed record BaixaResult(
     DateTime CriadoEm,
     long? ValorJurosCentavos = null,
     long? ValorMultaCentavos = null,
-    long? ValorPrincipalCentavos = null);
+    long? ValorPrincipalCentavos = null,
+    string? IdTransacaoProvedor = null,
+    long DiferencaToleranciaCentavos = 0);
 
 /// <summary>
 /// Baixa manual (D5): valor em centavos, forma da lista fechada

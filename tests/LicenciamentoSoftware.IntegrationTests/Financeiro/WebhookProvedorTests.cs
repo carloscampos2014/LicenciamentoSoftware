@@ -20,10 +20,10 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 /// provedor dublê — CI nunca chama o Mercado Pago
 /// nem movimenta dinheiro (Fase 4, tarefa 4.4,
 /// issue #299; decisão G4 fechada em 15/12/2026).
-/// Cobre T4.4.1 da spec na fronteira da tarefa:
-/// mesmo evento 2 vezes grava um registro e produz
-/// um efeito só (a baixa em si é a 4.5, sobre esta
-/// trava); assinatura inválida é rejeitada e
+/// Cobre T4.4.1 da spec: mesmo evento 2 vezes grava
+/// um registro e produz um efeito só — desde a 4.5 o
+/// efeito é a baixa automática, uma só; assinatura
+/// inválida é rejeitada e
 /// registrada sem efeito e sem bloquear a entrega
 /// legítima; valor e estado vêm da consulta ao
 /// provedor, nunca do corpo da notificação.
@@ -84,12 +84,12 @@ public class WebhookProvedorTests : IDisposable
 
     // T4.4.1 — webhook válido de pagamento: evento
     // registrado com o valor da consulta ao provedor,
-    // cobrança paga aguardando a baixa da 4.5,
-    // último webhook marcado. O mesmo evento de novo
-    // é duplicado: um registro, um efeito, nenhuma
-    // consulta nova — e nenhuma baixa ainda (4.5).
+    // cobrança paga e baixa automática da 4.5 na
+    // mesma transação, último webhook marcado. O
+    // mesmo evento de novo é duplicado: um registro,
+    // uma baixa, nenhuma consulta nova.
     [Fact]
-    public async Task T441_ValidoDuasVezes_UmEventoUmEfeito_SemBaixaAinda()
+    public async Task T441_ValidoDuasVezes_UmEventoUmaBaixa()
     {
         using var conn = Abrir();
         var cenario = await PrepararCobrancaAsync(conn);
@@ -113,7 +113,7 @@ public class WebhookProvedorTests : IDisposable
         eventos.Should().ContainSingle();
         eventos[0].AssinaturaValida.Should().BeTrue();
         eventos[0].Resultado.Should()
-            .Be("paga_aguardando_baixa");
+            .Be("baixa_automatica");
         eventos[0].ValorPagoCentavos.Should().Be(27_000);
         eventos[0].IdTransacaoProvedor.Should()
             .Be("transacao-falsa-1");
@@ -125,12 +125,12 @@ public class WebhookProvedorTests : IDisposable
             "webhook_provedor_recebido").Should().Be(1);
         UltimoWebhook(conn, cenario.Vendedor)
             .Should().NotBeNull();
-        // Fronteira 4.4: título ainda sem baixa — a
-        // baixa automática é a tarefa 4.5.
+        // Baixa automática (4.5): uma só, mesmo com o
+        // evento entregue duas vezes.
         conn.QuerySingle<int>(
             "SELECT COUNT(*) FROM baixa WHERE titulo_id = @Id",
             new { Id = cenario.Fatura.TituloId })
-            .Should().Be(0);
+            .Should().Be(1);
     }
 
     // Assinatura inválida: rejeitada, registrada,
@@ -174,7 +174,7 @@ public class WebhookProvedorTests : IDisposable
             && e.Motivo == "assinatura_invalida");
         eventos.Should().Contain(e =>
             e.AssinaturaValida
-            && e.Resultado == "paga_aguardando_baixa");
+            && e.Resultado == "baixa_automatica");
     }
 
     // Recurso desconhecido e notificação sem recurso:
@@ -253,7 +253,7 @@ public class WebhookProvedorTests : IDisposable
             .Should().Be("paga");
         Eventos(conn).Should().ContainSingle()
             .Which.Resultado.Should()
-            .Be("paga_aguardando_baixa");
+            .Be("baixa_automatica");
     }
 
     // Fora de ordem não regride: depois de paga, um
@@ -380,6 +380,10 @@ public class WebhookProvedorTests : IDisposable
             new CredencialProvedorRepository(factory),
             new EventoProvedorRepository(factory),
             _protetor, provedor,
+            new ConciliacaoPixService(
+                new ContratoRepository(factory),
+                new CredencialProvedorRepository(factory),
+                new ConciliacaoPixRepository()),
             () => new UnitOfWork(factory),
             NullLogger<WebhookProvedorService>.Instance);
     }

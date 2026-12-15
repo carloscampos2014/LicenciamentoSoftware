@@ -86,7 +86,7 @@ public sealed class EventoProvedorRepository(
                 cancellationToken: ct));
     }
 
-    public async Task<InsercaoEventoProvedor>
+    public async Task<ResultadoInsercaoEventoProvedor>
         InserirEventoAsync(
             IDbConnection connection,
             IDbTransaction transaction,
@@ -139,10 +139,10 @@ public sealed class EventoProvedorRepository(
                 processado_em = now()
             WHERE evento_provedor.resultado =
                 'consulta_falhou'
-            RETURNING (xmax = 0) AS inserido
+            RETURNING id AS "Id", (xmax = 0) AS "Inserido"
             """;
-        var inserido = await connection
-            .QueryFirstOrDefaultAsync<bool?>(
+        var linha = await connection
+            .QueryFirstOrDefaultAsync<LinhaInsercaoEvento>(
                 new CommandDefinition(sql,
                     new
                     {
@@ -165,12 +165,47 @@ public sealed class EventoProvedorRepository(
                     },
                     transaction: transaction,
                     cancellationToken: ct));
-        return inserido switch
+        if (linha is null)
         {
-            true => InsercaoEventoProvedor.Inserido,
-            false => InsercaoEventoProvedor.Reprocessado,
-            null => InsercaoEventoProvedor.Duplicado,
-        };
+            return new ResultadoInsercaoEventoProvedor(
+                InsercaoEventoProvedor.Duplicado, evento.Id);
+        }
+        return new ResultadoInsercaoEventoProvedor(
+            linha.Inserido
+                ? InsercaoEventoProvedor.Inserido
+                : InsercaoEventoProvedor.Reprocessado,
+            linha.Id);
+    }
+
+    // Público porque o Dapper materializa por reflexão
+    // de outro assembly — tipo privado aninhado não é
+    // acessível a ele.
+    public sealed record LinhaInsercaoEvento(
+        Guid Id, bool Inserido);
+
+    public async Task AtualizarResultadoEventoAsync(
+        IDbConnection connection,
+        IDbTransaction transaction,
+        Guid eventoId, string resultado, string? motivo,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            UPDATE evento_provedor
+            SET resultado = @Resultado,
+                motivo = @Motivo,
+                processado_em = now()
+            WHERE id = @Id
+            """;
+        await connection.ExecuteAsync(
+            new CommandDefinition(sql,
+                new
+                {
+                    Id = eventoId,
+                    Resultado = resultado,
+                    Motivo = motivo,
+                },
+                transaction: transaction,
+                cancellationToken: ct));
     }
 
     public async Task<bool> AtualizarEstadoCobrancaAsync(

@@ -9,8 +9,9 @@ namespace LicenciamentoSoftware.Application.Financeiro.Abstractions;
 /// o detalhe consultado na API do provedor — valor,
 /// estado e transação nunca vêm do corpo do
 /// webhook. Nenhum corpo cru nem credencial entra
-/// aqui. Resultado 'paga_aguardando_baixa' é o que a
-/// conciliação da tarefa 4.5 consome para baixar.
+/// aqui. Resultado final é o que a conciliação da
+/// tarefa 4.5 decidiu: baixa automática, fila,
+/// reversão ou nada.
 /// </summary>
 public sealed record NovoEventoProvedor(
     Guid Id,
@@ -43,6 +44,16 @@ public enum InsercaoEventoProvedor
     Reprocessado,
     Duplicado,
 }
+
+/// <summary>
+/// Resultado da gravação do evento com o id da linha
+/// que ficou no banco: no reprocessamento é o id da
+/// tentativa anterior, não o id novo tentado — é ele
+/// que a fila de conciliação referencia (tarefa 4.5).
+/// </summary>
+public sealed record ResultadoInsercaoEventoProvedor(
+    InsercaoEventoProvedor Insercao,
+    Guid EventoId);
 
 /// <summary>
 /// Eventos de webhook do provedor (Fase 4, tarefa
@@ -88,9 +99,24 @@ public interface IEventoProvedorRepository
     /// novo resultado (Reprocessado), para a
     /// reentrega do provedor conseguir concluir.
     /// </summary>
-    Task<InsercaoEventoProvedor> InserirEventoAsync(
+    Task<ResultadoInsercaoEventoProvedor> InserirEventoAsync(
         IDbConnection connection, IDbTransaction transaction,
         NovoEventoProvedor evento,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Fecha o resultado do evento na transação depois
+    /// da conciliação decidir (tarefa 4.5): o evento
+    /// grava primeiro para a fila poder referenciá-lo,
+    /// a conciliação roda na mesma transação e o
+    /// resultado final (baixa automática, fila,
+    /// reversão) substitui o provisório antes do
+    /// commit — fora da transação, ninguém vê o
+    /// provisório.
+    /// </summary>
+    Task AtualizarResultadoEventoAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid eventoId, string resultado, string? motivo,
         CancellationToken ct = default);
 
     /// <summary>

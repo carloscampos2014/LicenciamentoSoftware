@@ -300,12 +300,16 @@ public sealed record TituloResult(
 /// Lançamento de baixa ou estorno de um título (tarefa 1.4,
 /// decisão D5). Imutável: correção é um novo lançamento de
 /// estorno (valor negativo, EstornoDeId apontando a baixa
-/// original), nunca edição. Origem "manual" nesta fase — webhook
-/// é a Fase 4. A decomposição (tarefa 2.2, decisão E3) diz
-/// quanto do valor abateu juros, multa e principal, nessa
-/// ordem; no estorno ela repete a da baixa original e o sinal
-/// vem do tipo. Null = lançamento anterior à Fase 2, sem
-/// decomposição registrada.
+/// original), nunca edição. A decomposição (tarefa 2.2,
+/// decisão E3) diz quanto do valor abateu juros, multa e
+/// principal, nessa ordem; no estorno ela repete a da baixa
+/// original e o sinal vem do tipo. Null = lançamento
+/// anterior à Fase 2, sem decomposição registrada. Baixa
+/// automática do Pix (tarefa 4.5, decisão G5) traz forma
+/// "pix_automatico", origem "automatica", o id da transação
+/// do provedor e a diferença de tolerância absorvida
+/// (fotografado menos recebido, até R$ 1,00 para menos ou
+/// para mais; zero no exato e no manual).
 /// </summary>
 public sealed record BaixaResult(
     Guid Id,
@@ -322,7 +326,9 @@ public sealed record BaixaResult(
     DateTime CriadoEm,
     long? ValorJurosCentavos = null,
     long? ValorMultaCentavos = null,
-    long? ValorPrincipalCentavos = null);
+    long? ValorPrincipalCentavos = null,
+    string? IdTransacaoProvedor = null,
+    long DiferencaToleranciaCentavos = 0);
 
 /// <summary>
 /// Resultado de registrar baixa ou estorno: o lançamento gravado,
