@@ -90,6 +90,7 @@ public sealed class AvisosCobrancaService
     private readonly Func<IUnitOfWork> _uowFactory;
     private readonly ILogger<AvisosCobrancaService> _logger;
     private readonly int _tamanhoLote;
+    private readonly CobrancaPixService? _cobrancasPix;
 
     private static readonly Action<ILogger, Guid, string, Exception?> _logFalhaContrato =
         LoggerMessage.Define<Guid, string>(LogLevel.Error,
@@ -107,7 +108,8 @@ public sealed class AvisosCobrancaService
         IGeradorFaturaPdf geradorPdf,
         Func<IUnitOfWork> uowFactory,
         ILogger<AvisosCobrancaService> logger,
-        int tamanhoLote = 100)
+        int tamanhoLote = 100,
+        CobrancaPixService? cobrancasPix = null)
     {
         if (tamanhoLote < 1)
             throw new ArgumentOutOfRangeException(
@@ -118,6 +120,7 @@ public sealed class AvisosCobrancaService
         _uowFactory = uowFactory;
         _logger = logger;
         _tamanhoLote = tamanhoLote;
+        _cobrancasPix = cobrancasPix;
     }
 
     public async Task<AvisosCobrancaResultado> ExecutarAsync(
@@ -319,6 +322,32 @@ public sealed class AvisosCobrancaService
             : envio.EmailCobranca)?.Trim();
         var valorCentavos = composicao.TotalDevidoCentavos;
 
+        // Pix sincronizado antes do aviso (tarefa 4.3,
+        // G1/G2): nova tentativa de criação se falhou,
+        // QR no PDF só enquanto válido; aviso vencido
+        // leva o PDF sem QR pagável, com o total
+        // atualizado e o acerto manual. Fatura ainda
+        // inexistente (título antigo) nasce na
+        // transação do aviso e sai sem Pix desta vez —
+        // o job diário cria a cobrança para o próximo
+        // marco. Falha do provedor nunca segura o aviso.
+        FaturaPdfPix? pix = null;
+        if (_cobrancasPix is not null
+            && !envio.AvisosOptOut
+            && !string.IsNullOrWhiteSpace(destinatario))
+        {
+            var faturaExistente = await _repo
+                .BuscarFaturaDoTituloAsync(
+                    candidato.IdCliente, titulo.Id, ct);
+            if (faturaExistente is not null)
+            {
+                pix = await _cobrancasPix.PrepararPdfAsync(
+                    candidato.IdCliente, faturaExistente,
+                    referencia, atorUsuarioId: null,
+                    origemAutomatica: true, ct);
+            }
+        }
+
         using var uow = _uowFactory();
         await uow.BeginAsync(cancellationToken: ct);
         try
@@ -370,7 +399,7 @@ public sealed class AvisosCobrancaService
                             "para anexar ao aviso.");
                     }
                     var documento = _geradorPdf.Gerar(
-                        fatura, referencia);
+                        fatura, referencia, pix);
                     await _email.EnviarCobrancaAsync(
                         MontarEmail(
                             dados, envio, titulo, marco,
@@ -379,7 +408,8 @@ public sealed class AvisosCobrancaService
                             [new AnexoEmail(
                                 documento.NomeArquivo,
                                 "application/pdf",
-                                documento.Conteudo)]),
+                                documento.Conteudo)],
+                            pix),
                         ct);
                     resultado = "enviado";
                 }
@@ -489,7 +519,8 @@ public sealed class AvisosCobrancaService
         ComposicaoDevido composicao,
         string destinatario,
         FaturaResult fatura,
-        IReadOnlyList<AnexoEmail> anexos)
+        IReadOnlyList<AnexoEmail> anexos,
+        FaturaPdfPix? pix = null)
     {
         var vencimento = FormatarDataBr(titulo.Vencimento);
         var valor = FormatarReais(composicao.TotalDevidoCentavos);
@@ -569,6 +600,18 @@ public sealed class AvisosCobrancaService
             $"{FormatarPercentual(dados.MultaPercentual)} e juros " +
             $"de {FormatarPercentual(dados.JurosMensalPercentual)} " +
             "ao mês sobre o saldo, conforme o contrato.</p>" +
+            (pix?.Estado == "pagavel"
+                ? "<p>Pagamento por Pix: o QR Code e o " +
+                  "copia e cola estão no PDF anexado, " +
+                  "válidos até o vencimento. Depois do " +
+                  "vencimento o Pix expira e o acerto é " +
+                  "manual com o vendedor.</p>"
+                : pix?.Estado == "expirada"
+                    ? "<p>O Pix expirou no vencimento: " +
+                      "não pague por QR antigo. O acerto " +
+                      "do total atualizado é manual, " +
+                      "direto com o vendedor.</p>"
+                    : string.Empty) +
             $"<p>A fatura {fatura.Numero} segue anexada " +
             "em PDF, completa, sem precisar de conta " +
             "ou login.</p>" +

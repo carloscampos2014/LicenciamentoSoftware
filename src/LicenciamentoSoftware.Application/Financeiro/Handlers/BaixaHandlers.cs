@@ -144,12 +144,16 @@ public sealed class RegistrarBaixaHandler
 {
     private readonly IContratoRepository _repo;
     private readonly IUnitOfWork _uow;
+    private readonly CobrancaPixService? _cobrancasPix;
     private readonly RegistrarBaixaValidator _validator = new();
 
-    public RegistrarBaixaHandler(IContratoRepository repo, IUnitOfWork uow)
+    public RegistrarBaixaHandler(
+        IContratoRepository repo, IUnitOfWork uow,
+        CobrancaPixService? cobrancasPix = null)
     {
         _repo = repo;
         _uow = uow;
+        _cobrancasPix = cobrancasPix;
     }
 
     public async Task<RegistrarBaixaResult> HandleAsync(
@@ -329,6 +333,19 @@ public sealed class RegistrarBaixaHandler
         {
             await _uow.RollbackAsync(ct);
             throw;
+        }
+
+        // Quitação cancela a cobrança Pix pendente
+        // (tarefa 4.3, G1): QR de título pago nunca
+        // continua pagável. Passo separado depois do
+        // commit — falha do provedor fica registrada
+        // e não desfaz a baixa.
+        if (quitou && _cobrancasPix is not null)
+        {
+            await _cobrancasPix.SincronizarTituloAsync(
+                command.IdCliente, titulo.Id,
+                command.DataBaixa.Date, command.IdUsuario,
+                origemAutomatica: false, ct);
         }
 
         var baixa = await _repo.BuscarBaixaDoVendedorAsync(

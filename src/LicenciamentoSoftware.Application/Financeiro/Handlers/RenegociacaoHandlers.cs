@@ -33,12 +33,15 @@ public sealed class RenegociarTituloHandler
 {
     private readonly IContratoRepository _repo;
     private readonly IUnitOfWork _uow;
+    private readonly CobrancaPixService? _cobrancasPix;
 
     public RenegociarTituloHandler(
-        IContratoRepository repo, IUnitOfWork uow)
+        IContratoRepository repo, IUnitOfWork uow,
+        CobrancaPixService? cobrancasPix = null)
     {
         _repo = repo;
         _uow = uow;
+        _cobrancasPix = cobrancasPix;
     }
 
     /// <param name="dataReferencia">
@@ -398,6 +401,34 @@ public sealed class RenegociarTituloHandler
         {
             await _uow.RollbackAsync(ct);
             throw;
+        }
+
+        // Pix do acordo (tarefa 4.3, G1/G2): a cobrança
+        // do original cancela e cada título do acordo
+        // com vencimento futuro nasce com Pix novo,
+        // válido até o vencimento dele. Passo separado
+        // depois do commit — falha do provedor fica
+        // registrada e o job tenta de novo, sem desfazer
+        // a renegociação.
+        if (_cobrancasPix is not null)
+        {
+            await _cobrancasPix.SincronizarTituloAsync(
+                command.IdCliente, titulo.Id, referencia,
+                command.IdUsuario,
+                origemAutomatica: false, ct);
+            foreach (var tituloAcordo in acordo)
+            {
+                var faturaAcordo = await _repo
+                    .BuscarFaturaDoTituloAsync(
+                        command.IdCliente, tituloAcordo.Id, ct);
+                if (faturaAcordo is not null)
+                {
+                    await _cobrancasPix.GarantirAsync(
+                        command.IdCliente, faturaAcordo,
+                        referencia, command.IdUsuario,
+                        origemAutomatica: false, ct);
+                }
+            }
         }
 
         var gravados = await _repo.ListarTitulosDoContratoAsync(

@@ -454,7 +454,14 @@ public sealed record FaturaResult(
     // tipo + número/chave; nulos = não informada.
     string? ReferenciaFiscalTipo = null,
     string? ReferenciaFiscalNumero = null,
-    DateTime? ReferenciaFiscalAtualizadaEm = null);
+    DateTime? ReferenciaFiscalAtualizadaEm = null,
+    // Cobrança Pix da fatura (tarefa 4.3): estado,
+    // ambiente, valor, validade e última falha.
+    string? PixEstado = null,
+    string? PixAmbiente = null,
+    long? PixValorCentavos = null,
+    DateTime? PixValidadeAte = null,
+    string? PixUltimoErro = null);
 
 /// <summary>
 /// Registro da referência fiscal na fatura (tarefa

@@ -134,6 +134,24 @@ else
                             <span class="text-muted">Referência fiscal: — (não informada)</span>
                         }
                     </div>
+                    <div class="item-card-row">
+                        @if (fatura.PixEstado is null)
+                        {
+                            <span class="text-muted">Pix: sem cobrança (cadastre a credencial em Provedor Pix para a fatura sair com QR)</span>
+                        }
+                        else if (fatura.PixEstado == "pendente" && fatura.Status == "a_vencer" && fatura.PixUltimoErro is not null)
+                        {
+                            <span>Pix: criação pendente — última falha: @fatura.PixUltimoErro A tentativa se repete no job diário e ao baixar o PDF.</span>
+                        }
+                        else if (fatura.PixEstado == "pendente" && fatura.Status == "a_vencer")
+                        {
+                            <span>Pix: <strong>@FormatarReais(fatura.PixValorCentavos ?? 0)</strong> válido até @fatura.PixValidadeAte?.ToLocalTime().ToString("dd/MM/yyyy") (ambiente @fatura.PixAmbiente) — QR e copia e cola no PDF.</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">Pix: @(fatura.Status == "vencida" ? "expirado no vencimento" : fatura.PixEstado) — PDF novo sem QR pagável; acerto manual.</span>
+                        }
+                    </div>
                     @if (_editandoReferenciaId == fatura.Id)
                     {
                         <div class="mt-2" style="display:flex;gap:.5rem;flex-wrap:wrap">

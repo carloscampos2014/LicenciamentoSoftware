@@ -29,7 +29,9 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///   estados — emitida, enviada (primeiro envio
 ///   registrado), vencida, paga, renegociada com a
 ///   substituta apontada, cancelada — inclusive
-///   baixa parcial com saldo restante.
+///   baixa parcial com saldo restante. Desde a
+///   tarefa 4.3, o espaço do Pix mostra o estado da
+///   cobrança (G1/G2) em vez do "em breve".
 ///
 /// Exemplo datado: mensal de 3 x R$ 90,00 = R$ 270,00,
 /// vencimento dia 10, multa de 2% e juros de 1% ao
@@ -134,8 +136,27 @@ public class FaturaPdfTests : IDisposable
             && l.Contains(
                 "calculado na hora do pagamento",
                 StringComparison.Ordinal));
-        textos.Should().Contain(
-            "Pix (QR Code e copia e cola): em breve.");
+        // Fase 4, tarefa 4.3 (G1): PDF gerado depois
+        // do vencimento não mostra QR pagável — Pix
+        // expirado, total atualizado com encargos
+        // (R$ 270,00 + multa R$ 5,40 + juros de 10
+        // dias R$ 0,90) e acerto manual.
+        textos.Should().Contain(l =>
+            l.Contains(
+                "Pix expirado no vencimento (10/02/2025)",
+                StringComparison.Ordinal));
+        textos.Should().Contain(l =>
+            l.Contains(
+                "Total atualizado com encargos em " +
+                "20/02/2025: R$ 276,30",
+                StringComparison.Ordinal));
+        textos.Should().Contain(l =>
+            l.Contains(
+                "Acerto manual com o emissor",
+                StringComparison.Ordinal));
+        textos.Should().NotContain(l =>
+            l.Contains("em breve", StringComparison.Ordinal));
+        documento.TemQrCodePix.Should().BeFalse();
         textos.Should().Contain(l =>
             l.Contains(
                 "PDF gerado em 20/02/2025",

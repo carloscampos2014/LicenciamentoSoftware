@@ -131,10 +131,19 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         + "       f.referencia_fiscal_numero\n"
         + "           AS \"ReferenciaFiscalNumero\",\n"
         + "       f.referencia_fiscal_atualizada_em\n"
-        + "           AS \"ReferenciaFiscalAtualizadaEm\"\n"
+        + "           AS \"ReferenciaFiscalAtualizadaEm\",\n"
+        // Cobrança Pix da fatura (Fase 4, tarefa 4.3):
+        // estado/ambiente/valor/validade/última falha
+        // para a tela — sem copia-e-cola nem credencial.
+        + "       cp.estado AS \"PixEstado\",\n"
+        + "       cp.ambiente AS \"PixAmbiente\",\n"
+        + "       cp.valor_centavos AS \"PixValorCentavos\",\n"
+        + "       cp.validade_ate AS \"PixValidadeAte\",\n"
+        + "       cp.ultimo_erro_mensagem AS \"PixUltimoErro\"\n"
         + "FROM fatura f\n"
         + "JOIN titulo t ON t.id = f.titulo_id\n"
         + "JOIN contrato c ON c.id = f.contrato_id\n"
+        + "LEFT JOIN cobranca_pix cp ON cp.fatura_id = f.id\n"
         + "LEFT JOIN fatura fo ON fo.id = f.fatura_origem_id\n"
         + "LEFT JOIN LATERAL (\n"
         + "    SELECT fs.id, fs.numero FROM fatura fs\n"

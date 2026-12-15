@@ -97,12 +97,18 @@ public sealed class EmitirFaturaTituloHandler
 {
     private readonly IContratoRepository _repo;
     private readonly IUnitOfWork _uow;
+    private readonly CobrancaPixService? _cobrancasPix;
+    private readonly IClock? _clock;
 
     public EmitirFaturaTituloHandler(
-        IContratoRepository repo, IUnitOfWork uow)
+        IContratoRepository repo, IUnitOfWork uow,
+        CobrancaPixService? cobrancasPix = null,
+        IClock? clock = null)
     {
         _repo = repo;
         _uow = uow;
+        _cobrancasPix = cobrancasPix;
+        _clock = clock;
     }
 
     public async Task<EmitirFaturaResult> HandleAsync(
@@ -117,25 +123,43 @@ public sealed class EmitirFaturaTituloHandler
         if (titulo is null)
             return new EmitirFaturaResult.NaoEncontrada();
 
+        FaturaResult fatura;
         await _uow.BeginAsync(cancellationToken: ct);
         try
         {
-            var fatura = await _repo.EmitirFaturaAsync(
+            var emitida = await _repo.EmitirFaturaAsync(
                 _uow.Connection, _uow.Transaction,
                 tituloId, idUsuario, "sob_demanda", ct);
-            if (fatura is null)
+            if (emitida is null)
             {
                 await _uow.RollbackAsync(ct);
                 return new EmitirFaturaResult.NaoEncontrada();
             }
+            fatura = emitida;
             await _uow.CommitAsync(ct);
-            return new EmitirFaturaResult.Sucesso(fatura);
         }
         catch
         {
             await _uow.RollbackAsync(ct);
             throw;
         }
+
+        // Cobrança Pix junto com a fatura (tarefa
+        // 4.3, G2): passo separado depois do commit
+        // — falha do provedor não desfaz a fatura,
+        // fica registrada e o job tenta de novo.
+        if (_cobrancasPix is not null)
+        {
+            var hoje = BaixarFaturaPdfHandler
+                .AgoraSaoPaulo(
+                    _clock ?? new RelogioSistema()).Date;
+            await _cobrancasPix.GarantirAsync(
+                idCliente, fatura, hoje, idUsuario,
+                origemAutomatica: false, ct);
+            fatura = await _repo.BuscarFaturaAsync(
+                idCliente, fatura.Id, ct) ?? fatura;
+        }
+        return new EmitirFaturaResult.Sucesso(fatura);
     }
 }
 
@@ -164,15 +188,18 @@ public sealed class BaixarFaturaPdfHandler
     private readonly IUnitOfWork _uow;
     private readonly IGeradorFaturaPdf _gerador;
     private readonly IClock _clock;
+    private readonly CobrancaPixService? _cobrancasPix;
 
     public BaixarFaturaPdfHandler(
         IContratoRepository repo, IUnitOfWork uow,
-        IGeradorFaturaPdf gerador, IClock clock)
+        IGeradorFaturaPdf gerador, IClock clock,
+        CobrancaPixService? cobrancasPix = null)
     {
         _repo = repo;
         _uow = uow;
         _gerador = gerador;
         _clock = clock;
+        _cobrancasPix = cobrancasPix;
     }
 
     public async Task<BaixarFaturaPdfResult> HandleAsync(
@@ -188,7 +215,17 @@ public sealed class BaixarFaturaPdfHandler
             return new BaixarFaturaPdfResult.NaoEncontrada();
 
         var geradoEm = AgoraSaoPaulo(_clock);
-        var documento = _gerador.Gerar(fatura, geradoEm);
+        // Pix sincronizado na geração (tarefa 4.3):
+        // nova tentativa se a criação falhou, QR só
+        // enquanto válido, expirado com total
+        // atualizado depois do vencimento (G1/G2).
+        var pix = _cobrancasPix is null
+            ? null
+            : await _cobrancasPix.PrepararPdfAsync(
+                idCliente, fatura, geradoEm, idUsuario,
+                origemAutomatica: false, ct);
+        var documento = _gerador.Gerar(
+            fatura, geradoEm, pix);
 
         await _uow.BeginAsync(cancellationToken: ct);
         try
@@ -261,17 +298,20 @@ public sealed class ReenviarFaturaEmailHandler
     private readonly IGeradorFaturaPdf _gerador;
     private readonly IEmailService _email;
     private readonly IClock _clock;
+    private readonly CobrancaPixService? _cobrancasPix;
 
     public ReenviarFaturaEmailHandler(
         IContratoRepository repo, IUnitOfWork uow,
         IGeradorFaturaPdf gerador, IEmailService email,
-        IClock clock)
+        IClock clock,
+        CobrancaPixService? cobrancasPix = null)
     {
         _repo = repo;
         _uow = uow;
         _gerador = gerador;
         _email = email;
         _clock = clock;
+        _cobrancasPix = cobrancasPix;
     }
 
     public async Task<ReenviarFaturaResult> HandleAsync(
@@ -300,8 +340,15 @@ public sealed class ReenviarFaturaEmailHandler
                  "PDF e envie pelo seu canal."]);
         }
 
+        var geradoEm =
+            BaixarFaturaPdfHandler.AgoraSaoPaulo(_clock);
+        var pix = _cobrancasPix is null
+            ? null
+            : await _cobrancasPix.PrepararPdfAsync(
+                idCliente, fatura, geradoEm, idUsuario,
+                origemAutomatica: false, ct);
         var documento = _gerador.Gerar(
-            fatura, BaixarFaturaPdfHandler.AgoraSaoPaulo(_clock));
+            fatura, geradoEm, pix);
         var vendedorNome = envio?.VendedorNome
             ?? fatura.EmissorNome;
         var email = new EmailCobranca(
@@ -418,6 +465,16 @@ public abstract record ReenviarFaturaResult
     public sealed record Falhou(IReadOnlyList<string> Erros)
         : ReenviarFaturaResult;
     public sealed record NaoEncontrada : ReenviarFaturaResult;
+}
+
+/// <summary>
+/// Relógio do sistema para handlers sem IClock
+/// injetado (dublês antigos): só a data em
+/// America/Sao_Paulo importa para a cobrança Pix.
+/// </summary>
+internal sealed class RelogioSistema : IClock
+{
+    public DateTime UtcNow => DateTime.UtcNow;
 }
 
 /// <summary>
