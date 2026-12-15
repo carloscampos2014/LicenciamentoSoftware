@@ -479,6 +479,50 @@ public sealed class FinanceiroApiService(HttpClient http)
             "Módulo financeiro indisponível ou fatura não encontrada.");
     }
 
+    /// <summary>
+    /// Referência do documento fiscal do vendedor na
+    /// fatura (tarefa 3.6): tipo (NF-e/NFS-e/recibo) +
+    /// número/chave; os dois vazios limpam.
+    /// Operador/Administrador; Leitor recebe o erro de
+    /// papel. A fatura é documento de cobrança, não
+    /// nota fiscal.
+    /// </summary>
+    public async Task<(bool Sucesso, FaturaResult? Fatura,
+        string? Erro)>
+        RegistrarReferenciaFiscalAsync(
+            Guid faturaId, string? tipo, string? numero,
+            CancellationToken ct = default)
+    {
+        var response = await http.PutAsJsonAsync(
+            $"financeiro/faturas/{faturaId}/referencia-fiscal",
+            new RegistrarReferenciaFiscalRequest(tipo, numero),
+            ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var fatura = await response.Content
+                .ReadFromJsonAsync<FaturaResult>(ct);
+            return (true, fatura, null);
+        }
+        if (response.StatusCode
+            == System.Net.HttpStatusCode.Forbidden)
+            return (false, null,
+                "Seu papel não permite registrar a " +
+                "referência fiscal.");
+        if (response.StatusCode
+            == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            var corpo = await response.Content
+                .ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                corpo?.Erros is { Count: > 0 }
+                    ? string.Join(" ", corpo.Erros)
+                    : "Referência fiscal inválida.");
+        }
+        return (false, null,
+            "Módulo financeiro indisponível ou fatura " +
+            "não encontrada.");
+    }
+
     private sealed record ReenvioFaturaResponse(
         string? FaturaNumero, string? Destinatario);
 

@@ -122,7 +122,16 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         + "              AND et.tipo_evento = 'fatura_reenviada'\n"
         + "              AND et.dados_depois ->> 'Resultado'\n"
         + "                  = 'enviado') envio)\n"
-        + "           AS \"PrimeiroEnvioEm\"\n"
+        + "           AS \"PrimeiroEnvioEm\",\n"
+        // Referência fiscal do vendedor (tarefa 3.6):
+        // único campo que muda depois da emissão;
+        // nulo = não informada, nada inventado.
+        + "       f.referencia_fiscal_tipo\n"
+        + "           AS \"ReferenciaFiscalTipo\",\n"
+        + "       f.referencia_fiscal_numero\n"
+        + "           AS \"ReferenciaFiscalNumero\",\n"
+        + "       f.referencia_fiscal_atualizada_em\n"
+        + "           AS \"ReferenciaFiscalAtualizadaEm\"\n"
         + "FROM fatura f\n"
         + "JOIN titulo t ON t.id = f.titulo_id\n"
         + "JOIN contrato c ON c.id = f.contrato_id\n"
@@ -2588,6 +2597,49 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             new CommandDefinition(sql,
                 new { IdCliente = idCliente, Id = faturaId },
                 cancellationToken: ct));
+    }
+
+    // Referência fiscal na fatura (tarefa 3.6): UPDATE
+    // só das colunas da referência, tenant-scoped — o
+    // trigger da V025 recusa qualquer mexida na
+    // fotografia da emissão. Tipo/número nulos limpam;
+    // quem/quando da última atualização ficam gravados
+    // e a trilha (handler, mesma transação) guarda o
+    // antes/depois. Fatura de outro vendedor: nenhuma
+    // linha muda e o retorno é null.
+    public async Task<FaturaResult?>
+        AtualizarReferenciaFiscalFaturaAsync(
+            IDbConnection connection,
+            IDbTransaction transaction,
+            Guid idCliente, Guid faturaId,
+            string? tipo, string? numero,
+            Guid? atorUsuarioId,
+            CancellationToken ct = default)
+    {
+        var linhas = await connection.ExecuteAsync(
+            new CommandDefinition(
+                "UPDATE fatura\n"
+                + "SET referencia_fiscal_tipo = @Tipo,\n"
+                + "    referencia_fiscal_numero = @Numero,\n"
+                + "    referencia_fiscal_atualizada_por"
+                + " = @AtorUsuarioId,\n"
+                + "    referencia_fiscal_atualizada_em"
+                + " = now()\n"
+                + "WHERE id = @Id AND id_cliente = @IdCliente",
+                new
+                {
+                    Id = faturaId,
+                    IdCliente = idCliente,
+                    Tipo = tipo,
+                    Numero = numero,
+                    AtorUsuarioId = atorUsuarioId,
+                },
+                transaction: transaction,
+                cancellationToken: ct));
+        return linhas == 0
+            ? null
+            : await BuscarFaturaTransacaoAsync(
+                connection, transaction, faturaId, ct);
     }
 
     public async Task<FaturaResult?> BuscarFaturaDoTituloAsync(

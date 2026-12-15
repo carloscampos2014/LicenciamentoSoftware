@@ -9,7 +9,7 @@
 <div class="page-header-row">
     <div class="page-header">
         <h1>Faturas</h1>
-        <p>A fotografia de cada cobrança: número, valores e situação — baixe o PDF ou reenvie por e-mail, sem link público</p>
+        <p>A fotografia de cada cobrança: número, valores e situação — baixe o PDF ou reenvie por e-mail, sem link público. Documento de cobrança — não é nota fiscal; registre aqui a referência do documento fiscal emitido no seu sistema.</p>
     </div>
 </div>
 
@@ -124,6 +124,51 @@ else
                             </small>
                         </div>
                     }
+                    <div class="item-card-row">
+                        @if (fatura.ReferenciaFiscalTipo is not null)
+                        {
+                            <span>Referência fiscal: <strong>@fatura.ReferenciaFiscalTipo @fatura.ReferenciaFiscalNumero</strong></span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">Referência fiscal: — (não informada)</span>
+                        }
+                    </div>
+                    @if (_editandoReferenciaId == fatura.Id)
+                    {
+                        <div class="mt-2" style="display:flex;gap:.5rem;flex-wrap:wrap">
+                            <select class="form-select" style="max-width:160px" @bind="_referenciaTipo">
+                                <option value="NF-e">NF-e</option>
+                                <option value="NFS-e">NFS-e</option>
+                                <option value="Recibo">Recibo</option>
+                                <option value="Outro">Outro</option>
+                                @if (_referenciaTipo is not ("NF-e" or "NFS-e" or "Recibo" or "Outro"))
+                                {
+                                    <option value="@_referenciaTipo">@_referenciaTipo</option>
+                                }
+                            </select>
+                            <input class="form-control" style="max-width:320px"
+                                   placeholder="Número/chave do documento fiscal"
+                                   maxlength="100" @bind="_referenciaNumero" />
+                            <button class="btn btn-primary btn-sm"
+                                    disabled="@(_acaoEmCurso == fatura.Id)"
+                                    @onclick="() => SalvarReferencia(fatura)">
+                                Salvar referência
+                            </button>
+                            @if (fatura.ReferenciaFiscalTipo is not null)
+                            {
+                                <button class="btn btn-outline-danger btn-sm"
+                                        disabled="@(_acaoEmCurso == fatura.Id)"
+                                        @onclick="() => LimparReferencia(fatura)">
+                                    Limpar
+                                </button>
+                            }
+                            <button class="btn btn-outline-secondary btn-sm"
+                                    @onclick="CancelarReferencia">
+                                Cancelar
+                            </button>
+                        </div>
+                    }
                     <div class="mt-2" style="display:flex;gap:.5rem;flex-wrap:wrap">
                         <button class="btn btn-outline-primary btn-sm"
                                 disabled="@(_acaoEmCurso == fatura.Id)"
@@ -134,6 +179,10 @@ else
                                 disabled="@(_acaoEmCurso == fatura.Id)"
                                 @onclick="() => Reenviar(fatura)">
                             Reenviar por e-mail
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm"
+                                @onclick="() => EditarReferencia(fatura)">
+                            Referência fiscal
                         </button>
                         <button class="btn btn-outline-secondary btn-sm"
                                 @onclick='() => Nav.NavigateTo($"/financeiro/contratos/{fatura.ContratoId}")'>
@@ -155,6 +204,9 @@ else
     private string _filtro = string.Empty;
     private string _status = string.Empty;
     private List<FaturaResult> _itens = [];
+    private Guid? _editandoReferenciaId;
+    private string _referenciaTipo = "NFS-e";
+    private string _referenciaNumero = string.Empty;
 
     protected override async Task OnInitializedAsync() => await Recarregar();
 
@@ -236,6 +288,55 @@ else
             {
                 _erroAcao = erro ??
                     "Não foi possível reenviar a fatura.";
+            }
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _acaoEmCurso = null; }
+    }
+
+    private void EditarReferencia(FaturaResult fatura)
+    {
+        _editandoReferenciaId = fatura.Id;
+        _referenciaTipo = fatura.ReferenciaFiscalTipo
+            ?? "NFS-e";
+        _referenciaNumero = fatura.ReferenciaFiscalNumero
+            ?? string.Empty;
+    }
+
+    private void CancelarReferencia() =>
+        _editandoReferenciaId = null;
+
+    private async Task SalvarReferencia(FaturaResult fatura) =>
+        await RegistrarReferencia(
+            fatura, _referenciaTipo, _referenciaNumero);
+
+    private async Task LimparReferencia(FaturaResult fatura) =>
+        await RegistrarReferencia(fatura, null, null);
+
+    private async Task RegistrarReferencia(
+        FaturaResult fatura, string? tipo, string? numero)
+    {
+        _acaoEmCurso = fatura.Id;
+        _mensagem = null;
+        _erroAcao = null;
+        try
+        {
+            var (sucesso, atualizada, erro) = await Service
+                .RegistrarReferenciaFiscalAsync(
+                    fatura.Id, tipo, numero);
+            if (sucesso && atualizada is not null)
+            {
+                _editandoReferenciaId = null;
+                _mensagem = atualizada.ReferenciaFiscalTipo
+                    is null
+                    ? $"Referência fiscal removida da fatura {fatura.Numero}."
+                    : $"Referência fiscal {atualizada.ReferenciaFiscalTipo} {atualizada.ReferenciaFiscalNumero} registrada na fatura {fatura.Numero}.";
+                await Recarregar();
+            }
+            else
+            {
+                _erroAcao = erro
+                    ?? "Não foi possível registrar a referência fiscal.";
             }
         }
         catch { _erroAcao = "Erro ao conectar com o servidor."; }

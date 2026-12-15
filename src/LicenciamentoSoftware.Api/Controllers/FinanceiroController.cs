@@ -28,6 +28,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// PDF gerado na hora, OperadorCliente reenvia por
 /// e-mail com o PDF anexado; nenhum endpoint público
 /// e nenhum link — o cliente final recebe o arquivo.
+/// Referência fiscal (tarefa 3.6): OperadorCliente
+/// registra/corrige/limpa o tipo + número do documento
+/// fiscal do vendedor na fatura; Leitor só vê. A fatura
+/// é documento de cobrança, não nota fiscal.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -63,6 +67,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly EmitirFaturaTituloHandler _emitirFaturaHandler;
     private readonly BaixarFaturaPdfHandler _baixarFaturaPdfHandler;
     private readonly ReenviarFaturaEmailHandler _reenviarFaturaHandler;
+    private readonly RegistrarReferenciaFiscalFaturaHandler _referenciaFiscalHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -91,6 +96,7 @@ public sealed class FinanceiroController : ControllerBase
         EmitirFaturaTituloHandler emitirFaturaHandler,
         BaixarFaturaPdfHandler baixarFaturaPdfHandler,
         ReenviarFaturaEmailHandler reenviarFaturaHandler,
+        RegistrarReferenciaFiscalFaturaHandler referenciaFiscalHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -118,6 +124,7 @@ public sealed class FinanceiroController : ControllerBase
         _emitirFaturaHandler = emitirFaturaHandler;
         _baixarFaturaPdfHandler = baixarFaturaPdfHandler;
         _reenviarFaturaHandler = reenviarFaturaHandler;
+        _referenciaFiscalHandler = referenciaFiscalHandler;
         _currentUser    = currentUser;
     }
 
@@ -716,7 +723,47 @@ public sealed class FinanceiroController : ControllerBase
             _ => NotFound(),
         };
     }
+
+    /// <summary>
+    /// Referência do documento fiscal do vendedor na
+    /// fatura (tarefa 3.6, issue #295): tipo
+    /// (NF-e/NFS-e/recibo) + número/chave do documento
+    /// emitido no sistema do vendedor — a fatura é
+    /// documento de cobrança, não nota fiscal. Os dois
+    /// vazios limpam a referência; um só, ou texto
+    /// longo demais: 422. OperadorCliente; flag
+    /// desligada ou fatura de outro vendedor: 404, sem
+    /// vazar dado. Registro, correção e limpeza gravam
+    /// trilha com quem/quando.
+    /// </summary>
+    [HttpPut("faturas/{id:guid}/referencia-fiscal")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> RegistrarReferenciaFiscal(
+        Guid id,
+        [FromBody] RegistrarReferenciaFiscalRequest request,
+        CancellationToken ct)
+    {
+        var resultado = await _referenciaFiscalHandler.HandleAsync(
+            _currentUser.IdCliente, _currentUser.Id, id,
+            request.Tipo, request.Numero, ct);
+        return resultado switch
+        {
+            RegistrarReferenciaFiscalResult.Sucesso s =>
+                Ok(s.Fatura),
+            RegistrarReferenciaFiscalResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
 }
+
+/// <summary>
+/// Referência fiscal na fatura (tarefa 3.6): tipo +
+/// número/chave do documento do vendedor; os dois
+/// vazios limpam a referência.
+/// </summary>
+public sealed record RegistrarReferenciaFiscalRequest(
+    string? Tipo, string? Numero);
 
 /// <summary>
 /// Cadastro de contrato. As escolhas do vendedor vêm pré-selecionadas

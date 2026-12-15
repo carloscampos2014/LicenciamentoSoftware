@@ -62,6 +62,8 @@ public class FinanceiroControllerTests
                 _repo, _uow, _geradorPdf, _clock),
             new ReenviarFaturaEmailHandler(
                 _repo, _uow, _geradorPdf, _email, _clock),
+            new RegistrarReferenciaFiscalFaturaHandler(
+                _repo, _uow),
             _currentUser);
     }
 
@@ -294,6 +296,14 @@ public class FinanceiroControllerTests
         (await _controller.ReenviarFatura(
             Guid.NewGuid(), default))
             .Should().BeOfType<NotFoundResult>();
+        // 3.6: registrar a referência fiscal também
+        // some com a flag desligada.
+        (await _controller.RegistrarReferenciaFiscal(
+            Guid.NewGuid(),
+            new RegistrarReferenciaFiscalRequest(
+                "NFS-e", "000123"),
+            default))
+            .Should().BeOfType<NotFoundResult>();
         await _repo.DidNotReceive().ListarFaturasAsync(
             Arg.Any<Guid>(), Arg.Any<string?>(),
             Arg.Any<string?>(), Arg.Any<Guid?>(),
@@ -431,6 +441,17 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         reenviar.Policy.Should().Be("OperadorCliente");
+
+        // 3.6/D7: registrar a referência fiscal é ação
+        // do OperadorCliente; Leitor só vê na lista/PDF.
+        var referenciaFiscal = typeof(FinanceiroController)
+            .GetMethod(
+                nameof(FinanceiroController
+                    .RegistrarReferenciaFiscal))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        referenciaFiscal.Policy.Should()
+            .Be("OperadorCliente");
 
         typeof(FinanceiroController)
             .GetMethods()

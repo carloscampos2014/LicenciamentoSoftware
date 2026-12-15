@@ -449,4 +449,18 @@ public sealed record FaturaResult(
     string Status,
     string TituloStatus,
     DateTime EmitidoEm,
-    DateTime? PrimeiroEnvioEm = null);
+    DateTime? PrimeiroEnvioEm = null,
+    // Referência fiscal do vendedor (tarefa 3.6):
+    // tipo + número/chave; nulos = não informada.
+    string? ReferenciaFiscalTipo = null,
+    string? ReferenciaFiscalNumero = null,
+    DateTime? ReferenciaFiscalAtualizadaEm = null);
+
+/// <summary>
+/// Registro da referência fiscal na fatura (tarefa
+/// 3.6): tipo (NF-e/NFS-e/recibo) + número/chave do
+/// documento emitido no sistema do vendedor. Os dois
+/// vazios limpam a referência.
+/// </summary>
+public sealed record RegistrarReferenciaFiscalRequest(
+    string? Tipo, string? Numero);

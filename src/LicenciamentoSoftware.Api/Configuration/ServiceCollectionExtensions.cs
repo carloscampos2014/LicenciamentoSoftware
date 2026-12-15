@@ -376,6 +376,11 @@ internal static class ServiceCollectionExtensions
             PdfSharpFaturaPdfGerador>();
         services.AddScoped<BaixarFaturaPdfHandler>();
         services.AddScoped<ReenviarFaturaEmailHandler>();
+        // Fase 3, tarefa 3.6: referência do documento
+        // fiscal do vendedor na fatura (tipo + número),
+        // único campo editável depois da emissão.
+        services.AddScoped<
+            RegistrarReferenciaFiscalFaturaHandler>();
         // Fase 3, tarefa 3.1: geração automática do próximo
         // título. Unidade de trabalho nova por contrato, para
         // cada um gravar (ou falhar) isolado no lote do job.
