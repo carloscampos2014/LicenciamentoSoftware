@@ -419,3 +419,188 @@ public abstract record ReenviarFaturaResult
         : ReenviarFaturaResult;
     public sealed record NaoEncontrada : ReenviarFaturaResult;
 }
+
+/// <summary>
+/// Registro da referência do documento fiscal do
+/// vendedor na fatura (Fase 3, tarefa 3.6, issue
+/// #295): tipo (NF-e/NFS-e/recibo) + número/chave,
+/// texto livre validado por tamanho — a emissão
+/// fiscal continua no sistema do vendedor e a fatura
+/// deixa claro que é documento de cobrança, não nota
+/// fiscal. É o único campo da fatura que muda depois
+/// da emissão, justamente porque o documento fiscal
+/// pode nascer depois da cobrança; a fotografia
+/// continua imutável (trigger da V025 no banco).
+/// Registrar, corrigir e limpar (tipo e número
+/// vazios) grava trilha 'fatura_referencia_fiscal'
+/// com quem/quando e o antes/depois (spec 4.5);
+/// salvar o mesmo valor de novo é no-op sem trilha
+/// nova. Sem referência, nada é inventado: o campo
+/// fica vazio e a fatura continua válida como
+/// cobrança. OperadorCliente (D7); fatura de outro
+/// vendedor ou flag desligada: não encontrada, sem
+/// vazar dado.
+/// </summary>
+public sealed class RegistrarReferenciaFiscalFaturaHandler
+{
+    public const int TipoTamanhoMaximo = 30;
+    public const int NumeroTamanhoMaximo = 100;
+
+    private readonly IContratoRepository _repo;
+    private readonly IUnitOfWork _uow;
+
+    public RegistrarReferenciaFiscalFaturaHandler(
+        IContratoRepository repo, IUnitOfWork uow)
+    {
+        _repo = repo;
+        _uow = uow;
+    }
+
+    public async Task<RegistrarReferenciaFiscalResult>
+        HandleAsync(
+            Guid idCliente, Guid? idUsuario, Guid faturaId,
+            string? tipo, string? numero,
+            CancellationToken ct = default)
+    {
+        var tipoLimpo = Limpar(tipo);
+        var numeroLimpo = Limpar(numero);
+
+        // Tipo e número andam juntos: os dois vazios
+        // limpam a referência; um só é referência pela
+        // metade, que não aponta documento nenhum.
+        if ((tipoLimpo is null) != (numeroLimpo is null))
+        {
+            return new RegistrarReferenciaFiscalResult.Invalido(
+                ["Informe o tipo e o número/chave do " +
+                 "documento fiscal, ou deixe os dois " +
+                 "vazios para limpar a referência."]);
+        }
+        if (tipoLimpo is not null
+            && tipoLimpo.Length > TipoTamanhoMaximo)
+        {
+            return new RegistrarReferenciaFiscalResult.Invalido(
+                [$"Tipo do documento fiscal com no máximo " +
+                 $"{TipoTamanhoMaximo} caracteres " +
+                 "(ex.: NF-e, NFS-e, recibo)."]);
+        }
+        if (numeroLimpo is not null
+            && numeroLimpo.Length > NumeroTamanhoMaximo)
+        {
+            return new RegistrarReferenciaFiscalResult.Invalido(
+                [$"Número/chave do documento fiscal com " +
+                 $"no máximo {NumeroTamanhoMaximo} " +
+                 "caracteres."]);
+        }
+        if ((tipoLimpo is not null
+                && tipoLimpo.Any(char.IsControl))
+            || (numeroLimpo is not null
+                && numeroLimpo.Any(char.IsControl)))
+        {
+            return new RegistrarReferenciaFiscalResult.Invalido(
+                ["Referência fiscal sem quebras de linha " +
+                 "nem caracteres de controle."]);
+        }
+
+        if (!await _repo.ModuloFinanceiroAtivoAsync(
+                idCliente, ct))
+            return new RegistrarReferenciaFiscalResult
+                .NaoEncontrada();
+
+        var fatura = await _repo.BuscarFaturaAsync(
+            idCliente, faturaId, ct);
+        if (fatura is null)
+            return new RegistrarReferenciaFiscalResult
+                .NaoEncontrada();
+
+        // Mesmo valor de novo: no-op idempotente, sem
+        // trilha nova fingindo uma mudança.
+        if (fatura.ReferenciaFiscalTipo == tipoLimpo
+            && fatura.ReferenciaFiscalNumero == numeroLimpo)
+        {
+            return new RegistrarReferenciaFiscalResult
+                .Sucesso(fatura);
+        }
+
+        await _uow.BeginAsync(cancellationToken: ct);
+        try
+        {
+            var atualizada = await _repo
+                .AtualizarReferenciaFiscalFaturaAsync(
+                    _uow.Connection, _uow.Transaction,
+                    idCliente, faturaId,
+                    tipoLimpo, numeroLimpo, idUsuario, ct);
+            if (atualizada is null)
+            {
+                await _uow.RollbackAsync(ct);
+                return new RegistrarReferenciaFiscalResult
+                    .NaoEncontrada();
+            }
+
+            await _repo.InserirEventoTrilhaTituloAsync(
+                _uow.Connection, _uow.Transaction,
+                fatura.ContratoId, fatura.TituloId,
+                "fatura_referencia_fiscal",
+                Descricao(fatura, tipoLimpo, numeroLimpo),
+                idUsuario,
+                System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    Origem = "manual",
+                    FaturaId = fatura.Id,
+                    Numero = fatura.Numero,
+                    ReferenciaFiscalTipoAnterior =
+                        fatura.ReferenciaFiscalTipo,
+                    ReferenciaFiscalNumeroAnterior =
+                        fatura.ReferenciaFiscalNumero,
+                    ReferenciaFiscalTipo = tipoLimpo,
+                    ReferenciaFiscalNumero = numeroLimpo,
+                }),
+                "vendedor", ct);
+            await _uow.CommitAsync(ct);
+            return new RegistrarReferenciaFiscalResult
+                .Sucesso(atualizada);
+        }
+        catch
+        {
+            await _uow.RollbackAsync(ct);
+            throw;
+        }
+    }
+
+    private static string? Limpar(string? valor) =>
+        string.IsNullOrWhiteSpace(valor)
+            ? null
+            : valor.Trim();
+
+    private static string Descricao(
+        FaturaResult fatura, string? tipo, string? numero)
+    {
+        if (tipo is null || numero is null)
+        {
+            return $"Referência fiscal removida da fatura " +
+                   $"{fatura.Numero} (era " +
+                   $"{fatura.ReferenciaFiscalTipo} " +
+                   $"{fatura.ReferenciaFiscalNumero}); a " +
+                   "fatura continua documento de cobrança, " +
+                   "não nota fiscal.";
+        }
+        var acao = fatura.ReferenciaFiscalTipo is null
+            ? "registrada"
+            : "atualizada";
+        return $"Referência fiscal {acao} na fatura " +
+               $"{fatura.Numero}: {tipo} {numero} " +
+               "(documento emitido no sistema do " +
+               "vendedor; a fatura é documento de " +
+               "cobrança, não nota fiscal).";
+    }
+}
+
+public abstract record RegistrarReferenciaFiscalResult
+{
+    private RegistrarReferenciaFiscalResult() { }
+    public sealed record Sucesso(FaturaResult Fatura)
+        : RegistrarReferenciaFiscalResult;
+    public sealed record Invalido(IReadOnlyList<string> Erros)
+        : RegistrarReferenciaFiscalResult;
+    public sealed record NaoEncontrada
+        : RegistrarReferenciaFiscalResult;
+}

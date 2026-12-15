@@ -650,4 +650,11 @@ public sealed record FaturaResult(
     string Status,
     string TituloStatus,
     DateTime EmitidoEm,
-    DateTime? PrimeiroEnvioEm = null);
+    DateTime? PrimeiroEnvioEm = null,
+    // Referência do documento fiscal do vendedor
+    // (tarefa 3.6): tipo + número/chave registrados
+    // depois da emissão; nulos = não informada, nada
+    // inventado. É o único campo que muda na fatura.
+    string? ReferenciaFiscalTipo = null,
+    string? ReferenciaFiscalNumero = null,
+    DateTime? ReferenciaFiscalAtualizadaEm = null);

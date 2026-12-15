@@ -133,6 +133,24 @@ public static class FaturaPdfConteudo
                 fatura.FaturaOrigemNumero + "."));
         }
 
+        // Referência fiscal do vendedor (tarefa 3.6):
+        // só aparece quando registrada — sem
+        // referência, nada é inventado no PDF e vale
+        // o aviso fixo do topo de que a fatura é
+        // documento de cobrança, não nota fiscal.
+        if (!string.IsNullOrWhiteSpace(
+                fatura.ReferenciaFiscalTipo)
+            && !string.IsNullOrWhiteSpace(
+                fatura.ReferenciaFiscalNumero))
+        {
+            linhas.Add(new FaturaPdfLinha(
+                "Referência fiscal do emissor: " +
+                fatura.ReferenciaFiscalTipo + " " +
+                fatura.ReferenciaFiscalNumero +
+                " (documento emitido no sistema do " +
+                "emissor)."));
+        }
+
         linhas.Add(new FaturaPdfLinha(
             "Emissor", 12, Negrito: true, EspacoAntes: 14));
         linhas.Add(new FaturaPdfLinha(fatura.EmissorNome));

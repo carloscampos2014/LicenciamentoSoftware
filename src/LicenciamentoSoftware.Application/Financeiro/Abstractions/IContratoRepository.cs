@@ -594,4 +594,25 @@ public interface IContratoRepository
         Guid idCliente, Guid tituloId,
         CancellationToken ct = default)
         => Task.FromResult<FaturaResult?>(null);
+
+    /// <summary>
+    /// Registra, corrige ou limpa (tipo/número nulos) a
+    /// referência do documento fiscal do vendedor na
+    /// fatura (tarefa 3.6), na transação da unidade de
+    /// trabalho e tenant-scoped: fatura de outro
+    /// vendedor devolve null e nada muda. É o único
+    /// campo da fatura que muda depois da emissão — a
+    /// fotografia continua imutável, garantido também
+    /// pelo trigger no banco (V025). Devolve a fatura
+    /// já com a referência nova. Implementação padrão
+    /// nula para dublês de teste antigos; o repositório
+    /// de produção sobrescreve.
+    /// </summary>
+    Task<FaturaResult?> AtualizarReferenciaFiscalFaturaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid idCliente, Guid faturaId,
+        string? tipo, string? numero,
+        Guid? atorUsuarioId,
+        CancellationToken ct = default)
+        => Task.FromResult<FaturaResult?>(null);
 }
