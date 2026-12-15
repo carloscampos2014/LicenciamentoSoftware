@@ -64,6 +64,7 @@ nav:
   - Spec da Fase 1 — Núcleo Financeiro: spec-fase-1-nucleo-financeiro.md
   - Spec da Fase 2 — Régua de Inadimplência: spec-fase-2-regua-inadimplencia.md
   - Spec da Fase 3 — Automação de Cobrança e Faturas: spec-fase-3-cobranca-faturas.md
+  - Spec da Fase 4 — Pix e Conciliação: spec-fase-4-pix-conciliacao.md
   - SDKs:
     - Visão Geral: sdks/index.md
     - C# / .NET: sdks/csharp.md
