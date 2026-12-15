@@ -235,10 +235,15 @@ public sealed class CobrancaPixService
                 idCliente, ct))
             return existente;
 
-        // Título fechado ou vencido: nada de criar nem
-        // reemitir (G1) — sincroniza a pendente para
-        // cancelada/expirada e devolve o estado final.
+        // Título fechado, fatura paga/cancelada/
+        // renegociada (contrato cancelado fecha a
+        // fatura sem fechar o título) ou vencido: nada
+        // de criar nem reemitir (G1) — sincroniza a
+        // pendente para cancelada/expirada e devolve o
+        // estado final.
         if (TituloFechado(fatura)
+            || fatura.Status is "paga" or "cancelada"
+                or "renegociada"
             || referencia > fatura.Vencimento.Date)
         {
             if (existente is { Estado: "pendente" })
