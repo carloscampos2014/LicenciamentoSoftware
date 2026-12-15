@@ -557,7 +557,7 @@ public sealed class ResolverConciliacaoHandler
             AcoesConciliacao.ComAcoes(resolvido!));
     }
 
-    private static ResolverConciliacaoResult Invalido(
+    private static ResolverConciliacaoResult.Invalido Invalido(
         string erro) =>
         new ResolverConciliacaoResult.Invalido([erro]);
 
