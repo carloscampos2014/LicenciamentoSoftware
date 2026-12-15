@@ -21,6 +21,7 @@ using LicenciamentoSoftware.Infrastructure.Email;
 using LicenciamentoSoftware.Infrastructure.Identity;
 using LicenciamentoSoftware.Infrastructure.Jobs;
 using LicenciamentoSoftware.Infrastructure.Pdf;
+using LicenciamentoSoftware.Infrastructure.ProvedorPix;
 using LicenciamentoSoftware.Infrastructure.Persistence;
 using LicenciamentoSoftware.Infrastructure.Persistence.Repositories;
 using Hangfire;
@@ -374,6 +375,17 @@ internal static class ServiceCollectionExtensions
         // gerado na hora sem arquivo guardado (F4/F6).
         services.AddSingleton<IGeradorFaturaPdf,
             PdfSharpFaturaPdfGerador>();
+        // Fase 4, tarefa 4.1: camada de integração com
+        // o provedor Pix (Mercado Pago, API de Orders).
+        // A credencial é do vendedor e entra por chamada
+        // (cadastro criptografado é a 4.2); aqui só o
+        // cliente HTTP tipado com o endereço da API.
+        services.AddHttpClient<IProvedorPix,
+            MercadoPagoProvedorPix>(cliente =>
+            {
+                cliente.BaseAddress = new Uri(
+                    "https://api.mercadopago.com/");
+            });
         services.AddScoped<BaixarFaturaPdfHandler>();
         services.AddScoped<ReenviarFaturaEmailHandler>();
         // Fase 3, tarefa 3.6: referência do documento
