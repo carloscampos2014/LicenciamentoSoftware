@@ -1,4 +1,6 @@
 using System.Data;
+using System.Globalization;
+using System.Text.Json;
 using Dapper;
 using LicenciamentoSoftware.Application.Common;
 using LicenciamentoSoftware.Application.Financeiro.Abstractions;
@@ -35,6 +37,87 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             b.valor_centavos))
             FROM baixa b WHERE b.titulo_id = t.id), 0)
         """;
+
+    // -----------------------------------------------------------------
+    // Faturas (Fase 3, tarefa 3.4, decisões F4/F5). A fatura é
+    // a fotografia imutável da emissão; status é derivado na
+    // leitura do título/contrato, com o "hoje" em
+    // America/Sao_Paulo (E7): renegociada quando há
+    // substituta (ou o título está renegociado), paga quando
+    // o principal foi abatido, cancelada quando título ou
+    // contrato está cancelado, vencida depois do vencimento
+    // e a_vencer nos demais casos. Baixa parcial mantém
+    // a_vencer/vencida com o saldo reduzido.
+    // -----------------------------------------------------------------
+    private static readonly string SqlSaldoTitulo =
+        "(t.valor_centavos -\n" + SqlPrincipalAbatido + "\n)::bigint";
+
+    private static string SqlStatusFatura(string alias) =>
+        "CASE\n"
+        + "    WHEN EXISTS (SELECT 1 FROM fatura fs\n"
+        + "                 WHERE fs.fatura_origem_id = " + alias + ".id)\n"
+        + "         OR t.status = 'renegociado' THEN 'renegociada'\n"
+        + "    WHEN t.status = 'baixado'\n"
+        + "         OR (" + SqlSaldoTitulo + " <= 0\n"
+        + "             AND t.status <> 'cancelado') THEN 'paga'\n"
+        + "    WHEN t.status = 'cancelado'\n"
+        + "         OR c.status = 'cancelado' THEN 'cancelada'\n"
+        + "    WHEN t.vencimento <\n"
+        + "         (now() AT TIME ZONE 'America/Sao_Paulo')::date\n"
+        + "        THEN 'vencida'\n"
+        + "    ELSE 'a_vencer'\n"
+        + "END";
+
+    private static readonly string SqlFatura =
+        "SELECT f.id AS \"Id\",\n"
+        + "       f.contrato_id AS \"ContratoId\",\n"
+        + "       f.titulo_id AS \"TituloId\",\n"
+        + "       f.cliente_final_id AS \"ClienteFinalId\",\n"
+        + "       f.fatura_origem_id AS \"FaturaOrigemId\",\n"
+        + "       fo.numero AS \"FaturaOrigemNumero\",\n"
+        + "       sub.id AS \"SubstituidaPorId\",\n"
+        + "       sub.numero AS \"SubstituidaPorNumero\",\n"
+        + "       (SELECT COUNT(*)::integer FROM fatura fs\n"
+        + "        WHERE fs.fatura_origem_id = f.id)\n"
+        + "           AS \"QuantidadeSubstitutas\",\n"
+        + "       f.sequencia AS \"Sequencia\",\n"
+        + "       f.numero AS \"Numero\",\n"
+        + "       f.competencia_mes AS \"CompetenciaMes\",\n"
+        + "       f.competencia_ano AS \"CompetenciaAno\",\n"
+        + "       f.emissor_nome AS \"EmissorNome\",\n"
+        + "       f.emissor_documento AS \"EmissorDocumento\",\n"
+        + "       f.emissor_tipo_inscricao AS \"EmissorTipoInscricao\",\n"
+        + "       f.emissor_email AS \"EmissorEmail\",\n"
+        + "       f.cliente_final_nome AS \"ClienteFinalNome\",\n"
+        + "       f.cliente_final_documento AS \"ClienteFinalDocumento\",\n"
+        + "       f.cliente_final_email AS \"ClienteFinalEmail\",\n"
+        + "       f.item_descricao AS \"ItemDescricao\",\n"
+        + "       f.titulo_numero AS \"TituloNumero\",\n"
+        + "       f.titulo_tipo AS \"TituloTipo\",\n"
+        + "       f.quantidade AS \"Quantidade\",\n"
+        + "       f.preco_unitario_centavos AS \"PrecoUnitarioCentavos\",\n"
+        + "       f.meses AS \"Meses\",\n"
+        + "       f.desconto_percentual AS \"DescontoPercentual\",\n"
+        + "       f.valor_centavos AS \"ValorCentavos\",\n"
+        + "       " + SqlSaldoTitulo + " AS \"SaldoCentavos\",\n"
+        + "       f.periodo_inicio::timestamp AS \"PeriodoInicio\",\n"
+        + "       f.periodo_fim::timestamp AS \"PeriodoFim\",\n"
+        + "       f.vencimento::timestamp AS \"Vencimento\",\n"
+        + "       f.multa_percentual AS \"MultaPercentual\",\n"
+        + "       f.juros_mensal_percentual AS \"JurosMensalPercentual\",\n"
+        + "       " + SqlStatusFatura("f") + " AS \"Status\",\n"
+        + "       t.status AS \"TituloStatus\",\n"
+        + "       f.emitido_em AS \"EmitidoEm\"\n"
+        + "FROM fatura f\n"
+        + "JOIN titulo t ON t.id = f.titulo_id\n"
+        + "JOIN contrato c ON c.id = f.contrato_id\n"
+        + "LEFT JOIN fatura fo ON fo.id = f.fatura_origem_id\n"
+        + "LEFT JOIN LATERAL (\n"
+        + "    SELECT fs.id, fs.numero FROM fatura fs\n"
+        + "    WHERE fs.fatura_origem_id = f.id\n"
+        + "    ORDER BY fs.sequencia LIMIT 1\n"
+        + ") sub ON TRUE\n";
+
 
     // Lançamentos de títulos na decomposição da E3, já com
     // sinal (estorno negativo), para a função pura de domínio
@@ -1374,9 +1457,15 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                COALESCE(cr.multa_percentual, 0)
                                            AS "MultaPercentual",
                COALESCE(cr.juros_mensal_percentual, 0)
-                                           AS "JurosMensalPercentual"
+                                           AS "JurosMensalPercentual",
+               fat.id                      AS "FaturaId",
+               fat.numero                  AS "FaturaNumero",
+        """ + "\n" + "               CASE WHEN fat.id IS NULL THEN NULL ELSE "
+            + SqlStatusFatura("fat") + " END AS \"FaturaStatus\"\n"
+            + """
         FROM titulo t
         JOIN contrato c ON c.id = t.contrato_id
+        LEFT JOIN fatura fat ON fat.titulo_id = t.id
         LEFT JOIN licenca l   ON l.id = c.licenca_id
         LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
         LEFT JOIN LATERAL (
@@ -1412,7 +1501,10 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         DateTime CriadoEm,
         Guid? TituloOrigemId,
         decimal MultaPercentual,
-        decimal JurosMensalPercentual);
+        decimal JurosMensalPercentual,
+        Guid? FaturaId,
+        string? FaturaNumero,
+        string? FaturaStatus);
 
     // Composição aberta de encargos (tarefa 2.2, decisão E3)
     // recalculada no dia da consulta, com a data de referência
@@ -1449,7 +1541,9 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 composicao.DiasAtraso, composicao.MultaCentavos,
                 composicao.JurosCentavos,
                 composicao.TotalDevidoCentavos,
-                linha.TituloOrigemId);
+                linha.TituloOrigemId,
+                linha.FaturaId, linha.FaturaNumero,
+                linha.FaturaStatus);
         }).ToList();
     }
 
@@ -2115,4 +2209,384 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             r.ValorPeriodoCentavos,
             CalculoFinanceiro.MesesPorPeriodicidade(r.Periodicidade)),
     };
+
+    /// <summary>
+    /// Emite a fatura do título na transação (tarefa 3.4):
+    /// trava consultiva por vendedor serializa a sequência
+    /// contínua (F5) — duas emissões concorrentes do mesmo
+    /// vendedor esperam e recebem números distintos, e
+    /// rollback libera o número sem duplicar. Título que já
+    /// tem fatura devolve a existente (idempotente).
+    /// </summary>
+    public async Task<FaturaResult?> EmitirFaturaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, Guid? atorUsuarioId, string origem,
+        CancellationToken ct = default)
+    {
+        const string sqlVendedor = """
+            SELECT c.id_cliente
+            FROM titulo t
+            JOIN contrato c ON c.id = t.contrato_id
+            WHERE t.id = @TituloId
+            """;
+        var idCliente = await connection
+            .QueryFirstOrDefaultAsync<Guid?>(
+                new CommandDefinition(sqlVendedor,
+                    new { TituloId = tituloId },
+                    transaction: transaction,
+                    cancellationToken: ct));
+        if (idCliente is null)
+            return null;
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            "SELECT pg_advisory_xact_lock("
+            + "hashtextextended(@Chave, 0))",
+            new
+            {
+                Chave = "fatura:" + idCliente.Value.ToString(
+                    "D", CultureInfo.InvariantCulture),
+            },
+            transaction: transaction, cancellationToken: ct));
+
+        return await EmitirFaturaCoreAsync(
+            connection, transaction, tituloId,
+            atorUsuarioId, origem, ct);
+    }
+
+    // Emissão com a trava do vendedor já tomada. Título do
+    // acordo de renegociação emite substituta ligada à
+    // fatura do original; se o original ainda não tinha
+    // fatura (título anterior à Fase 3), a dele nasce
+    // antes, na mesma transação, para a cadeia original →
+    // substituta nunca nascer quebrada (F5).
+    private async Task<FaturaResult?> EmitirFaturaCoreAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, Guid? atorUsuarioId, string origem,
+        CancellationToken ct)
+    {
+        var existenteId = await connection
+            .QueryFirstOrDefaultAsync<Guid?>(
+                new CommandDefinition(
+                    "SELECT id FROM fatura WHERE titulo_id = @TituloId",
+                    new { TituloId = tituloId },
+                    transaction: transaction,
+                    cancellationToken: ct));
+        if (existenteId is not null)
+        {
+            return await BuscarFaturaTransacaoAsync(
+                connection, transaction, existenteId.Value, ct);
+        }
+
+        var foto = await connection
+            .QueryFirstOrDefaultAsync<LinhaEmissaoFatura>(
+                new CommandDefinition(SqlFotoEmissaoFatura,
+                    new { TituloId = tituloId },
+                    transaction: transaction,
+                    cancellationToken: ct));
+        if (foto is null)
+            return null;
+
+        Guid? faturaOrigemId = null;
+        string? faturaOrigemNumero = null;
+        if (foto.TituloOrigemId is { } tituloOrigemId)
+        {
+            var origemFatura = await EmitirFaturaCoreAsync(
+                connection, transaction, tituloOrigemId,
+                atorUsuarioId, origem, ct);
+            faturaOrigemId = origemFatura?.Id;
+            faturaOrigemNumero = origemFatura?.Numero;
+        }
+
+        var sequencia = await connection.ExecuteScalarAsync<long>(
+            new CommandDefinition(
+                "SELECT COALESCE(MAX(sequencia), 0) + 1\n"
+                + "FROM fatura WHERE id_cliente = @IdCliente",
+                new { foto.IdCliente },
+                transaction: transaction, cancellationToken: ct));
+
+        // Mês/ano da competência do título (início do
+        // período; sem período, vencimento): a fatura de
+        // fevereiro nasce 02/2027 mesmo gerada em 31/01 na
+        // antecedência do job (exemplo da decisão F5).
+        var competencia = foto.PeriodoInicio ?? foto.Vencimento;
+        var documento = NormalizarDocumento(foto.EmissorDocumento);
+        var numero = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{competencia.Month:00}/{competencia.Year:0000}/{documento}/{sequencia:00000}");
+        var faturaId = Guid.NewGuid();
+
+        const string sqlInsert = """
+            INSERT INTO fatura
+                (id, id_cliente, contrato_id, titulo_id,
+                 cliente_final_id, fatura_origem_id, sequencia,
+                 numero, competencia_mes, competencia_ano,
+                 emissor_nome, emissor_documento,
+                 emissor_tipo_inscricao, emissor_email,
+                 cliente_final_nome, cliente_final_documento,
+                 cliente_final_email, item_descricao,
+                 titulo_numero, titulo_tipo, quantidade,
+                 preco_unitario_centavos, meses,
+                 desconto_percentual, valor_centavos,
+                 periodo_inicio, periodo_fim, vencimento,
+                 multa_percentual, juros_mensal_percentual)
+            VALUES
+                (@Id, @IdCliente, @ContratoId, @TituloId,
+                 @ClienteFinalId, @FaturaOrigemId, @Sequencia,
+                 @Numero, @CompetenciaMes, @CompetenciaAno,
+                 @EmissorNome, @EmissorDocumento,
+                 @EmissorTipoInscricao, @EmissorEmail,
+                 @ClienteFinalNome, @ClienteFinalDocumento,
+                 @ClienteFinalEmail, @ItemDescricao,
+                 @TituloNumero, @TituloTipo, @Quantidade,
+                 @PrecoUnitarioCentavos, @Meses,
+                 @DescontoPercentual, @ValorCentavos,
+                 @PeriodoInicio, @PeriodoFim, @Vencimento,
+                 @MultaPercentual, @JurosMensalPercentual)
+            """;
+        await connection.ExecuteAsync(new CommandDefinition(
+            sqlInsert,
+            new
+            {
+                Id = faturaId,
+                foto.IdCliente,
+                foto.ContratoId,
+                TituloId = tituloId,
+                foto.ClienteFinalId,
+                FaturaOrigemId = faturaOrigemId,
+                Sequencia = sequencia,
+                Numero = numero,
+                CompetenciaMes = competencia.Month,
+                CompetenciaAno = competencia.Year,
+                foto.EmissorNome,
+                EmissorDocumento = documento,
+                foto.EmissorTipoInscricao,
+                foto.EmissorEmail,
+                foto.ClienteFinalNome,
+                foto.ClienteFinalDocumento,
+                foto.ClienteFinalEmail,
+                foto.ItemDescricao,
+                foto.TituloNumero,
+                foto.TituloTipo,
+                foto.Quantidade,
+                foto.PrecoUnitarioCentavos,
+                foto.Meses,
+                foto.DescontoPercentual,
+                foto.ValorCentavos,
+                PeriodoInicio = foto.PeriodoInicio?.Date,
+                PeriodoFim = foto.PeriodoFim?.Date,
+                Vencimento = foto.Vencimento.Date,
+                foto.MultaPercentual,
+                foto.JurosMensalPercentual,
+            },
+            transaction: transaction, cancellationToken: ct));
+
+        var substituta = faturaOrigemId is not null;
+        var dadosDepois = JsonSerializer.Serialize(new
+        {
+            FaturaId = faturaId,
+            Numero = numero,
+            Sequencia = sequencia,
+            foto.ValorCentavos,
+            Vencimento = foto.Vencimento.ToString(
+                "yyyy-MM-dd", CultureInfo.InvariantCulture),
+            FaturaOrigemId = faturaOrigemId,
+            FaturaOrigemNumero = faturaOrigemNumero,
+            Origem = origem,
+        });
+        var descricao = substituta
+            ? $"Fatura substituta {numero} emitida para o título " +
+              $"{foto.TituloNumero}, ligada à fatura original " +
+              $"{faturaOrigemNumero}; a original fica imutável e " +
+              "passa a constar renegociada."
+            : $"Fatura {numero} emitida para o título " +
+              $"{foto.TituloNumero}, vencimento " +
+              $"{foto.Vencimento.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}.";
+        await InserirEventoTrilhaTituloAsync(
+            connection, transaction, foto.ContratoId, tituloId,
+            substituta ? "fatura_substituta" : "fatura_emitida",
+            descricao, atorUsuarioId, dadosDepois,
+            origem == "automática" ? "sistema" : "vendedor", ct);
+
+        return await BuscarFaturaTransacaoAsync(
+            connection, transaction, faturaId, ct);
+    }
+
+    // Fotografia da emissão lida na transação: vendedor,
+    // cliente final, item e componentes do título e a regra
+    // de encargos vigente do contrato (F4). FOR UPDATE no
+    // título serializa emissão concorrente do mesmo título.
+    private const string SqlFotoEmissaoFatura = """
+        SELECT c.id_cliente AS "IdCliente",
+               c.id AS "ContratoId",
+               c.cliente_final_id AS "ClienteFinalId",
+               t.titulo_origem_id AS "TituloOrigemId",
+               v.razao_social AS "EmissorNome",
+               v.numero_inscricao AS "EmissorDocumento",
+               v.tipo_inscricao AS "EmissorTipoInscricao",
+               v.email AS "EmissorEmail",
+               COALESCE(cf.razao_social, c.cliente_nome)
+                   AS "ClienteFinalNome",
+               COALESCE(cf.numero_inscricao, c.cliente_documento)
+                   AS "ClienteFinalDocumento",
+               COALESCE(cf.email, c.cliente_contato)
+                   AS "ClienteFinalEmail",
+               COALESCE(a.titulo, 'Licença de software')
+                   AS "ItemDescricao",
+               t.numero AS "TituloNumero",
+               t.tipo AS "TituloTipo",
+               t.quantidade_fotografada AS "Quantidade",
+               t.preco_unitario_centavos
+                   AS "PrecoUnitarioCentavos",
+               t.meses_fotografados AS "Meses",
+               t.desconto_percentual AS "DescontoPercentual",
+               t.valor_centavos AS "ValorCentavos",
+               t.periodo_inicio::timestamp AS "PeriodoInicio",
+               t.periodo_fim::timestamp AS "PeriodoFim",
+               t.vencimento::timestamp AS "Vencimento",
+               COALESCE(cr.multa_percentual, 0)
+                   AS "MultaPercentual",
+               COALESCE(cr.juros_mensal_percentual, 0)
+                   AS "JurosMensalPercentual"
+        FROM titulo t
+        JOIN contrato c ON c.id = t.contrato_id
+        JOIN cliente v ON v.id = c.id_cliente
+        LEFT JOIN cliente_final cf
+               ON cf.id = c.cliente_final_id
+              AND cf.id_cliente = c.id_cliente
+        LEFT JOIN licenca l ON l.id = c.licenca_id
+        LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
+        LEFT JOIN LATERAL (
+            SELECT multa_percentual, juros_mensal_percentual
+            FROM configuracao_regua
+            WHERE contrato_id = c.id
+              AND (vigencia_fim IS NULL
+                   OR vigencia_fim >= CURRENT_DATE)
+            ORDER BY vigencia_inicio DESC, criado_em DESC
+            LIMIT 1
+        ) cr ON TRUE
+        WHERE t.id = @TituloId
+        FOR UPDATE OF t
+        """;
+
+    // Público porque o Dapper materializa por reflexão de
+    // outro assembly — tipo privado aninhado não é
+    // acessível a ele.
+    public sealed record LinhaEmissaoFatura(
+        Guid IdCliente,
+        Guid ContratoId,
+        Guid? ClienteFinalId,
+        Guid? TituloOrigemId,
+        string EmissorNome,
+        string EmissorDocumento,
+        int? EmissorTipoInscricao,
+        string? EmissorEmail,
+        string ClienteFinalNome,
+        string? ClienteFinalDocumento,
+        string? ClienteFinalEmail,
+        string ItemDescricao,
+        int TituloNumero,
+        string TituloTipo,
+        int? Quantidade,
+        long? PrecoUnitarioCentavos,
+        int? Meses,
+        decimal? DescontoPercentual,
+        long ValorCentavos,
+        DateTime? PeriodoInicio,
+        DateTime? PeriodoFim,
+        DateTime Vencimento,
+        decimal MultaPercentual,
+        decimal JurosMensalPercentual);
+
+    // Documento do vendedor como ele entra no número (F5):
+    // sem formatação, letras maiúsculas — CNPJ alfanumérico
+    // e CPF seguem a mesma regra de armazenamento da
+    // inscrição; o número fotografado não muda se o
+    // cadastro mudar depois (A7).
+    private static string NormalizarDocumento(string documento) =>
+        documento
+            .Replace(".", string.Empty, StringComparison.Ordinal)
+            .Replace("-", string.Empty, StringComparison.Ordinal)
+            .Replace("/", string.Empty, StringComparison.Ordinal)
+            .Replace(" ", string.Empty, StringComparison.Ordinal)
+            .ToUpperInvariant();
+
+    private static async Task<FaturaResult?>
+        BuscarFaturaTransacaoAsync(
+            IDbConnection connection, IDbTransaction transaction,
+            Guid faturaId, CancellationToken ct)
+    {
+        var sql = SqlFatura + "WHERE f.id = @Id\nLIMIT 1";
+        return await connection.QueryFirstOrDefaultAsync<FaturaResult>(
+            new CommandDefinition(sql, new { Id = faturaId },
+                transaction: transaction, cancellationToken: ct));
+    }
+
+    public async Task<PagedResult<FaturaResult>> ListarFaturasAsync(
+        Guid idCliente, string? status, string? clienteFinal,
+        Guid? contratoId, int pagina, int tamanhoPagina,
+        CancellationToken ct = default)
+    {
+        // Filtro pelo status derivado: a mesma expressão da
+        // leitura decide a lista, sem segunda verdade.
+        var filtro =
+            "WHERE f.id_cliente = @IdCliente\n"
+            + "  AND (@Status IS NULL OR "
+            + SqlStatusFatura("f") + " = @Status)\n"
+            + "  AND (@ClienteFinal IS NULL"
+            + " OR f.cliente_final_nome ILIKE '%' || @ClienteFinal || '%')\n"
+            + "  AND (@ContratoId IS NULL OR f.contrato_id = @ContratoId)\n";
+        var sqlCount =
+            "SELECT COUNT(*) FROM fatura f\n"
+            + "JOIN titulo t ON t.id = f.titulo_id\n"
+            + "JOIN contrato c ON c.id = f.contrato_id\n"
+            + filtro;
+        var sqlItens = SqlFatura + filtro
+            + "ORDER BY f.sequencia DESC\n"
+            + "LIMIT @Limite OFFSET @Offset";
+        var param = new
+        {
+            IdCliente = idCliente, Status = status,
+            ClienteFinal = clienteFinal, ContratoId = contratoId,
+            Limite = tamanhoPagina,
+            Offset = (pagina - 1) * tamanhoPagina,
+        };
+        using var conn = _factory.CreateConnection();
+        var total = await conn.ExecuteScalarAsync<int>(
+            new CommandDefinition(sqlCount, param,
+                cancellationToken: ct));
+        var itens = (await conn.QueryAsync<FaturaResult>(
+            new CommandDefinition(sqlItens, param,
+                cancellationToken: ct))).AsList();
+        return new PagedResult<FaturaResult>(
+            itens, total, pagina, tamanhoPagina);
+    }
+
+    public async Task<FaturaResult?> BuscarFaturaAsync(
+        Guid idCliente, Guid faturaId,
+        CancellationToken ct = default)
+    {
+        var sql = SqlFatura
+            + "WHERE f.id_cliente = @IdCliente AND f.id = @Id\n"
+            + "LIMIT 1";
+        using var conn = _factory.CreateConnection();
+        return await conn.QueryFirstOrDefaultAsync<FaturaResult>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, Id = faturaId },
+                cancellationToken: ct));
+    }
+
+    public async Task<FaturaResult?> BuscarFaturaDoTituloAsync(
+        Guid idCliente, Guid tituloId,
+        CancellationToken ct = default)
+    {
+        var sql = SqlFatura
+            + "WHERE f.id_cliente = @IdCliente"
+            + " AND f.titulo_id = @TituloId\n"
+            + "LIMIT 1";
+        using var conn = _factory.CreateConnection();
+        return await conn.QueryFirstOrDefaultAsync<FaturaResult>(
+            new CommandDefinition(sql,
+                new { IdCliente = idCliente, TituloId = tituloId },
+                cancellationToken: ct));
+    }
 }

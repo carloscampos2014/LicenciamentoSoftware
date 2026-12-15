@@ -288,7 +288,13 @@ public sealed record TituloResult(
     long TotalDevidoCentavos = 0,
     // Cadeia da renegociação (tarefa 2.7, decisão E4): título
     // do acordo aponta o original renegociado; null nos demais.
-    Guid? TituloOrigemId = null);
+    Guid? TituloOrigemId = null,
+    // Fatura do título (Fase 3, tarefa 3.4): todo título novo
+    // nasce com a dele; null só em título anterior à Fase 3
+    // ainda sem emissão sob demanda pela tela (F5).
+    Guid? FaturaId = null,
+    string? FaturaNumero = null,
+    string? FaturaStatus = null);
 
 /// <summary>
 /// Lançamento de baixa ou estorno de um título (tarefa 1.4,
@@ -583,3 +589,60 @@ public sealed record RenegociacaoRegistradaResult(
     int EstagioCalculadoApos,
     string StatusFinanceiroApos,
     int? ConfirmacaoEncerradaEstagio);
+
+/// <summary>
+/// Fatura de cobrança gerada a partir do título (Fase 3,
+/// tarefa 3.4, decisões F4/F5): fotografia imutável da
+/// emissão — emissor, cliente final, item (quantidade x
+/// preço unitário x meses, desconto), período,
+/// vencimento, valor e a regra declarada de multa/juros
+/// (o cálculo do total com encargos é na hora do
+/// pagamento, F4). Numero é mês/ano/documento do
+/// vendedor/sequência contínua, ex.
+/// 02/2027/12345678000190/00042; o mês/ano é o da
+/// competência do título. Status é derivado na leitura
+/// (a_vencer, vencida, paga, renegociada, cancelada),
+/// nunca gravado: renegociação gera substituta com
+/// número novo ligada por FaturaOrigemId e a original
+/// passa a constar renegociada, substituída pela nova
+/// (SubstituidaPorNumero, a primeira quando o acordo é
+/// parcelado). Sem PDF nem link aqui: PDF é a 3.5.
+/// </summary>
+public sealed record FaturaResult(
+    Guid Id,
+    Guid ContratoId,
+    Guid TituloId,
+    Guid? ClienteFinalId,
+    Guid? FaturaOrigemId,
+    string? FaturaOrigemNumero,
+    Guid? SubstituidaPorId,
+    string? SubstituidaPorNumero,
+    int QuantidadeSubstitutas,
+    long Sequencia,
+    string Numero,
+    int CompetenciaMes,
+    int CompetenciaAno,
+    string EmissorNome,
+    string EmissorDocumento,
+    int? EmissorTipoInscricao,
+    string? EmissorEmail,
+    string ClienteFinalNome,
+    string? ClienteFinalDocumento,
+    string? ClienteFinalEmail,
+    string ItemDescricao,
+    int TituloNumero,
+    string TituloTipo,
+    int? Quantidade,
+    long? PrecoUnitarioCentavos,
+    int? Meses,
+    decimal? DescontoPercentual,
+    long ValorCentavos,
+    long SaldoCentavos,
+    DateTime? PeriodoInicio,
+    DateTime? PeriodoFim,
+    DateTime Vencimento,
+    decimal MultaPercentual,
+    decimal JurosMensalPercentual,
+    string Status,
+    string TituloStatus,
+    DateTime EmitidoEm);

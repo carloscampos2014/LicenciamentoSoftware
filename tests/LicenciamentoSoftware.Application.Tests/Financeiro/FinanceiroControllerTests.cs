@@ -50,6 +50,9 @@ public class FinanceiroControllerTests
             new ReverterConfirmacaoHandler(_repo, _uow),
             new RenegociarTituloHandler(_repo, _uow),
             new AtualizarAvisosClienteFinalHandler(_repo, _uow),
+            new ListarFaturasHandler(_repo),
+            new BuscarFaturaHandler(_repo),
+            new EmitirFaturaTituloHandler(_repo, _uow),
             _currentUser);
     }
 
@@ -259,6 +262,28 @@ public class FinanceiroControllerTests
             Arg.Any<CancellationToken>());
     }
 
+
+    [Fact]
+    public async Task Faturas_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        (await _controller.ListarFaturas(
+            null, null, null, 1, 20, default))
+            .Should().BeOfType<NotFoundResult>();
+        (await _controller.BuscarFatura(Guid.NewGuid(), default))
+            .Should().BeOfType<NotFoundResult>();
+        (await _controller.EmitirFaturaTitulo(
+            Guid.NewGuid(), default))
+            .Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive().ListarFaturasAsync(
+            Arg.Any<Guid>(), Arg.Any<string?>(),
+            Arg.Any<string?>(), Arg.Any<Guid?>(),
+            Arg.Any<int>(), Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public void Papeis_ClasseLeitorECadastroOperador()
     {
@@ -358,6 +383,21 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         avisos.Policy.Should().Be("OperadorCliente");
+
+        // 3.4/F5: listar/detalhar fatura é Leitor; emitir a
+        // de título antigo sob demanda é OperadorCliente.
+        var faturas = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.ListarFaturas))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        faturas.Policy.Should().Be("Leitor");
+
+        var emitirFatura = typeof(FinanceiroController)
+            .GetMethod(
+                nameof(FinanceiroController.EmitirFaturaTitulo))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        emitirFatura.Policy.Should().Be("OperadorCliente");
     }
 
     private static CriarContratoRequest Requisicao() => new(

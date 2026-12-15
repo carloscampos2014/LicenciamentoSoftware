@@ -112,6 +112,30 @@ else
                             </small>
                         </div>
                     }
+                    @if (titulo.FaturaNumero is not null)
+                    {
+                        <div class="item-card-row">
+                            Fatura <strong>@titulo.FaturaNumero</strong>
+                            <span class="badge @FaturaBadge(titulo.FaturaStatus)">
+                                @FaturaTexto(titulo.FaturaStatus)
+                            </span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="item-card-row">
+                            <small class="text-muted">Título anterior às faturas automáticas, ainda sem fatura.</small>
+                            <button class="btn btn-outline-primary btn-sm"
+                                    disabled="@_emitindo"
+                                    @onclick="() => EmitirFatura(titulo)">
+                                Emitir fatura
+                            </button>
+                        </div>
+                    }
+                    @if (_erroEmissao is not null)
+                    {
+                        <div class="item-card-row text-danger"><small>@_erroEmissao</small></div>
+                    }
                     <BaixasTitulo Titulo="titulo" OnChanged="Recarregar" />
                     <button class="btn btn-outline-secondary btn-sm mt-2"
                             @onclick='() => Nav.NavigateTo($"/financeiro/contratos/{titulo.ContratoId}")'>
@@ -131,6 +155,8 @@ else
     private DateTime? _vencimentoDe;
     private DateTime? _vencimentoAte;
     private List<TituloResult> _itens = [];
+    private bool _emitindo;
+    private string? _erroEmissao;
 
     // Links do Resumo chegam com a situação e a faixa de
     // vencimento na query (tarefa 1.6).
@@ -182,6 +208,43 @@ else
         catch { _erro = "Erro ao conectar com o servidor."; }
         finally { _carregando = false; }
     }
+
+    private async Task EmitirFatura(TituloResult titulo)
+    {
+        _emitindo = true;
+        _erroEmissao = null;
+        try
+        {
+            var (sucesso, _, erro) =
+                await Service.EmitirFaturaTituloAsync(titulo.Id);
+            if (!sucesso)
+                _erroEmissao = erro;
+            else
+                await Recarregar();
+        }
+        catch { _erroEmissao = "Erro ao conectar com o servidor."; }
+        finally { _emitindo = false; }
+    }
+
+    private static string FaturaTexto(string? status) => status switch
+    {
+        "a_vencer" => "A vencer",
+        "vencida" => "Vencida",
+        "paga" => "Paga",
+        "renegociada" => "Renegociada",
+        "cancelada" => "Cancelada",
+        _ => status ?? string.Empty,
+    };
+
+    private static string FaturaBadge(string? status) => status switch
+    {
+        "vencida" => "bg-danger",
+        "a_vencer" => "bg-warning text-dark",
+        "paga" => "bg-success",
+        "cancelada" => "bg-secondary",
+        "renegociada" => "bg-info text-dark",
+        _ => "bg-primary",
+    };
 
     private static string SituacaoTexto(string situacao) => situacao switch
     {

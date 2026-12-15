@@ -361,6 +361,55 @@ public sealed class FinanceiroApiService(HttpClient http)
             "Módulo financeiro indisponível ou título não encontrado.");
     }
 
+
+    /// <summary>
+    /// Faturas do vendedor (tarefa 3.4), com status
+    /// derivado. Null com a flag desligada ou em falha.
+    /// </summary>
+    public async Task<PagedResult<FaturaResult>?> ListarFaturasAsync(
+        string? status = null,
+        string? clienteFinal = null,
+        int pagina = 1,
+        int tamanhoPagina = 50,
+        CancellationToken ct = default)
+    {
+        var query = HttpUtility.ParseQueryString(string.Empty);
+        if (status is not null) query["status"] = status;
+        if (clienteFinal is not null) query["clienteFinal"] = clienteFinal;
+        query["pagina"] = pagina.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        query["tamanhoPagina"] = tamanhoPagina.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var response = await http.GetAsync($"financeiro/faturas?{query}", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<PagedResult<FaturaResult>>(ct);
+    }
+
+    /// <summary>
+    /// Emite sob demanda a fatura de título anterior à
+    /// Fase 3 (F5); título que já tem fatura devolve a
+    /// existente. Operador/Administrador; Leitor recebe
+    /// o erro de papel.
+    /// </summary>
+    public async Task<(bool Sucesso, FaturaResult? Fatura, string? Erro)>
+        EmitirFaturaTituloAsync(
+            Guid tituloId, CancellationToken ct = default)
+    {
+        var response = await http.PostAsync(
+            $"financeiro/titulos/{tituloId}/fatura/emitir",
+            null, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var fatura = await response.Content
+                .ReadFromJsonAsync<FaturaResult>(ct);
+            return (true, fatura, null);
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            return (false, null, "Seu papel não permite emitir fatura.");
+        return (false, null,
+            "Módulo financeiro indisponível ou título não encontrado.");
+    }
+
     private static async Task<(bool, ReguaContratoResult?, string?)>
         LerResultadoReguaAsync(
             HttpResponseMessage response, string erroPapel,

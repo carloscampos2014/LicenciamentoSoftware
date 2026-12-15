@@ -300,6 +300,20 @@ public sealed class RenegociarTituloHandler
                     "recarregue a tela antes de renegociar.");
             }
 
+            // Fatura substituta do acordo (Fase 3, tarefa
+            // 3.4, decisão F5): número novo ligado à fatura
+            // original, na mesma transação — uma por título
+            // do acordo (parcelamento gera uma por parcela,
+            // todas ligadas à original). A original fica
+            // imutável e passa a constar renegociada.
+            foreach (var tituloAcordo in acordo)
+            {
+                await _repo.EmitirFaturaAsync(
+                    _uow.Connection, _uow.Transaction,
+                    tituloAcordo.Id, command.IdUsuario,
+                    "renegociacao", ct);
+            }
+
             // Estágio resultante já com o acordo gravado (E1):
             // original fora do cálculo, acordo a vencer não
             // manda; outro vencido pode continuar mandando (A4).

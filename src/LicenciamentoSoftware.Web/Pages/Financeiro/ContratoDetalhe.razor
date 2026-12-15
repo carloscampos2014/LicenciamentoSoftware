@@ -387,6 +387,24 @@ else if (_contrato is not null)
                                 }
                             </small>
                         }
+                        @if (titulo.FaturaNumero is not null)
+                        {
+                            <br />
+                            <small class="text-muted">
+                                Fatura @titulo.FaturaNumero
+                                (@FaturaTexto(titulo.FaturaStatus))
+                            </small>
+                        }
+                        else
+                        {
+                            <br />
+                            <small class="text-muted">Sem fatura (título anterior às faturas automáticas).</small>
+                            <button class="btn btn-outline-primary btn-sm"
+                                    disabled="@_emitindoFatura"
+                                    @onclick="() => EmitirFatura(titulo)">
+                                Emitir fatura
+                            </button>
+                        }
                         <BaixasTitulo Titulo="titulo" OnChanged="RecarregarTudo" />
                         <RenegociarTitulo Titulo="titulo" Contrato="_contrato"
                                           Titulos="_titulos"
@@ -461,6 +479,7 @@ else if (_contrato is not null)
     private ContratoDetalheResult? _contrato;
     private List<EventoTrilhaResult> _trilha = [];
     private List<TituloResult> _titulos = [];
+    private bool _emitindoFatura;
     private ReguaContratoResult? _regua;
     private string? _motivoRegua;
     private bool _agindoRegua;
@@ -703,6 +722,32 @@ else if (_contrato is not null)
             .OrderBy(t => t.Numero)
             .Select(t => t.Numero.ToString(
                 System.Globalization.CultureInfo.InvariantCulture)));
+
+    private async Task EmitirFatura(TituloResult titulo)
+    {
+        _emitindoFatura = true;
+        try
+        {
+            var (sucesso, _, erro) =
+                await Service.EmitirFaturaTituloAsync(titulo.Id);
+            if (sucesso)
+                await RecarregarTudo();
+            else
+                _erro = erro;
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _emitindoFatura = false; }
+    }
+
+    private static string FaturaTexto(string? status) => status switch
+    {
+        "a_vencer" => "a vencer",
+        "vencida" => "vencida",
+        "paga" => "paga",
+        "renegociada" => "renegociada",
+        "cancelada" => "cancelada",
+        _ => status ?? string.Empty,
+    };
 
     private static string SituacaoTexto(string situacao) => situacao switch
     {

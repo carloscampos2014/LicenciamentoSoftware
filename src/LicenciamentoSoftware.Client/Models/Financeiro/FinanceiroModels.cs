@@ -257,7 +257,10 @@ public sealed record TituloResult(
     long MultaCentavos = 0,
     long JurosCentavos = 0,
     long TotalDevidoCentavos = 0,
-    Guid? TituloOrigemId = null);
+    Guid? TituloOrigemId = null,
+    Guid? FaturaId = null,
+    string? FaturaNumero = null,
+    string? FaturaStatus = null);
 
 /// <summary>
 /// Geração do próximo título (D3): vencimento escolhido pelo
@@ -397,3 +400,50 @@ public sealed record RenegociacaoRegistradaResult(
     int EstagioCalculadoApos,
     string StatusFinanceiroApos,
     int? ConfirmacaoEncerradaEstagio);
+
+/// <summary>
+/// Fatura de cobrança do título (Fase 3, tarefa 3.4):
+/// fotografia da emissão, numeração mês/ano/documento
+/// do vendedor/sequência contínua e status derivado
+/// (a_vencer, vencida, paga, renegociada, cancelada).
+/// Substituta aponta a original; a original mostra
+/// SubstituidaPorNumero. PDF é a tarefa 3.5.
+/// </summary>
+public sealed record FaturaResult(
+    Guid Id,
+    Guid ContratoId,
+    Guid TituloId,
+    Guid? ClienteFinalId,
+    Guid? FaturaOrigemId,
+    string? FaturaOrigemNumero,
+    Guid? SubstituidaPorId,
+    string? SubstituidaPorNumero,
+    int QuantidadeSubstitutas,
+    long Sequencia,
+    string Numero,
+    int CompetenciaMes,
+    int CompetenciaAno,
+    string EmissorNome,
+    string EmissorDocumento,
+    int? EmissorTipoInscricao,
+    string? EmissorEmail,
+    string ClienteFinalNome,
+    string? ClienteFinalDocumento,
+    string? ClienteFinalEmail,
+    string ItemDescricao,
+    int TituloNumero,
+    string TituloTipo,
+    int? Quantidade,
+    long? PrecoUnitarioCentavos,
+    int? Meses,
+    decimal? DescontoPercentual,
+    long ValorCentavos,
+    long SaldoCentavos,
+    DateTime? PeriodoInicio,
+    DateTime? PeriodoFim,
+    DateTime Vencimento,
+    decimal MultaPercentual,
+    decimal JurosMensalPercentual,
+    string Status,
+    string TituloStatus,
+    DateTime EmitidoEm);

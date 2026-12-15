@@ -1,0 +1,193 @@
+@page "/financeiro/faturas"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+@inject NavigationManager Nav
+
+<PageTitle>Faturas — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Faturas</h1>
+        <p>A fotografia de cada cobrança: número, valores e situação</p>
+    </div>
+</div>
+
+<div class="mb-3" style="display:flex;gap:.75rem;flex-wrap:wrap">
+    <input class="search-bar" placeholder="Buscar por cliente final..."
+           @bind="_filtro" @bind:event="oninput" @onkeyup="HandleFiltro" />
+    <select class="form-select" style="max-width:220px" @bind="_status" @bind:after="Recarregar">
+        <option value="">Todas as situações</option>
+        <option value="a_vencer">A vencer</option>
+        <option value="vencida">Vencida</option>
+        <option value="paga">Paga</option>
+        <option value="renegociada">Renegociada</option>
+        <option value="cancelada">Cancelada</option>
+    </select>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_itens.Count == 0)
+{
+    <div class="empty-state">
+        <p>Nenhuma fatura encontrada. Título novo já nasce com a fatura dele; título antigo ganha a dele pelo botão “Emitir fatura” na tela de Títulos.</p>
+    </div>
+}
+else
+{
+    <div class="cards-grid">
+        @foreach (var fatura in _itens)
+        {
+            <div class="item-card">
+                <div class="item-card-body">
+                    <p class="item-card-title">
+                        @fatura.ClienteFinalNome
+                        <span class="badge @StatusBadge(fatura.Status)">
+                            @StatusTexto(fatura.Status)
+                        </span>
+                    </p>
+                    <div class="item-card-row">
+                        Fatura <strong>@fatura.Numero</strong>
+                        · título @fatura.TituloNumero
+                    </div>
+                    <div class="item-card-row">
+                        @fatura.ItemDescricao
+                        @if (fatura.Quantidade is not null)
+                        {
+                            <span>
+                                · @fatura.Quantidade ×
+                                @FormatarReais(fatura.PrecoUnitarioCentavos ?? 0) ×
+                                @fatura.Meses mês(es)
+                                @if (fatura.DescontoPercentual is > 0)
+                                {
+                                    <span>− @fatura.DescontoPercentual% de desconto</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                    @if (fatura.PeriodoInicio is not null)
+                    {
+                        <div class="item-card-row">
+                            Período: @fatura.PeriodoInicio?.ToString("dd/MM/yyyy")
+                            a @fatura.PeriodoFim?.ToString("dd/MM/yyyy")
+                        </div>
+                    }
+                    <div class="item-card-row">
+                        Vencimento: <strong>@fatura.Vencimento.ToString("dd/MM/yyyy")</strong>
+                        · Valor: <strong>@FormatarReais(fatura.ValorCentavos)</strong>
+                        @if (fatura.SaldoCentavos != fatura.ValorCentavos)
+                        {
+                            <span>· Saldo: @FormatarReais(fatura.SaldoCentavos)</span>
+                        }
+                    </div>
+                    <div class="item-card-row">
+                        <small class="text-muted">
+                            Emissor: @fatura.EmissorNome (@fatura.EmissorDocumento)
+                            · após o vencimento, multa de @fatura.MultaPercentual%
+                            e juros de @fatura.JurosMensalPercentual% ao mês
+                        </small>
+                    </div>
+                    @if (fatura.FaturaOrigemNumero is not null)
+                    {
+                        <div class="item-card-row">
+                            <small class="text-muted">
+                                Substituta da fatura @fatura.FaturaOrigemNumero
+                            </small>
+                        </div>
+                    }
+                    @if (fatura.SubstituidaPorNumero is not null)
+                    {
+                        <div class="item-card-row">
+                            <small class="text-muted">
+                                Renegociada — substituída pela fatura
+                                @fatura.SubstituidaPorNumero@(fatura.QuantidadeSubstitutas > 1
+                                    ? $" e mais {fatura.QuantidadeSubstitutas - 1} do acordo"
+                                    : "")
+                            </small>
+                        </div>
+                    }
+                    <button class="btn btn-outline-secondary btn-sm mt-2"
+                            @onclick='() => Nav.NavigateTo($"/financeiro/contratos/{fatura.ContratoId}")'>
+                        Ver contrato
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool _carregando = true;
+    private string? _erro;
+    private string _filtro = string.Empty;
+    private string _status = string.Empty;
+    private List<FaturaResult> _itens = [];
+
+    protected override async Task OnInitializedAsync() => await Recarregar();
+
+    private async Task HandleFiltro(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Recarregar();
+    }
+
+    private async Task Recarregar()
+    {
+        _carregando = true;
+        _erro = null;
+        try
+        {
+            var pagina = await Service.ListarFaturasAsync(
+                status: string.IsNullOrEmpty(_status) ? null : _status,
+                clienteFinal: string.IsNullOrWhiteSpace(_filtro) ? null : _filtro.Trim(),
+                pagina: 1, tamanhoPagina: 50);
+            if (pagina is null)
+            {
+                _erro = "Módulo financeiro indisponível.";
+                _itens = [];
+            }
+            else
+            {
+                _itens = pagina.Itens.ToList();
+            }
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private static string StatusTexto(string status) => status switch
+    {
+        "a_vencer" => "A vencer",
+        "vencida" => "Vencida",
+        "paga" => "Paga",
+        "renegociada" => "Renegociada",
+        "cancelada" => "Cancelada",
+        _ => status,
+    };
+
+    private static string StatusBadge(string status) => status switch
+    {
+        "vencida" => "bg-danger",
+        "a_vencer" => "bg-warning text-dark",
+        "paga" => "bg-success",
+        "cancelada" => "bg-secondary",
+        "renegociada" => "bg-info text-dark",
+        _ => "bg-primary",
+    };
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

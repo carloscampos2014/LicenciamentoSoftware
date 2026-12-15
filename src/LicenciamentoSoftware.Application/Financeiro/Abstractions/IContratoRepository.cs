@@ -531,4 +531,67 @@ public interface IContratoRepository
         IDbConnection connection, IDbTransaction transaction,
         Guid licencaId, string tipoContagem, int quantidade,
         CancellationToken ct = default);
+
+    // -----------------------------------------------------------------
+    // Faturas (Fase 3, tarefa 3.4, decisões F4/F5). A fatura
+    // nasce junto com o título, na mesma transação; título
+    // anterior à Fase 3 ganha a dele sob demanda, uma a uma.
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Emite a fatura do título na transação da unidade de
+    /// trabalho, fotografando emissor, cliente final, item,
+    /// valores, vencimento e a regra declarada de
+    /// multa/juros, com numeração mês/ano da competência/
+    /// documento do vendedor/sequência contínua (F5) e
+    /// evento de trilha na mesma transação. Idempotente:
+    /// título que já tem fatura devolve a existente, sem
+    /// duplicar nem gravar trilha nova. Título do acordo de
+    /// renegociação emite substituta ligada à fatura do
+    /// original — emitindo antes a do original quando ele
+    /// ainda não tinha (título anterior à Fase 3), para a
+    /// cadeia nunca nascer quebrada. Origem "automática"
+    /// grava ator sistema; as demais, vendedor.
+    /// Implementação padrão nula para dublês de teste
+    /// antigos; o repositório de produção sobrescreve.
+    /// </summary>
+    Task<FaturaResult?> EmitirFaturaAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid tituloId, Guid? atorUsuarioId, string origem,
+        CancellationToken ct = default)
+        => Task.FromResult<FaturaResult?>(null);
+
+    /// <summary>
+    /// Faturas do vendedor com status derivado na leitura
+    /// (a_vencer, vencida, paga, renegociada, cancelada),
+    /// tenant-scoped. Status filtra pelo derivado.
+    /// Implementação padrão vazia para dublês antigos.
+    /// </summary>
+    Task<PagedResult<FaturaResult>> ListarFaturasAsync(
+        Guid idCliente, string? status, string? clienteFinal,
+        Guid? contratoId, int pagina, int tamanhoPagina,
+        CancellationToken ct = default)
+        => Task.FromResult(new PagedResult<FaturaResult>(
+            [], 0, pagina, tamanhoPagina));
+
+    /// <summary>
+    /// Fatura do vendedor pelo id, com a cadeia de
+    /// substitutas. Fatura de outro vendedor devolve null.
+    /// Implementação padrão nula para dublês antigos.
+    /// </summary>
+    Task<FaturaResult?> BuscarFaturaAsync(
+        Guid idCliente, Guid faturaId,
+        CancellationToken ct = default)
+        => Task.FromResult<FaturaResult?>(null);
+
+    /// <summary>
+    /// Fatura vigente do título do vendedor, quando já
+    /// emitida. Título sem fatura (anterior à Fase 3, sem
+    /// emissão sob demanda) ou de outro vendedor: null.
+    /// Implementação padrão nula para dublês antigos.
+    /// </summary>
+    Task<FaturaResult?> BuscarFaturaDoTituloAsync(
+        Guid idCliente, Guid tituloId,
+        CancellationToken ct = default)
+        => Task.FromResult<FaturaResult?>(null);
 }
