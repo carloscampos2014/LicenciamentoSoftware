@@ -464,3 +464,47 @@ public sealed record FaturaResult(
 /// </summary>
 public sealed record RegistrarReferenciaFiscalRequest(
     string? Tipo, string? Numero);
+
+/// <summary>
+/// Estado da credencial de um ambiente (tarefa 4.2):
+/// só estado e datas — o valor nunca volta da API.
+/// </summary>
+public sealed record CredencialAmbienteResult(
+    string Ambiente,
+    bool Configurada,
+    DateTime? CadastradaEm,
+    DateTime? AtualizadaEm,
+    DateTime? ConexaoTestadaEm);
+
+/// <summary>
+/// Estado do provedor Pix do vendedor (tarefa 4.2,
+/// G3/G7): ambiente ativo um só, credencial por
+/// ambiente, último webhook recebido e a URL para
+/// cadastrar no painel do provedor.
+/// </summary>
+public sealed record ProvedorPixResult(
+    string Provedor,
+    string? AmbienteAtivo,
+    IReadOnlyList<CredencialAmbienteResult> Credenciais,
+    DateTime? UltimoWebhookEm,
+    string WebhookUrl);
+
+/// <summary>
+/// Resultado de salvar/testar credencial: estado +
+/// resultado do teste de conexão, sem o valor.
+/// </summary>
+public sealed record CredencialProvedorResult(
+    ProvedorPixResult Status,
+    bool ConexaoTestada,
+    string? ErroConexao);
+
+/// <summary>
+/// Credencial colada do painel do provedor (G3).
+/// Só entra; nunca é devolvida.
+/// </summary>
+public sealed record SalvarCredencialProvedorRequest(
+    string? AccessToken, string? SegredoWebhook);
+
+/// <summary>Ambiente ativo desejado: teste ou producao (G7).</summary>
+public sealed record TrocarAmbienteProvedorRequest(
+    string? Ambiente);

@@ -1,0 +1,285 @@
+@page "/financeiro/provedor-pix"
+@attribute [Authorize(Roles = "AdministradorCliente")]
+@inject FinanceiroApiService Service
+
+<PageTitle>Provedor Pix — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Provedor Pix</h1>
+        <p>Credenciais da sua conta no Mercado Pago para a fatura sair com Pix e a baixa ser automática. O dinheiro cai direto na sua conta — a plataforma nunca guarda o valor. Token e segredo ficam criptografados e nunca são exibidos de novo.</p>
+    </div>
+</div>
+
+@if (_mensagem is not null)
+{
+    <div class="alert alert-success">@_mensagem</div>
+}
+@if (_erroAcao is not null)
+{
+    <div class="alert alert-danger">@_erroAcao</div>
+}
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_status is not null)
+{
+    @if (_status.AmbienteAtivo is null)
+    {
+        <div class="alert alert-warning">
+            Nenhum ambiente ativo: a fatura sai sem Pix e a baixa continua manual. Cadastre a credencial de teste, teste a conexão e ative o ambiente.
+        </div>
+    }
+    else if (_status.AmbienteAtivo == "teste")
+    {
+        <div class="alert alert-warning">
+            Ambiente de <strong>teste</strong> ativo — cobranças não recebem dinheiro de verdade.
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-success">
+            Ambiente de <strong>produção</strong> ativo.
+        </div>
+    }
+
+    <div class="item-card mb-3">
+        <div class="item-card-body">
+            <h2>URL do webhook</h2>
+            <p>Cadastre este endereço na sua aplicação no painel do Mercado Pago, no evento de pedidos (orders), e cole abaixo o segredo que o painel mostrar:</p>
+            <code>@_status.WebhookUrl</code>
+            <p class="mt-2">
+                Último webhook recebido:
+                @(_status.UltimoWebhookEm is null
+                    ? "nenhum ainda."
+                    : _status.UltimoWebhookEm.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
+            </p>
+            <ol>
+                <li>No painel do Mercado Pago, abra sua aplicação (ou crie uma).</li>
+                <li>Copie o Access Token do ambiente desejado (teste ou produção) e cole no cartão abaixo.</li>
+                <li>Configure o webhook com a URL acima e copie o segredo gerado.</li>
+                <li>Salve aqui — a conexão é testada na hora — e ative o ambiente.</li>
+            </ol>
+        </div>
+    </div>
+
+    <div class="cards-grid">
+        @foreach (var credencial in _status.Credenciais)
+        {
+            var ambiente = credencial.Ambiente;
+            <div class="item-card">
+                <div class="item-card-body">
+                    <h2>@(ambiente == "producao" ? "Produção" : "Teste")</h2>
+                    @if (credencial.Configurada)
+                    {
+                        <p>
+                            Credencial ativa desde @credencial.CadastradaEm?.ToLocalTime().ToString("dd/MM/yyyy").
+                            Conexão testada:
+                            @(credencial.ConexaoTestadaEm is null
+                                ? "ainda não com sucesso."
+                                : credencial.ConexaoTestadaEm.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") + ".")
+                        </p>
+                    }
+                    else
+                    {
+                        <p>Nenhuma credencial cadastrada neste ambiente.</p>
+                    }
+
+                    <label>Access Token</label>
+                    <input class="form-control" type="password" autocomplete="off"
+                           placeholder="@(credencial.Configurada ? "Cole outro para substituir" : "Cole o Access Token")"
+                           value="@_tokens[ambiente]"
+                           @onchange="e => _tokens[ambiente] = e.Value?.ToString() ?? string.Empty" />
+                    <label class="mt-2">Segredo do webhook</label>
+                    <input class="form-control" type="password" autocomplete="off"
+                           placeholder="@(credencial.Configurada ? "Cole outro para substituir" : "Cole o segredo do webhook")"
+                           value="@_segredos[ambiente]"
+                           @onchange="e => _segredos[ambiente] = e.Value?.ToString() ?? string.Empty" />
+
+                    <div class="mt-3" style="display:flex;gap:.5rem;flex-wrap:wrap">
+                        <button class="btn btn-primary btn-sm"
+                                disabled="@(_acaoEmCurso is not null)"
+                                @onclick="() => Salvar(ambiente)">
+                            Salvar e testar
+                        </button>
+                        @if (credencial.Configurada)
+                        {
+                            <button class="btn btn-outline-secondary btn-sm"
+                                    disabled="@(_acaoEmCurso is not null)"
+                                    @onclick="() => Testar(ambiente)">
+                                Testar conexão
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm"
+                                    disabled="@(_acaoEmCurso is not null)"
+                                    @onclick="() => Remover(ambiente)">
+                                Remover
+                            </button>
+                        }
+                        @if (_status.AmbienteAtivo != ambiente)
+                        {
+                            <button class="btn btn-outline-primary btn-sm"
+                                    disabled="@(_acaoEmCurso is not null || !credencial.Configurada)"
+                                    @onclick="() => Ativar(ambiente)">
+                                Ativar este ambiente
+                            </button>
+                        }
+                    </div>
+                    @if (ambiente == "producao" && credencial.Configurada
+                         && credencial.ConexaoTestadaEm is null)
+                    {
+                        <p class="mt-2">Produção só ativa depois do teste de conexão com sucesso.</p>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool _carregando = true;
+    private string? _erro;
+    private string? _mensagem;
+    private string? _erroAcao;
+    private string? _acaoEmCurso;
+    private ProvedorPixResult? _status;
+    private readonly Dictionary<string, string> _tokens = new()
+    {
+        ["teste"] = string.Empty,
+        ["producao"] = string.Empty,
+    };
+    private readonly Dictionary<string, string> _segredos = new()
+    {
+        ["teste"] = string.Empty,
+        ["producao"] = string.Empty,
+    };
+
+    protected override async Task OnInitializedAsync() => await Recarregar();
+
+    private async Task Recarregar()
+    {
+        _carregando = true;
+        _erro = null;
+        try
+        {
+            _status = await Service.ProvedorPixAsync();
+            if (_status is null)
+                _erro = "Módulo financeiro indisponível ou acesso só do Administrador da conta.";
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private async Task Salvar(string ambiente)
+    {
+        _acaoEmCurso = ambiente;
+        _mensagem = null;
+        _erroAcao = null;
+        try
+        {
+            var (sucesso, resultado, erro) =
+                await Service.SalvarCredencialProvedorAsync(
+                    ambiente, _tokens[ambiente], _segredos[ambiente]);
+            if (sucesso && resultado is not null)
+            {
+                _status = resultado.Status;
+                _tokens[ambiente] = string.Empty;
+                _segredos[ambiente] = string.Empty;
+                if (resultado.ConexaoTestada)
+                    _mensagem = $"Credencial de {Rotulo(ambiente)} salva e conexão testada com sucesso.";
+                else
+                    _erroAcao = $"Credencial de {Rotulo(ambiente)} salva, mas o teste de conexão falhou: {resultado.ErroConexao} Confira o token no painel e cole de novo.";
+            }
+            else
+            {
+                _erroAcao = erro ?? "Não foi possível salvar a credencial.";
+            }
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _acaoEmCurso = null; }
+    }
+
+    private async Task Testar(string ambiente)
+    {
+        _acaoEmCurso = ambiente;
+        _mensagem = null;
+        _erroAcao = null;
+        try
+        {
+            var (sucesso, resultado, erro) =
+                await Service.TestarCredencialProvedorAsync(ambiente);
+            if (sucesso && resultado is not null)
+            {
+                _status = resultado.Status;
+                if (resultado.ConexaoTestada)
+                    _mensagem = $"Conexão de {Rotulo(ambiente)} testada com sucesso.";
+                else
+                    _erroAcao = $"Teste de conexão de {Rotulo(ambiente)} falhou: {resultado.ErroConexao}";
+            }
+            else
+            {
+                _erroAcao = erro ?? "Não foi possível testar a conexão.";
+            }
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _acaoEmCurso = null; }
+    }
+
+    private async Task Remover(string ambiente)
+    {
+        _acaoEmCurso = ambiente;
+        _mensagem = null;
+        _erroAcao = null;
+        try
+        {
+            var (sucesso, resultado, erro) =
+                await Service.RemoverCredencialProvedorAsync(ambiente);
+            if (sucesso && resultado is not null)
+            {
+                _status = resultado;
+                _mensagem = $"Credencial de {Rotulo(ambiente)} removida. Sem credencial ativa, a fatura sai sem Pix e a baixa é manual.";
+            }
+            else
+            {
+                _erroAcao = erro ?? "Não foi possível remover a credencial.";
+            }
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _acaoEmCurso = null; }
+    }
+
+    private async Task Ativar(string ambiente)
+    {
+        _acaoEmCurso = ambiente;
+        _mensagem = null;
+        _erroAcao = null;
+        try
+        {
+            var (sucesso, resultado, erro) =
+                await Service.TrocarAmbienteProvedorAsync(ambiente);
+            if (sucesso && resultado is not null)
+            {
+                _status = resultado;
+                _mensagem = ambiente == "producao"
+                    ? "Ambiente de produção ativo."
+                    : "Ambiente de teste ativo — cobranças não recebem dinheiro de verdade.";
+            }
+            else
+            {
+                _erroAcao = erro ?? "Não foi possível ativar o ambiente.";
+            }
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _acaoEmCurso = null; }
+    }
+
+    private static string Rotulo(string ambiente) =>
+        ambiente == "producao" ? "produção" : "teste";
+}

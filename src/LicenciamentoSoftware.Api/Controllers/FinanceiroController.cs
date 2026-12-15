@@ -1,7 +1,9 @@
 using LicenciamentoSoftware.Application.Abstractions;
+using LicenciamentoSoftware.Application.Financeiro.Abstractions;
 using LicenciamentoSoftware.Application.Financeiro.Commands;
 using LicenciamentoSoftware.Application.Financeiro.Handlers;
 using LicenciamentoSoftware.Application.Financeiro.Queries;
+using LicenciamentoSoftware.Application.Financeiro.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -32,6 +34,11 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// registra/corrige/limpa o tipo + número do documento
 /// fiscal do vendedor na fatura; Leitor só vê. A fatura
 /// é documento de cobrança, não nota fiscal.
+/// Provedor Pix (tarefa 4.2, decisões G3/G7): tela e
+/// endpoints só do AdministradorCliente — Operador e
+/// Leitor nem veem o estado. Credencial colada pelo
+/// vendedor, criptografada, nunca devolvida; ambiente
+/// ativo um só, produção só testada.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -68,6 +75,11 @@ public sealed class FinanceiroController : ControllerBase
     private readonly BaixarFaturaPdfHandler _baixarFaturaPdfHandler;
     private readonly ReenviarFaturaEmailHandler _reenviarFaturaHandler;
     private readonly RegistrarReferenciaFiscalFaturaHandler _referenciaFiscalHandler;
+    private readonly ObterProvedorPixHandler _provedorPixHandler;
+    private readonly SalvarCredencialProvedorHandler _salvarCredencialHandler;
+    private readonly RemoverCredencialProvedorHandler _removerCredencialHandler;
+    private readonly TestarCredencialProvedorHandler _testarCredencialHandler;
+    private readonly TrocarAmbienteProvedorHandler _trocarAmbienteHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -97,6 +109,11 @@ public sealed class FinanceiroController : ControllerBase
         BaixarFaturaPdfHandler baixarFaturaPdfHandler,
         ReenviarFaturaEmailHandler reenviarFaturaHandler,
         RegistrarReferenciaFiscalFaturaHandler referenciaFiscalHandler,
+        ObterProvedorPixHandler provedorPixHandler,
+        SalvarCredencialProvedorHandler salvarCredencialHandler,
+        RemoverCredencialProvedorHandler removerCredencialHandler,
+        TestarCredencialProvedorHandler testarCredencialHandler,
+        TrocarAmbienteProvedorHandler trocarAmbienteHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -125,6 +142,11 @@ public sealed class FinanceiroController : ControllerBase
         _baixarFaturaPdfHandler = baixarFaturaPdfHandler;
         _reenviarFaturaHandler = reenviarFaturaHandler;
         _referenciaFiscalHandler = referenciaFiscalHandler;
+        _provedorPixHandler = provedorPixHandler;
+        _salvarCredencialHandler = salvarCredencialHandler;
+        _removerCredencialHandler = removerCredencialHandler;
+        _testarCredencialHandler = testarCredencialHandler;
+        _trocarAmbienteHandler = trocarAmbienteHandler;
         _currentUser    = currentUser;
     }
 
@@ -755,7 +777,204 @@ public sealed class FinanceiroController : ControllerBase
             _ => NotFound(),
         };
     }
+
+    /// <summary>
+    /// Estado do provedor Pix do vendedor (tarefa 4.2,
+    /// G3/G7): ambiente ativo, credencial configurada
+    /// em cada ambiente e URL do webhook para cadastrar
+    /// no painel do provedor — nenhum valor de
+    /// credencial. Só AdministradorCliente; flag
+    /// desligada: 404, sem vazar dado.
+    /// </summary>
+    [HttpGet("provedor-pix")]
+    [Authorize(Policy = "AdministradorCliente")]
+    public async Task<IActionResult> ProvedorPix(
+        CancellationToken ct)
+    {
+        var resultado = await _provedorPixHandler.HandleAsync(
+            _currentUser.IdCliente, ct);
+        return resultado switch
+        {
+            ObterProvedorPixResult.Sucesso s =>
+                Ok(RespostaProvedorPix(s.Status)),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Salva (ou substitui) a credencial colada pelo
+    /// vendedor num ambiente, com teste de conexão na
+    /// hora (G3). A resposta traz só o estado e o
+    /// resultado do teste — o valor nunca volta.
+    /// </summary>
+    [HttpPut("provedor-pix/credenciais/{ambiente}")]
+    [Authorize(Policy = "AdministradorCliente")]
+    public async Task<IActionResult> SalvarCredencialProvedor(
+        string ambiente,
+        [FromBody] SalvarCredencialProvedorRequest request,
+        CancellationToken ct)
+    {
+        if (!AmbienteProvedorTexto.TentarParse(
+                ambiente, out var ambienteProvedor))
+            return AmbienteInvalido();
+
+        var resultado = await _salvarCredencialHandler
+            .HandleAsync(
+                _currentUser.IdCliente, _currentUser.Id,
+                ambienteProvedor, request.AccessToken,
+                request.SegredoWebhook, ct);
+        return resultado switch
+        {
+            SalvarCredencialProvedorResult.Sucesso s =>
+                Ok(new CredencialProvedorResponse(
+                    RespostaProvedorPix(s.Status),
+                    s.ConexaoTestada, s.ErroConexao)),
+            SalvarCredencialProvedorResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Remove a credencial de um ambiente. Sem
+    /// credencial ativa, a fatura sai sem Pix e a
+    /// baixa volta a ser manual.
+    /// </summary>
+    [HttpDelete("provedor-pix/credenciais/{ambiente}")]
+    [Authorize(Policy = "AdministradorCliente")]
+    public async Task<IActionResult> RemoverCredencialProvedor(
+        string ambiente, CancellationToken ct)
+    {
+        if (!AmbienteProvedorTexto.TentarParse(
+                ambiente, out var ambienteProvedor))
+            return AmbienteInvalido();
+
+        var resultado = await _removerCredencialHandler
+            .HandleAsync(
+                _currentUser.IdCliente, _currentUser.Id,
+                ambienteProvedor, ct);
+        return resultado switch
+        {
+            RemoverCredencialProvedorResult.Sucesso s =>
+                Ok(RespostaProvedorPix(s.Status)),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Testa de novo a credencial cadastrada, sem
+    /// colar o valor outra vez. Sucesso marca a
+    /// conexão testada que libera produção (G7).
+    /// </summary>
+    [HttpPost("provedor-pix/credenciais/{ambiente}/testar")]
+    [Authorize(Policy = "AdministradorCliente")]
+    public async Task<IActionResult> TestarCredencialProvedor(
+        string ambiente, CancellationToken ct)
+    {
+        if (!AmbienteProvedorTexto.TentarParse(
+                ambiente, out var ambienteProvedor))
+            return AmbienteInvalido();
+
+        var resultado = await _testarCredencialHandler
+            .HandleAsync(
+                _currentUser.IdCliente, _currentUser.Id,
+                ambienteProvedor, ct);
+        return resultado switch
+        {
+            TestarCredencialProvedorResult.Sucesso s =>
+                Ok(new CredencialProvedorResponse(
+                    RespostaProvedorPix(s.Status),
+                    s.ConexaoTestada, s.ErroConexao)),
+            TestarCredencialProvedorResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Troca o ambiente ativo (um só, G7). Produção só
+    /// com credencial de produção testada com sucesso.
+    /// </summary>
+    [HttpPut("provedor-pix/ambiente")]
+    [Authorize(Policy = "AdministradorCliente")]
+    public async Task<IActionResult> TrocarAmbienteProvedor(
+        [FromBody] TrocarAmbienteProvedorRequest request,
+        CancellationToken ct)
+    {
+        if (!AmbienteProvedorTexto.TentarParse(
+                request.Ambiente, out var ambienteProvedor))
+            return AmbienteInvalido();
+
+        var resultado = await _trocarAmbienteHandler
+            .HandleAsync(
+                _currentUser.IdCliente, _currentUser.Id,
+                ambienteProvedor, ct);
+        return resultado switch
+        {
+            TrocarAmbienteProvedorResult.Sucesso s =>
+                Ok(RespostaProvedorPix(s.Status)),
+            TrocarAmbienteProvedorResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
+    private static readonly string[] ErroAmbienteInvalido =
+        ["Ambiente inválido: use teste ou producao."];
+
+    private UnprocessableEntityObjectResult AmbienteInvalido() =>
+        UnprocessableEntity(new
+        {
+            Erros = ErroAmbienteInvalido,
+        });
+
+    // A URL que o vendedor cadastra no painel do
+    // provedor (G3/A4). O endpoint que recebe é a
+    // tarefa 4.4; o endereço já nasce estável aqui
+    // para ele não precisar recadastrar depois.
+    private ProvedorPixResponse RespostaProvedorPix(
+        ProvedorPixStatusResult status) =>
+        new(
+            status.Provedor,
+            status.AmbienteAtivo,
+            status.Credenciais,
+            status.UltimoWebhookEm,
+            $"{Request.Scheme}://{Request.Host}" +
+            "/financeiro/provedor-pix/webhook/" +
+            status.Provedor.Replace('_', '-'));
 }
+
+/// <summary>
+/// Estado do provedor Pix (tarefa 4.2): sem nenhum
+/// valor de credencial; WebhookUrl é o endereço para
+/// cadastrar no painel do provedor.
+/// </summary>
+public sealed record ProvedorPixResponse(
+    string Provedor,
+    string? AmbienteAtivo,
+    IReadOnlyList<CredencialAmbienteResult> Credenciais,
+    DateTime? UltimoWebhookEm,
+    string WebhookUrl);
+
+/// <summary>
+/// Resultado de salvar/testar credencial: estado +
+/// resultado do teste de conexão, sem o valor.
+/// </summary>
+public sealed record CredencialProvedorResponse(
+    ProvedorPixResponse Status,
+    bool ConexaoTestada,
+    string? ErroConexao);
+
+/// <summary>
+/// Credencial colada pelo vendedor do painel do
+/// provedor (G3). Só entra; nunca é devolvida.
+/// </summary>
+public sealed record SalvarCredencialProvedorRequest(
+    string? AccessToken, string? SegredoWebhook);
+
+/// <summary>Ambiente ativo desejado: teste ou producao (G7).</summary>
+public sealed record TrocarAmbienteProvedorRequest(
+    string? Ambiente);
 
 /// <summary>
 /// Referência fiscal na fatura (tarefa 3.6): tipo +

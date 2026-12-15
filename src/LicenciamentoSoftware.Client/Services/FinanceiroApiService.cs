@@ -523,6 +523,119 @@ public sealed class FinanceiroApiService(HttpClient http)
             "não encontrada.");
     }
 
+    // Provedor Pix (tarefa 4.2, G3/G7): só o
+    // AdministradorCliente acessa; a credencial só
+    // entra, nunca volta da API.
+    public async Task<ProvedorPixResult?> ProvedorPixAsync(
+        CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            "financeiro/provedor-pix", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<ProvedorPixResult>(ct);
+    }
+
+    public async Task<(bool Sucesso, CredencialProvedorResult? Result, string? Erro)>
+        SalvarCredencialProvedorAsync(
+            string ambiente, string accessToken,
+            string segredoWebhook,
+            CancellationToken ct = default)
+    {
+        var response = await http.PutAsJsonAsync(
+            $"financeiro/provedor-pix/credenciais/{ambiente}",
+            new SalvarCredencialProvedorRequest(
+                accessToken, segredoWebhook),
+            ct);
+        return await LerResultadoCredencialAsync(
+            response, ct);
+    }
+
+    public async Task<(bool Sucesso, CredencialProvedorResult? Result, string? Erro)>
+        TestarCredencialProvedorAsync(
+            string ambiente, CancellationToken ct = default)
+    {
+        var response = await http.PostAsync(
+            $"financeiro/provedor-pix/credenciais/{ambiente}/testar",
+            null, ct);
+        return await LerResultadoCredencialAsync(
+            response, ct);
+    }
+
+    public async Task<(bool Sucesso, ProvedorPixResult? Result, string? Erro)>
+        RemoverCredencialProvedorAsync(
+            string ambiente, CancellationToken ct = default)
+    {
+        var response = await http.DeleteAsync(
+            $"financeiro/provedor-pix/credenciais/{ambiente}",
+            ct);
+        return await LerResultadoProvedorPixAsync(
+            response, ct);
+    }
+
+    public async Task<(bool Sucesso, ProvedorPixResult? Result, string? Erro)>
+        TrocarAmbienteProvedorAsync(
+            string ambiente, CancellationToken ct = default)
+    {
+        var response = await http.PutAsJsonAsync(
+            "financeiro/provedor-pix/ambiente",
+            new TrocarAmbienteProvedorRequest(ambiente),
+            ct);
+        return await LerResultadoProvedorPixAsync(
+            response, ct);
+    }
+
+    private static async Task<(bool, CredencialProvedorResult?, string?)>
+        LerResultadoCredencialAsync(
+            HttpResponseMessage response,
+            CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            var resultado = await response.Content
+                .ReadFromJsonAsync<CredencialProvedorResult>(
+                    ct);
+            return (true, resultado, null);
+        }
+        return (false, null,
+            await ErroProvedorPixAsync(response, ct));
+    }
+
+    private static async Task<(bool, ProvedorPixResult?, string?)>
+        LerResultadoProvedorPixAsync(
+            HttpResponseMessage response,
+            CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            var resultado = await response.Content
+                .ReadFromJsonAsync<ProvedorPixResult>(ct);
+            return (true, resultado, null);
+        }
+        return (false, null,
+            await ErroProvedorPixAsync(response, ct));
+    }
+
+    private static async Task<string> ErroProvedorPixAsync(
+        HttpResponseMessage response, CancellationToken ct)
+    {
+        if (response.StatusCode
+            == System.Net.HttpStatusCode.Forbidden)
+            return "Só o Administrador da conta configura " +
+                   "o provedor Pix.";
+        if (response.StatusCode
+            == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            var corpo = await response.Content
+                .ReadFromJsonAsync<ErrosResponse>(ct);
+            return corpo?.Erros is { Count: > 0 }
+                ? string.Join(" ", corpo.Erros)
+                : "Dados inválidos.";
+        }
+        return "Módulo financeiro indisponível ou " +
+               "credencial não encontrada.";
+    }
+
     private sealed record ReenvioFaturaResponse(
         string? FaturaNumero, string? Destinatario);
 

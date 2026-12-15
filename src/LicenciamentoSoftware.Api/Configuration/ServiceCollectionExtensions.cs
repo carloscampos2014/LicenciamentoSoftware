@@ -226,6 +226,10 @@ internal static class ServiceCollectionExtensions
             dataProtection.PersistKeysToFileSystem(new DirectoryInfo(caminhoChaves));
 
         services.AddSingleton<IProtetorSegredoTotp, TotpSecretProtector>();
+        // Fase 4, tarefa 4.2: credencial do provedor Pix
+        // do vendedor, finalidade própria (G3).
+        services.AddSingleton<IProtetorCredencialProvedor,
+            CredencialProvedorProtector>();
 
         // ICurrentUser — lê claims do HttpContext
         services.AddScoped<ICurrentUser, CurrentUser>();
@@ -393,6 +397,16 @@ internal static class ServiceCollectionExtensions
         // único campo editável depois da emissão.
         services.AddScoped<
             RegistrarReferenciaFiscalFaturaHandler>();
+        // Fase 4, tarefa 4.2: credenciais do provedor
+        // Pix por vendedor/ambiente (G3/G7), tela só do
+        // AdministradorCliente.
+        services.AddScoped<ICredencialProvedorRepository,
+            CredencialProvedorRepository>();
+        services.AddScoped<ObterProvedorPixHandler>();
+        services.AddScoped<SalvarCredencialProvedorHandler>();
+        services.AddScoped<RemoverCredencialProvedorHandler>();
+        services.AddScoped<TestarCredencialProvedorHandler>();
+        services.AddScoped<TrocarAmbienteProvedorHandler>();
         // Fase 3, tarefa 3.1: geração automática do próximo
         // título. Unidade de trabalho nova por contrato, para
         // cada um gravar (ou falhar) isolado no lote do job.
