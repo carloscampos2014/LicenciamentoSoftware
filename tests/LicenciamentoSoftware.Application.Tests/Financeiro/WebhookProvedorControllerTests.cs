@@ -76,8 +76,9 @@ public class WebhookProvedorControllerTests
     [Fact]
     public async Task Receber_RespostasGenericas()
     {
-        var controller = ControllerComCorpo(
-            """{"id":"evt-1","type":"orders","data":{"id":"ord-9"}}""");
+        const string corpo =
+            """{"id":"evt-1","type":"orders","data":{"id":"ord-9"}}""";
+        var controller = ControllerComCorpo(corpo);
 
         _webhook.ProcessarAsync(
                 Arg.Any<NotificacaoWebhookProvedor>(),
@@ -95,6 +96,7 @@ public class WebhookProvedorControllerTests
                 Arg.Any<CancellationToken>())
             .Returns(new WebhookProvedorResultado(
                 ResultadoWebhookProvedor.Aceito, null));
+        controller = ControllerComCorpo(corpo);
         var aceito = await controller.Receber(
             "mercado-pago", CancellationToken.None);
         aceito.Should().BeOfType<OkObjectResult>();
@@ -105,6 +107,7 @@ public class WebhookProvedorControllerTests
             .Returns(new WebhookProvedorResultado(
                 ResultadoWebhookProvedor.ConsultaFalhou,
                 "consulta_ao_provedor_falhou"));
+        controller = ControllerComCorpo(corpo);
         var falhou = await controller.Receber(
             "mercado-pago", CancellationToken.None);
         falhou.Should().BeOfType<ObjectResult>()
