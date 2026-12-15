@@ -81,6 +81,14 @@ public static class ReguaInadimplencia
     public static DateTime DataReferencia(DateTimeOffset agoraUtc)
         => TimeZoneInfo.ConvertTime(agoraUtc, FusoSaoPaulo).Date;
 
+    /// <summary>
+    /// Agora em America/Sao_Paulo (decisão E7), para o
+    /// carimbo de geração do PDF da fatura (tarefa 3.5)
+    /// e demais registros com hora do vendedor.
+    /// </summary>
+    public static DateTime AgoraLocal(DateTimeOffset agoraUtc)
+        => TimeZoneInfo.ConvertTime(agoraUtc, FusoSaoPaulo).DateTime;
+
     public static ResultadoRegua Calcular(
         string statusContrato,
         IReadOnlyList<TituloAbertoRegua> titulos,

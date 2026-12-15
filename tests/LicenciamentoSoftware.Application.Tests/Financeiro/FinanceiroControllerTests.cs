@@ -19,6 +19,11 @@ public class FinanceiroControllerTests
 {
     private readonly IContratoRepository _repo = Substitute.For<IContratoRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
+    private readonly IGeradorFaturaPdf _geradorPdf =
+        Substitute.For<IGeradorFaturaPdf>();
+    private readonly IEmailService _email =
+        Substitute.For<IEmailService>();
+    private readonly IClock _clock = Substitute.For<IClock>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly FinanceiroController _controller;
 
@@ -53,6 +58,10 @@ public class FinanceiroControllerTests
             new ListarFaturasHandler(_repo),
             new BuscarFaturaHandler(_repo),
             new EmitirFaturaTituloHandler(_repo, _uow),
+            new BaixarFaturaPdfHandler(
+                _repo, _uow, _geradorPdf, _clock),
+            new ReenviarFaturaEmailHandler(
+                _repo, _uow, _geradorPdf, _email, _clock),
             _currentUser);
     }
 
@@ -277,6 +286,14 @@ public class FinanceiroControllerTests
         (await _controller.EmitirFaturaTitulo(
             Guid.NewGuid(), default))
             .Should().BeOfType<NotFoundResult>();
+        // 3.5/F4: baixar o PDF e reenviar também somem
+        // com a flag desligada — nenhum endpoint público.
+        (await _controller.BaixarFaturaPdf(
+            Guid.NewGuid(), default))
+            .Should().BeOfType<NotFoundResult>();
+        (await _controller.ReenviarFatura(
+            Guid.NewGuid(), default))
+            .Should().BeOfType<NotFoundResult>();
         await _repo.DidNotReceive().ListarFaturasAsync(
             Arg.Any<Guid>(), Arg.Any<string?>(),
             Arg.Any<string?>(), Arg.Any<Guid?>(),
@@ -398,6 +415,32 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
             .Cast<AuthorizeAttribute>().Single();
         emitirFatura.Policy.Should().Be("OperadorCliente");
+
+        // 3.5/F4/D7: baixar o PDF é consulta (Leitor);
+        // reenviar por e-mail é ação do OperadorCliente.
+        // Nenhuma ação do controller é pública: sem
+        // AllowAnonymous em método algum (sem link).
+        var baixarPdf = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.BaixarFaturaPdf))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        baixarPdf.Policy.Should().Be("Leitor");
+
+        var reenviar = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.ReenviarFatura))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single();
+        reenviar.Policy.Should().Be("OperadorCliente");
+
+        typeof(FinanceiroController)
+            .GetMethods()
+            .SelectMany(m => m.GetCustomAttributes(
+                typeof(AllowAnonymousAttribute), inherit: false))
+            .Should().BeEmpty();
+        typeof(FinanceiroController)
+            .GetCustomAttributes(
+                typeof(AllowAnonymousAttribute), inherit: false)
+            .Should().BeEmpty();
     }
 
     private static CriarContratoRequest Requisicao() => new(

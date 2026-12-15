@@ -407,7 +407,9 @@ public sealed record RenegociacaoRegistradaResult(
 /// do vendedor/sequência contínua e status derivado
 /// (a_vencer, vencida, paga, renegociada, cancelada).
 /// Substituta aponta a original; a original mostra
-/// SubstituidaPorNumero. PDF é a tarefa 3.5.
+/// SubstituidaPorNumero. PrimeiroEnvioEm (tarefa 3.5)
+/// marca emitida → enviada; o PDF é baixável e
+/// reenviável pela tela, sem link público (F4).
 /// </summary>
 public sealed record FaturaResult(
     Guid Id,
@@ -446,4 +448,5 @@ public sealed record FaturaResult(
     decimal JurosMensalPercentual,
     string Status,
     string TituloStatus,
-    DateTime EmitidoEm);
+    DateTime EmitidoEm,
+    DateTime? PrimeiroEnvioEm = null);

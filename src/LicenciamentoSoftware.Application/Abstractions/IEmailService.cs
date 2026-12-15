@@ -2,7 +2,7 @@ namespace LicenciamentoSoftware.Application.Abstractions;
 
 /// <summary>
 /// Anexo de um e-mail de cobrança. A fatura em PDF entra
-/// por aqui na tarefa 3.4 (decisão F4: PDF anexado, sem
+/// por aqui na tarefa 3.5 (decisão F4: PDF anexado, sem
 /// link público) — o desenho já nasce com anexo para a
 /// 3.4 não precisar redesenhar o envio da 3.3.
 /// </summary>
@@ -16,8 +16,8 @@ public sealed record AnexoEmail(
 /// vendedor (Fase 3, tarefa 3.3, decisão F3): remetente
 /// SMTP da plataforma, nome de exibição
 /// "&lt;Vendedor&gt; via LicenseManager" e responder-para
-/// no e-mail do vendedor. Anexos vazios nesta tarefa; a
-/// fatura em PDF é anexada na 3.4.
+/// no e-mail do vendedor. A fatura em PDF vai
+/// anexada desde a tarefa 3.5 (F4/F6).
 /// </summary>
 public sealed record EmailCobranca(
     string Destinatario,

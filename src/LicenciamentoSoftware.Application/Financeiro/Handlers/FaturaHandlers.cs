@@ -9,7 +9,8 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// Lista de faturas do vendedor (Fase 3, tarefa 3.4,
 /// spec 4.4): fotografia da emissão com status derivado
 /// na leitura. Flag desligada responde módulo inativo,
-/// sem vazar dado (D7); o PDF baixável é a tarefa 3.5.
+/// sem vazar dado (D7); o PDF baixável/re-enviável é a
+/// tarefa 3.5 (handlers no fim deste arquivo).
 /// </summary>
 public sealed class ListarFaturasHandler
 {
@@ -144,4 +145,277 @@ public abstract record EmitirFaturaResult
     public sealed record Sucesso(FaturaResult Fatura)
         : EmitirFaturaResult;
     public sealed record NaoEncontrada : EmitirFaturaResult;
+}
+
+/// <summary>
+/// Download do PDF da fatura pelo vendedor (Fase 3,
+/// tarefa 3.5, decisões F4/F6): gerado na hora a
+/// partir da fotografia da emissão, sem arquivo
+/// guardado e sem link público — o vendedor envia
+/// pelos canais dele (ex.: WhatsApp). Leitor baixa
+/// (consulta, D7); fatura de outro vendedor ou flag
+/// desligada: não encontrada, sem vazar dado. Cada
+/// download grava trilha 'fatura_pdf_baixado'
+/// (spec 4.5).
+/// </summary>
+public sealed class BaixarFaturaPdfHandler
+{
+    private readonly IContratoRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly IGeradorFaturaPdf _gerador;
+    private readonly IClock _clock;
+
+    public BaixarFaturaPdfHandler(
+        IContratoRepository repo, IUnitOfWork uow,
+        IGeradorFaturaPdf gerador, IClock clock)
+    {
+        _repo = repo;
+        _uow = uow;
+        _gerador = gerador;
+        _clock = clock;
+    }
+
+    public async Task<BaixarFaturaPdfResult> HandleAsync(
+        Guid idCliente, Guid? idUsuario, Guid faturaId,
+        CancellationToken ct = default)
+    {
+        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
+            return new BaixarFaturaPdfResult.NaoEncontrada();
+
+        var fatura = await _repo.BuscarFaturaAsync(
+            idCliente, faturaId, ct);
+        if (fatura is null)
+            return new BaixarFaturaPdfResult.NaoEncontrada();
+
+        var geradoEm = AgoraSaoPaulo(_clock);
+        var documento = _gerador.Gerar(fatura, geradoEm);
+
+        await _uow.BeginAsync(cancellationToken: ct);
+        try
+        {
+            await _repo.InserirEventoTrilhaTituloAsync(
+                _uow.Connection, _uow.Transaction,
+                fatura.ContratoId, fatura.TituloId,
+                "fatura_pdf_baixado",
+                $"PDF da fatura {fatura.Numero} baixado pelo " +
+                "vendedor para envio manual (sem link " +
+                "público, F4).",
+                idUsuario,
+                System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    Origem = "manual",
+                    FaturaId = fatura.Id,
+                    Numero = fatura.Numero,
+                    Status = fatura.Status,
+                    NomeArquivo = documento.NomeArquivo,
+                }),
+                "vendedor", ct);
+            await _uow.CommitAsync(ct);
+        }
+        catch
+        {
+            await _uow.RollbackAsync(ct);
+            throw;
+        }
+
+        return new BaixarFaturaPdfResult.Sucesso(documento);
+    }
+
+    internal static DateTime AgoraSaoPaulo(IClock clock) =>
+        LicenciamentoSoftware.Domain.ValueObjects
+            .ReguaInadimplencia.AgoraLocal(
+                new DateTimeOffset(
+                    DateTime.SpecifyKind(
+                        clock.UtcNow, DateTimeKind.Utc)));
+}
+
+public abstract record BaixarFaturaPdfResult
+{
+    private BaixarFaturaPdfResult() { }
+    public sealed record Sucesso(FaturaPdfDocumento Documento)
+        : BaixarFaturaPdfResult;
+    public sealed record NaoEncontrada : BaixarFaturaPdfResult;
+}
+
+/// <summary>
+/// Reenvio manual da fatura em PDF por e-mail, pela
+/// tela do vendedor (Fase 3, tarefa 3.5, decisões
+/// F3/F4): mesmo remetente da plataforma com nome e
+/// responder-para do vendedor, PDF anexado, sem link
+/// público. É a saída manual quando o aviso
+/// automático falhou ou foi suprimido por opt-out —
+/// o marco automático não é reenviado em loop (F7),
+/// mas o vendedor pode reenviar quantas vezes
+/// quiser, inclusive com opt-out registrado (o
+/// opt-out suprime o automático, nunca a ação manual
+/// do vendedor). OperadorCliente (D7); fatura de
+/// outro vendedor ou flag desligada: 404. Sucesso e
+/// falha gravam trilha 'fatura_reenviada' com
+/// destinatário e motivo (spec 4.5); o primeiro
+/// sucesso marca a fatura como enviada na leitura.
+/// </summary>
+public sealed class ReenviarFaturaEmailHandler
+{
+    private readonly IContratoRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly IGeradorFaturaPdf _gerador;
+    private readonly IEmailService _email;
+    private readonly IClock _clock;
+
+    public ReenviarFaturaEmailHandler(
+        IContratoRepository repo, IUnitOfWork uow,
+        IGeradorFaturaPdf gerador, IEmailService email,
+        IClock clock)
+    {
+        _repo = repo;
+        _uow = uow;
+        _gerador = gerador;
+        _email = email;
+        _clock = clock;
+    }
+
+    public async Task<ReenviarFaturaResult> HandleAsync(
+        Guid idCliente, Guid? idUsuario, Guid faturaId,
+        CancellationToken ct = default)
+    {
+        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
+            return new ReenviarFaturaResult.NaoEncontrada();
+
+        var fatura = await _repo.BuscarFaturaAsync(
+            idCliente, faturaId, ct);
+        if (fatura is null)
+            return new ReenviarFaturaResult.NaoEncontrada();
+
+        var envio = await _repo.ObterDadosAvisoAsync(
+            idCliente, fatura.ContratoId, ct);
+        var destinatario = (string.IsNullOrWhiteSpace(
+                envio?.EmailCobranca)
+            ? envio?.ClienteFinalEmail ?? fatura.ClienteFinalEmail
+            : envio.EmailCobranca)?.Trim();
+        if (string.IsNullOrWhiteSpace(destinatario))
+        {
+            return new ReenviarFaturaResult.Invalido(
+                ["Cliente final sem e-mail de cobrança " +
+                 "cadastrado: corrija o e-mail ou baixe o " +
+                 "PDF e envie pelo seu canal."]);
+        }
+
+        var documento = _gerador.Gerar(
+            fatura, BaixarFaturaPdfHandler.AgoraSaoPaulo(_clock));
+        var vendedorNome = envio?.VendedorNome
+            ?? fatura.EmissorNome;
+        var email = new EmailCobranca(
+            destinatario,
+            $"Fatura {fatura.Numero} — " +
+            AvisosCobrancaService.FormatarReais(
+                fatura.ValorCentavos) +
+            ", vencimento " + fatura.Vencimento.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
+            MontarCorpo(fatura, vendedorNome),
+            $"{vendedorNome} via LicenseManager",
+            envio?.VendedorEmail ?? fatura.EmissorEmail,
+            [new AnexoEmail(
+                documento.NomeArquivo, "application/pdf",
+                documento.Conteudo)]);
+
+        string resultado;
+        string? motivo = null;
+        try
+        {
+            await _email.EnviarCobrancaAsync(email, ct);
+            resultado = "enviado";
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            resultado = "falhou";
+            motivo = $"{ex.GetType().Name}: {ex.Message}";
+            if (motivo.Length > 500)
+                motivo = motivo[..500];
+        }
+
+        await _uow.BeginAsync(cancellationToken: ct);
+        try
+        {
+            await _repo.InserirEventoTrilhaTituloAsync(
+                _uow.Connection, _uow.Transaction,
+                fatura.ContratoId, fatura.TituloId,
+                "fatura_reenviada",
+                resultado == "enviado"
+                    ? $"Fatura {fatura.Numero} reenviada " +
+                      "manualmente por e-mail com PDF " +
+                      $"anexado para {destinatario}."
+                    : $"Reenvio manual da fatura " +
+                      $"{fatura.Numero} falhou para " +
+                      $"{destinatario}: {motivo}",
+                idUsuario,
+                System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    Origem = "manual",
+                    Canal = "email",
+                    FaturaId = fatura.Id,
+                    Numero = fatura.Numero,
+                    Destinatario = destinatario,
+                    Resultado = resultado,
+                    Motivo = motivo,
+                    NomeArquivo = documento.NomeArquivo,
+                }),
+                "vendedor", ct);
+            await _uow.CommitAsync(ct);
+        }
+        catch
+        {
+            await _uow.RollbackAsync(ct);
+            throw;
+        }
+
+        return resultado == "enviado"
+            ? new ReenviarFaturaResult.Sucesso(
+                fatura.Numero, destinatario)
+            : new ReenviarFaturaResult.Falhou(
+                [motivo ?? "Falha ao enviar o e-mail."]);
+    }
+
+    private static string MontarCorpo(
+        FaturaResult fatura, string vendedorNome)
+    {
+        var cliente = System.Net.WebUtility.HtmlEncode(
+            fatura.ClienteFinalNome);
+        var vendedor = System.Net.WebUtility.HtmlEncode(
+            vendedorNome);
+        return
+            $"<p>Olá, {cliente}.</p>" +
+            $"<p>Segue anexada em PDF a fatura " +
+            $"{fatura.Numero}, de " +
+            $"{AvisosCobrancaService.FormatarReais(fatura.ValorCentavos)}, " +
+            "com vencimento em " + fatura.Vencimento.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) + ". " +
+            "A fatura completa está no anexo, sem " +
+            "precisar de conta ou login.</p>" +
+            "<p>Após o vencimento incidem multa de " +
+            $"{fatura.MultaPercentual.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}% " +
+            "e juros de " +
+            $"{fatura.JurosMensalPercentual.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}% " +
+            "ao mês sobre o saldo, conforme o contrato; " +
+            "o total com encargos é calculado na hora " +
+            "do pagamento pelo banco/provedor.</p>" +
+            "<p>Se o pagamento já foi feito, desconsidere " +
+            "este e-mail. Para falar com quem cobra, " +
+            $"responda este e-mail: ele chega para {vendedor}.</p>" +
+            $"<p>{vendedor} via LicenseManager</p>";
+    }
+}
+
+public abstract record ReenviarFaturaResult
+{
+    private ReenviarFaturaResult() { }
+    public sealed record Sucesso(
+        string FaturaNumero, string Destinatario)
+        : ReenviarFaturaResult;
+    public sealed record Invalido(IReadOnlyList<string> Erros)
+        : ReenviarFaturaResult;
+    public sealed record Falhou(IReadOnlyList<string> Erros)
+        : ReenviarFaturaResult;
+    public sealed record NaoEncontrada : ReenviarFaturaResult;
 }
