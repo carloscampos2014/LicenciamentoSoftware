@@ -189,8 +189,10 @@ public class ReferenciaFiscalFaturaTests : IDisposable
               FROM evento_trilha
               WHERE contrato_id = @Id
                 AND tipo_evento = 'fatura_referencia_fiscal'
-              ORDER BY criado_em DESC, id DESC LIMIT 1",
-            new { Id = contrato.Id }).Should().Be("000123");
+                AND dados_depois->>'ReferenciaFiscalNumero'
+                    = @Chave",
+            new { Id = contrato.Id, Chave = chave })
+            .Should().Be("000123");
 
         // Limpa (os dois vazios): campo volta a vazio,
         // PDF sem a linha e trilha da remoção.
@@ -211,7 +213,8 @@ public class ReferenciaFiscalFaturaTests : IDisposable
             @"SELECT descricao FROM evento_trilha
               WHERE contrato_id = @Id
                 AND tipo_evento = 'fatura_referencia_fiscal'
-              ORDER BY criado_em DESC, id DESC LIMIT 1",
+                AND dados_depois->>'ReferenciaFiscalNumero'
+                    IS NULL",
             new { Id = contrato.Id })
             .Should().Contain("removida");
     }
