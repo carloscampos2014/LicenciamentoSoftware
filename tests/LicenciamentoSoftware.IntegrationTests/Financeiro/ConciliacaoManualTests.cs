@@ -87,7 +87,7 @@ public class ConciliacaoManualTests : IDisposable
     // NÃO estende. Quitar o saldo depois estende
     // exatamente um período. Resolver de novo não
     // duplica a baixa.
-    [Fact(Skip = "diag")]
+    [Fact]
     public async Task T471_Menor_BaixaParcialMantemSaldoSemEstenderVigencia()
     {
         using var conn = Abrir();
@@ -186,7 +186,7 @@ public class ConciliacaoManualTests : IDisposable
     // próximo título nasce, abate R$ 270,00, quita,
     // estende a vigência e o excedente de R$ 1,01
     // continua pendente no mesmo contrato.
-    [Fact(Skip = "diag")]
+    [Fact]
     public async Task T471_Maior_CreditoAbateProximoTituloQuandoNasce()
     {
         using var conn = Abrir();
@@ -274,7 +274,7 @@ public class ConciliacaoManualTests : IDisposable
     // confirmado depois: item na fila, devolver
     // registra a resolução sem baixar de novo e sem
     // movimentar dinheiro (G6).
-    [Fact(Skip = "diag")]
+    [Fact]
     public async Task T471_Duplicado_DevolverRegistraSemBaixarDeNovo()
     {
         using var conn = Abrir();
