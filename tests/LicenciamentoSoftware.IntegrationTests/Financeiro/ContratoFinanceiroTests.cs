@@ -154,15 +154,17 @@ public class ContratoFinanceiroTests : IDisposable
             new { Id = contrato.Id }).Should().BeTrue();
 
         // Trilha: criação + vínculo + primeiro título automático
-        // (D2) + vigência inicial derivada (1.4/T1.4.4: início +
-        // teste declarado), na mesma transação.
+        // (D2) + fatura do título (3.4) + vigência inicial
+        // derivada (1.4/T1.4.4: início + teste declarado), na
+        // mesma transação.
         var eventos = conn.Query<string>(
             "SELECT tipo_evento FROM evento_trilha WHERE contrato_id = @Id ORDER BY criado_em",
             new { Id = contrato.Id }).ToList();
         // Mesma transação = mesmo criado_em; a ordem entre eles
         // não é garantida, o conjunto é.
         eventos.Should().BeEquivalentTo(
-            "criacao", "vinculo_licenca", "titulo_gerado", "vigencia");
+            "criacao", "vinculo_licenca", "titulo_gerado",
+            "fatura_emitida", "vigencia");
 
         // Segundo contrato na mesma licença: rejeitado (D1).
         (await CriarContratoAsync(Comando(

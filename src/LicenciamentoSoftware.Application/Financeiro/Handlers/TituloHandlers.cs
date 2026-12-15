@@ -143,7 +143,7 @@ public static class GeracaoTitulos
     }
 
     /// <summary>
-    /// Grava títulos + evento titulo_gerado de cada um na transação
+    /// Grava títulos + fatura de cada um (tarefa 3.4) + evento titulo_gerado na transação
     /// da unidade de trabalho (trilha na mesma transação, 4.7).
     /// Origem "manual" (botão/cadastro, ator vendedor) ou
     /// "automática" (job da Fase 3, ator sistema) vai na
@@ -198,6 +198,16 @@ public static class GeracaoTitulos
                     uow.Connection, uow.Transaction, titulo.ContratoId, titulo.Id,
                     "titulo_gerado", descricao, atorUsuarioId, dadosDepois, ct);
             }
+
+            // Fatura nasce junto com o título, na mesma
+            // transação (Fase 3, tarefa 3.4, decisão F5) —
+            // automático, manual, primeiro título do
+            // cadastro, parcelas e pro-rata passam por aqui.
+            // Sem interruptor do vendedor (F1) e idempotente
+            // por título no repositório.
+            await repo.EmitirFaturaAsync(
+                uow.Connection, uow.Transaction, titulo.Id,
+                atorUsuarioId, origem, ct);
         }
     }
 

@@ -361,6 +361,13 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<ReverterConfirmacaoHandler>();
         services.AddScoped<RenegociarTituloHandler>();
         services.AddScoped<AtualizarAvisosClienteFinalHandler>();
+        // Fase 3, tarefa 3.4: faturas a partir do título
+        // (listar/detalhar e emissão sob demanda de título
+        // antigo; a emissão junto com o título é do
+        // repositório, na transação da geração).
+        services.AddScoped<ListarFaturasHandler>();
+        services.AddScoped<BuscarFaturaHandler>();
+        services.AddScoped<EmitirFaturaTituloHandler>();
         // Fase 3, tarefa 3.1: geração automática do próximo
         // título. Unidade de trabalho nova por contrato, para
         // cada um gravar (ou falhar) isolado no lote do job.

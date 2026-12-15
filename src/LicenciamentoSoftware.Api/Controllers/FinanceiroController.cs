@@ -22,6 +22,9 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// registrar opt-out do cliente final é do
 /// OperadorCliente; a lista de inadimplência mostra o
 /// último aviso (falha/supressão, decisão F7).
+/// Faturas (tarefa 3.4): Leitor lista/detalha, emitir a
+/// de título antigo sob demanda é do OperadorCliente;
+/// nenhum endpoint público (F4) e PDF é a tarefa 3.5.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -52,6 +55,9 @@ public sealed class FinanceiroController : ControllerBase
     private readonly ReverterConfirmacaoHandler _reverterConfirmacaoHandler;
     private readonly RenegociarTituloHandler _renegociarTituloHandler;
     private readonly AtualizarAvisosClienteFinalHandler _avisosClienteFinalHandler;
+    private readonly ListarFaturasHandler _listarFaturasHandler;
+    private readonly BuscarFaturaHandler _buscarFaturaHandler;
+    private readonly EmitirFaturaTituloHandler _emitirFaturaHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -75,6 +81,9 @@ public sealed class FinanceiroController : ControllerBase
         ReverterConfirmacaoHandler reverterConfirmacaoHandler,
         RenegociarTituloHandler renegociarTituloHandler,
         AtualizarAvisosClienteFinalHandler avisosClienteFinalHandler,
+        ListarFaturasHandler listarFaturasHandler,
+        BuscarFaturaHandler buscarFaturaHandler,
+        EmitirFaturaTituloHandler emitirFaturaHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -97,6 +106,9 @@ public sealed class FinanceiroController : ControllerBase
         _reverterConfirmacaoHandler = reverterConfirmacaoHandler;
         _renegociarTituloHandler = renegociarTituloHandler;
         _avisosClienteFinalHandler = avisosClienteFinalHandler;
+        _listarFaturasHandler = listarFaturasHandler;
+        _buscarFaturaHandler = buscarFaturaHandler;
+        _emitirFaturaHandler = emitirFaturaHandler;
         _currentUser    = currentUser;
     }
 
@@ -566,6 +578,74 @@ public sealed class FinanceiroController : ControllerBase
             AtualizarAvisosClienteFinalResult.Sucesso s => Ok(s.Avisos),
             AtualizarAvisosClienteFinalResult.Invalido i =>
                 UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Faturas do vendedor (tarefa 3.4): fotografia da
+    /// emissão com status derivado (a_vencer, vencida,
+    /// paga, renegociada, cancelada). Leitor consulta;
+    /// flag desligada: 404, sem vazar dado.
+    /// </summary>
+    [HttpGet("faturas")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> ListarFaturas(
+        [FromQuery] string? status,
+        [FromQuery] string? clienteFinal,
+        [FromQuery] Guid? contratoId,
+        [FromQuery] int pagina = 1,
+        [FromQuery] int tamanhoPagina = 20,
+        CancellationToken ct = default)
+    {
+        var resultado = await _listarFaturasHandler.HandleAsync(
+            _currentUser.IdCliente, status, clienteFinal,
+            contratoId, pagina, tamanhoPagina, ct);
+        return resultado switch
+        {
+            ListarFaturasResult.Sucesso s => Ok(s.Pagina),
+            ListarFaturasResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Detalhe da fatura com a cadeia original →
+    /// substituta (tarefa 3.4, spec 4.2). Fatura de outro
+    /// vendedor ou flag desligada: 404.
+    /// </summary>
+    [HttpGet("faturas/{id:guid}")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> BuscarFatura(
+        Guid id, CancellationToken ct)
+    {
+        var resultado = await _buscarFaturaHandler.HandleAsync(
+            _currentUser.IdCliente, id, ct);
+        return resultado switch
+        {
+            BuscarFaturaResult.Sucesso s => Ok(s.Fatura),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Emite sob demanda a fatura de título anterior à
+    /// Fase 3 (decisão F5), uma a uma. Título que já tem
+    /// fatura devolve a existente, sem duplicar.
+    /// OperadorCliente; flag desligada ou título de outro
+    /// vendedor: 404, sem vazar dado.
+    /// </summary>
+    [HttpPost("titulos/{id:guid}/fatura/emitir")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> EmitirFaturaTitulo(
+        Guid id, CancellationToken ct)
+    {
+        var resultado = await _emitirFaturaHandler.HandleAsync(
+            _currentUser.IdCliente, _currentUser.Id, id, ct);
+        return resultado switch
+        {
+            EmitirFaturaResult.Sucesso s => Ok(s.Fatura),
             _ => NotFound(),
         };
     }
