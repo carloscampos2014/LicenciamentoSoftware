@@ -83,7 +83,8 @@ COMMENT ON COLUMN baixa.diferenca_tolerancia_centavos IS
 -- (V012/V013/V016): derrubar pelo conteúdo da
 -- definição, não pelo nome gerado, para a migração
 -- não depender do nome que o PostgreSQL escolheu.
--- Na definição gravada, IN vira "= ANY (ARRAY[...])".
+-- Na definição gravada, IN vira
+-- "(coluna)::text = ANY ((ARRAY[...])::text[])".
 DO $$
 DECLARE
     restricao RECORD;
@@ -94,9 +95,9 @@ BEGIN
         WHERE conrelid = 'baixa'::regclass
           AND contype = 'c'
           AND (pg_get_constraintdef(oid)
-                   LIKE '%forma_recebimento = ANY%'
+                   LIKE '%forma_recebimento%ANY%'
                OR pg_get_constraintdef(oid)
-                   LIKE '%origem = ANY%')
+                   LIKE '%origem%ANY%')
     LOOP
         EXECUTE format(
             'ALTER TABLE baixa DROP CONSTRAINT %I',
@@ -170,7 +171,7 @@ BEGIN
         WHERE conrelid = 'cobranca_pix'::regclass
           AND contype = 'c'
           AND pg_get_constraintdef(oid)
-              LIKE '%estado = ANY%'
+              LIKE '%estado%ANY%'
     LOOP
         EXECUTE format(
             'ALTER TABLE cobranca_pix '
@@ -198,7 +199,7 @@ BEGIN
         WHERE conrelid = 'evento_provedor'::regclass
           AND contype = 'c'
           AND pg_get_constraintdef(oid)
-              LIKE '%resultado = ANY%'
+              LIKE '%resultado%ANY%'
     LOOP
         EXECUTE format(
             'ALTER TABLE evento_provedor '
