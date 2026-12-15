@@ -43,6 +43,13 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// botão "consultar agora" da fatura é do
 /// OperadorCliente (é quem dá baixa, D7) e concilia
 /// pela mesma rotina do webhook e do job diário.
+/// Conciliação manual (tarefa 4.7, G5/G6): Leitor
+/// lista a fila e o histórico, OperadorCliente
+/// resolve (vincular, baixar parcial, crédito para o
+/// título seguinte, devolver, confirmar) e cancelar
+/// a baixa é só do AdministradorCliente, igual ao
+/// estorno (D7). A plataforma nunca movimenta
+/// dinheiro — devolver é registro.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -85,6 +92,8 @@ public sealed class FinanceiroController : ControllerBase
     private readonly TestarCredencialProvedorHandler _testarCredencialHandler;
     private readonly TrocarAmbienteProvedorHandler _trocarAmbienteHandler;
     private readonly ConferenciaProvedorService _conferenciaProvedor;
+    private readonly ListarConciliacaoHandler _listarConciliacaoHandler;
+    private readonly ResolverConciliacaoHandler _resolverConciliacaoHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -120,6 +129,8 @@ public sealed class FinanceiroController : ControllerBase
         TestarCredencialProvedorHandler testarCredencialHandler,
         TrocarAmbienteProvedorHandler trocarAmbienteHandler,
         ConferenciaProvedorService conferenciaProvedor,
+        ListarConciliacaoHandler listarConciliacaoHandler,
+        ResolverConciliacaoHandler resolverConciliacaoHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -154,6 +165,8 @@ public sealed class FinanceiroController : ControllerBase
         _testarCredencialHandler = testarCredencialHandler;
         _trocarAmbienteHandler = trocarAmbienteHandler;
         _conferenciaProvedor = conferenciaProvedor;
+        _listarConciliacaoHandler = listarConciliacaoHandler;
+        _resolverConciliacaoHandler = resolverConciliacaoHandler;
         _currentUser    = currentUser;
     }
 
@@ -961,6 +974,71 @@ public sealed class FinanceiroController : ControllerBase
         };
     }
 
+    /// <summary>
+    /// Fila de conciliação manual (tarefa 4.7,
+    /// decisões G5/G6): divergências que a baixa
+    /// automática não resolveu, cada uma com as ações
+    /// possíveis. estado=pendente (padrão) lista quem
+    /// espera ação; resolvida lista o histórico,
+    /// incluindo o estorno já revertido
+    /// automaticamente; todas lista tudo. Leitor
+    /// consulta; flag desligada: 404, sem vazar dado.
+    /// </summary>
+    [HttpGet("conciliacao")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> ListarConciliacao(
+        [FromQuery] string? estado, CancellationToken ct)
+    {
+        var resultado = await _listarConciliacaoHandler
+            .HandleAsync(_currentUser.IdCliente, estado, ct);
+        return resultado switch
+        {
+            ListarConciliacaoResult.Sucesso s => Ok(s.Itens),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Resolve um item da fila (tarefa 4.7, critério
+    /// da issue #302): vincular ao título certo,
+    /// baixar parcial mantendo o saldo (não estende a
+    /// vigência até quitar), virar crédito para o
+    /// título seguinte do contrato, devolver
+    /// (registro — quem devolve é o vendedor, na conta
+    /// dele; a plataforma nunca movimenta dinheiro) ou
+    /// confirmar ciência. Cancelar a baixa é estorno:
+    /// só AdministradorCliente (D7). Motivo
+    /// obrigatório, tudo na trilha; item já resolvido
+    /// não resolve de novo. OperadorCliente;
+    /// flag desligada ou item de outro vendedor: 404.
+    /// </summary>
+    [HttpPost("conciliacao/{id:guid}/resolver")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> ResolverConciliacao(
+        Guid id,
+        [FromBody] ResolverConciliacaoRequest request,
+        CancellationToken ct)
+    {
+        if (request.Acao == AcoesConciliacao.CancelarBaixa
+            && User?.IsInRole("AdministradorCliente")
+                != true)
+            return Forbid();
+
+        var resultado = await _resolverConciliacaoHandler
+            .HandleAsync(
+                _currentUser.IdCliente, _currentUser.Id,
+                id, request.Acao, request.TituloId,
+                request.Motivo, ct);
+        return resultado switch
+        {
+            ResolverConciliacaoResult.Sucesso s =>
+                Ok(s.Item),
+            ResolverConciliacaoResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
     private static readonly string[] ErroAmbienteInvalido =
         ["Ambiente inválido: use teste ou producao."];
 
@@ -1147,3 +1225,15 @@ public sealed record ConsultaPixFaturaResponse(
     string EstadoCobranca,
     string Resultado,
     string Descricao);
+
+/// <summary>
+/// Resolução de um item da fila de conciliação
+/// (tarefa 4.7): ação da lista fechada
+/// (vincular_titulo, baixar_parcial,
+/// credito_proximo_titulo, devolver, cancelar_baixa,
+/// confirmar), título alvo só no vincular e motivo
+/// obrigatório para a trilha. Valor nunca vem do
+/// corpo — é o valor pago registrado na fila.
+/// </summary>
+public sealed record ResolverConciliacaoRequest(
+    string? Acao, Guid? TituloId, string? Motivo);

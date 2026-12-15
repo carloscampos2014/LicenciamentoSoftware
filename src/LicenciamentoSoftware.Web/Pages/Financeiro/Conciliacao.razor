@@ -1,0 +1,515 @@
+@page "/financeiro/conciliacao"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+@inject NavigationManager Nav
+
+<PageTitle>Conciliação — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Conciliação</h1>
+        <p>
+            Dinheiro que chegou (ou foi estornado) e não casou
+            automaticamente com um título: valor diferente,
+            pagamento duplicado, título já baixado, cancelado ou
+            renegociado, ambiente divergente e afins. Aqui você
+            decide o destino de cada item, sempre com motivo na
+            trilha. A plataforma nunca movimenta dinheiro —
+            “registrar devolução” é só o registro; a devolução em
+            si você faz na sua conta no provedor. Baixa parcial
+            abate o saldo, mas não estende a vigência; crédito
+            abate o próximo título do contrato.
+        </p>
+    </div>
+</div>
+
+<div class="mb-3" style="display:flex;gap:.5rem;flex-wrap:wrap">
+    <button class="btn btn-sm @(_estado == "pendente" ? "btn-primary" : "btn-outline-primary")"
+            @onclick='() => TrocarEstado("pendente")'>
+        Pendentes
+    </button>
+    <button class="btn btn-sm @(_estado == "resolvida" ? "btn-primary" : "btn-outline-primary")"
+            @onclick='() => TrocarEstado("resolvida")'>
+        Resolvidas e revertidas
+    </button>
+    <button class="btn btn-sm @(_estado == "todas" ? "btn-primary" : "btn-outline-primary")"
+            @onclick='() => TrocarEstado("todas")'>
+        Todas
+    </button>
+</div>
+
+@if (_sucessoAcao is not null)
+{
+    <div class="alert alert-success">@_sucessoAcao</div>
+}
+@if (_erroAcao is not null)
+{
+    <div class="alert alert-danger">@_erroAcao</div>
+}
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_itens.Count == 0)
+{
+    <div class="empty-state">
+        <p>@(_estado switch
+        {
+            "pendente" =>
+                "Nenhum item aguardando conciliação. " +
+                "Tudo que chegou casou com um título.",
+            "resolvida" =>
+                "Nenhum item resolvido ou revertido ainda.",
+            _ => "Nenhum item na fila de conciliação.",
+        })</p>
+    </div>
+}
+else
+{
+    <div class="cards-grid">
+        @foreach (var item in _itens)
+        {
+            <div class="item-card">
+                <div class="item-card-body">
+                    <p class="item-card-title">
+                        @item.ClienteNome
+                        <span class="badge @EstadoBadge(item.Estado)">
+                            @EstadoTexto(item.Estado)
+                        </span>
+                        <span class="badge @AmbienteBadge(item.Ambiente)">
+                            @AmbienteTexto(item.Ambiente)
+                        </span>
+                    </p>
+                    <div class="item-card-row">
+                        <strong>@MotivoTexto(item.Motivo)</strong>
+                    </div>
+                    <div class="item-card-row">
+                        @if (!string.IsNullOrWhiteSpace(item.AplicativoTitulo))
+                        {
+                            <span>@item.AplicativoTitulo · </span>
+                        }
+                        título nº @item.TituloNumero
+                        · na fila desde
+                        @item.CriadoEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                    </div>
+                    <div class="item-card-row">
+                        Esperado:
+                        <strong>@FormatarReaisOuTraco(item.ValorEsperadoCentavos)</strong>
+                        · Pago:
+                        <strong>@FormatarReaisOuTraco(item.ValorPagoCentavos)</strong>
+                        @if (item.ValorEsperadoCentavos is not null
+                            && item.ValorPagoCentavos is not null
+                            && item.ValorPagoCentavos != item.ValorEsperadoCentavos)
+                        {
+                            <span>
+                                · diferença de
+                                @FormatarReais(
+                                    item.ValorPagoCentavos.Value
+                                    - item.ValorEsperadoCentavos.Value)
+                            </span>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(item.IdTransacaoProvedor))
+                    {
+                        <div class="item-card-row">
+                            <small class="text-muted">
+                                Transação no provedor:
+                                @item.IdTransacaoProvedor
+                            </small>
+                        </div>
+                    }
+                    @if (item.Estado != "pendente")
+                    {
+                        <div class="item-card-row">
+                            @(item.Resolucao is not null
+                                ? AcaoTexto(item.Resolucao)
+                                : EstadoTexto(item.Estado))
+                            @if (item.ResolvidoEm is not null)
+                            {
+                                <span>
+                                    em
+                                    @item.ResolvidoEm?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                </span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(item.ResolucaoMotivo))
+                            {
+                                <span>— @item.ResolucaoMotivo</span>
+                            }
+                        </div>
+                    }
+                    <div class="mt-2" style="display:flex;gap:.5rem;flex-wrap:wrap">
+                        <button class="btn btn-outline-secondary btn-sm"
+                                @onclick="() => AbrirContrato(item.ContratoId)">
+                            Abrir contrato
+                        </button>
+                        @if (item.Estado == "pendente")
+                        {
+                            <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                                @foreach (var acao in item.AcoesPossiveis)
+                                {
+                                    @if (acao == "cancelar_baixa")
+                                    {
+                                        <AuthorizeView Roles="AdministradorCliente"
+                                                       Context="admin">
+                                            <button class="btn btn-sm @AcaoBotaoClasse(acao)"
+                                                    disabled="@_resolvendo"
+                                                    @onclick="() => AbrirResolucao(item, acao)">
+                                                @AcaoTexto(acao)
+                                            </button>
+                                        </AuthorizeView>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm @AcaoBotaoClasse(acao)"
+                                                disabled="@_resolvendo"
+                                                @onclick="() => AbrirResolucao(item, acao)">
+                                            @AcaoTexto(acao)
+                                        </button>
+                                    }
+                                }
+                            </AuthorizeView>
+                        }
+                    </div>
+                    @if (item.Estado == "pendente"
+                        && _itemEmResolucaoId == item.Id
+                        && _acaoSelecionada is not null)
+                    {
+                        <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                            <div class="mt-2">
+                                <p class="mb-2">
+                                    <strong>@AcaoTexto(_acaoSelecionada)</strong>
+                                    — @AcaoExplicacao(_acaoSelecionada)
+                                </p>
+                                @if (_acaoSelecionada == "vincular_titulo")
+                                {
+                                    @if (_carregandoTitulos)
+                                    {
+                                        <p class="text-muted">
+                                            Carregando títulos abertos
+                                            do contrato…
+                                        </p>
+                                    }
+                                    else if (_titulosAbertos.Count == 0)
+                                    {
+                                        <p class="text-muted">
+                                            Nenhum título aberto neste
+                                            contrato para vincular.
+                                        </p>
+                                    }
+                                    else
+                                    {
+                                        <select class="form-select mb-2"
+                                                style="max-width:520px"
+                                                @bind="_tituloSelecionadoId">
+                                            <option value="">
+                                                Escolha o título aberto…
+                                            </option>
+                                            @foreach (var titulo in _titulosAbertos)
+                                            {
+                                                <option value="@titulo.Id">
+                                                    Título nº @titulo.Numero
+                                                    · vencimento
+                                                    @titulo.Vencimento.ToString("dd/MM/yyyy")
+                                                    · saldo
+                                                    @FormatarReais(titulo.SaldoCentavos)
+                                                </option>
+                                            }
+                                        </select>
+                                    }
+                                }
+                                <textarea class="form-control mb-2"
+                                          style="max-width:520px"
+                                          rows="2" maxlength="500"
+                                          placeholder="Motivo (obrigatório, vai para a trilha)"
+                                          @bind="_motivoResolucao"></textarea>
+                                <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+                                    <button class="btn btn-primary btn-sm"
+                                            disabled="@_resolvendo"
+                                            @onclick="() => ConfirmarResolucao(item)">
+                                        Confirmar
+                                    </button>
+                                    <button class="btn btn-outline-secondary btn-sm"
+                                            disabled="@_resolvendo"
+                                            @onclick="CancelarResolucao">
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </div>
+                        </AuthorizeView>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool _carregando = true;
+    private string? _erro;
+    private string _estado = "pendente";
+    private List<ItemFilaConciliacaoResult> _itens = [];
+    private Guid? _itemEmResolucaoId;
+    private string? _acaoSelecionada;
+    private string _motivoResolucao = string.Empty;
+    private string _tituloSelecionadoId = string.Empty;
+    private List<TituloResult> _titulosAbertos = [];
+    private bool _carregandoTitulos;
+    private bool _resolvendo;
+    private string? _erroAcao;
+    private string? _sucessoAcao;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var status = await Service.StatusAsync();
+            if (status?.ModuloAtivo != true)
+            {
+                _erro = "Módulo financeiro indisponível.";
+                return;
+            }
+            await Recarregar();
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private async Task TrocarEstado(string estado)
+    {
+        if (_estado == estado) return;
+        _estado = estado;
+        _erroAcao = null;
+        _sucessoAcao = null;
+        CancelarResolucao();
+        await Recarregar();
+    }
+
+    private async Task Recarregar()
+    {
+        _carregando = true;
+        _erro = null;
+        try
+        {
+            var itens = await Service.ListarConciliacaoAsync(_estado);
+            if (itens is null)
+            {
+                _erro = "Módulo financeiro indisponível.";
+                _itens = [];
+            }
+            else
+            {
+                _itens = itens.ToList();
+            }
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private void AbrirContrato(Guid contratoId) =>
+        Nav.NavigateTo($"/financeiro/contratos/{contratoId}");
+
+    private async Task AbrirResolucao(
+        ItemFilaConciliacaoResult item, string acao)
+    {
+        _erroAcao = null;
+        _sucessoAcao = null;
+        _itemEmResolucaoId = item.Id;
+        _acaoSelecionada = acao;
+        _motivoResolucao = string.Empty;
+        _tituloSelecionadoId = string.Empty;
+        _titulosAbertos = [];
+        if (acao != "vincular_titulo") return;
+        _carregandoTitulos = true;
+        try
+        {
+            var titulos = await Service.TitulosDoContratoAsync(
+                item.ContratoId);
+            _titulosAbertos = titulos?
+                .Where(t => t.Status == "aberto")
+                .OrderBy(t => t.Vencimento)
+                .ToList() ?? [];
+        }
+        catch { _titulosAbertos = []; }
+        finally { _carregandoTitulos = false; }
+    }
+
+    private void CancelarResolucao()
+    {
+        _itemEmResolucaoId = null;
+        _acaoSelecionada = null;
+        _motivoResolucao = string.Empty;
+        _tituloSelecionadoId = string.Empty;
+        _titulosAbertos = [];
+    }
+
+    private async Task ConfirmarResolucao(
+        ItemFilaConciliacaoResult item)
+    {
+        _erroAcao = null;
+        _sucessoAcao = null;
+        if (_acaoSelecionada is null) return;
+        if (string.IsNullOrWhiteSpace(_motivoResolucao))
+        {
+            _erroAcao = "Informe o motivo da resolução.";
+            return;
+        }
+        Guid? tituloId = null;
+        if (_acaoSelecionada == "vincular_titulo")
+        {
+            if (!Guid.TryParse(_tituloSelecionadoId, out var escolhido))
+            {
+                _erroAcao =
+                    "Escolha o título aberto que recebe o valor.";
+                return;
+            }
+            tituloId = escolhido;
+        }
+        _resolvendo = true;
+        try
+        {
+            var (sucesso, resolvido, erro) =
+                await Service.ResolverConciliacaoAsync(
+                    item.Id,
+                    new ResolverConciliacaoRequest(
+                        _acaoSelecionada, tituloId,
+                        _motivoResolucao.Trim()));
+            if (!sucesso || resolvido is null)
+            {
+                _erroAcao = erro ??
+                    "Não foi possível resolver o item.";
+                return;
+            }
+            _sucessoAcao =
+                $"Item do título nº {resolvido.TituloNumero} " +
+                $"resolvido: {AcaoTexto(_acaoSelecionada)}.";
+            CancelarResolucao();
+            await Recarregar();
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _resolvendo = false; }
+    }
+
+    private static string MotivoTexto(string motivo) => motivo switch
+    {
+        "valor_divergente" =>
+            "Valor pago diferente do esperado",
+        "valor_pago_ausente" =>
+            "Pagamento sem valor informado pelo provedor",
+        "pagamento_duplicado" => "Pagamento duplicado",
+        "paga_apos_encerramento" =>
+            "Pagamento recebido após o encerramento da cobrança",
+        "titulo_ja_baixado" => "Título já estava baixado",
+        "titulo_cancelado" => "Título cancelado",
+        "titulo_renegociado" => "Título renegociado",
+        "contrato_cancelado" => "Contrato cancelado",
+        "ambiente_divergente" =>
+            "Pagamento em ambiente diferente do ativo " +
+            "(teste × produção)",
+        "modulo_financeiro_desligado" =>
+            "Módulo financeiro desligado quando o " +
+            "pagamento chegou",
+        "saldo_divergente" =>
+            "Saldo do título divergente do valor pago",
+        "estorno_confirmado" =>
+            "Estorno confirmado pelo provedor",
+        "estorno_sem_baixa_automatica" =>
+            "Estorno sem baixa automática para reverter",
+        _ => motivo,
+    };
+
+    private static string AcaoTexto(string acao) => acao switch
+    {
+        "vincular_titulo" => "Vincular a outro título",
+        "baixar_parcial" => "Baixar parcialmente",
+        "credito_proximo_titulo" =>
+            "Creditar no próximo título",
+        "devolver" => "Registrar devolução",
+        "cancelar_baixa" => "Cancelar a baixa",
+        "confirmar" => "Confirmar",
+        _ => acao,
+    };
+
+    private static string AcaoExplicacao(string acao) => acao switch
+    {
+        "vincular_titulo" =>
+            "o valor recebido baixa o título aberto " +
+            "escolhido, do mesmo contrato.",
+        "baixar_parcial" =>
+            "o valor recebido abate o saldo deste título; " +
+            "o restante continua em aberto e a vigência " +
+            "não se estende.",
+        "credito_proximo_titulo" =>
+            "o valor vira crédito e abate o próximo " +
+            "título do contrato.",
+        "devolver" =>
+            "só o registro: a devolução do dinheiro você " +
+            "faz na sua conta no provedor — a plataforma " +
+            "nunca movimenta dinheiro.",
+        "cancelar_baixa" =>
+            "desfaz a baixa deste título, que volta a " +
+            "ficar em aberto. Só o Administrador.",
+        "confirmar" =>
+            "aceita o que aconteceu como está e encerra " +
+            "o item, sem mexer em título nenhum.",
+        _ => "confirme com o motivo abaixo.",
+    };
+
+    private static string AcaoBotaoClasse(string acao) => acao switch
+    {
+        "confirmar" => "btn-primary",
+        "devolver" or "cancelar_baixa" => "btn-outline-danger",
+        _ => "btn-outline-primary",
+    };
+
+    private static string EstadoTexto(string estado) => estado switch
+    {
+        "pendente" => "pendente",
+        "resolvida" => "resolvida",
+        "revertida_automaticamente" =>
+            "revertida automaticamente",
+        _ => estado,
+    };
+
+    private static string EstadoBadge(string estado) => estado switch
+    {
+        "pendente" => "bg-warning text-dark",
+        "resolvida" => "bg-success",
+        "revertida_automaticamente" => "bg-secondary",
+        _ => "bg-primary",
+    };
+
+    private static string AmbienteTexto(string ambiente) =>
+        ambiente switch
+        {
+            "teste" => "teste",
+            "producao" => "produção",
+            _ => ambiente,
+        };
+
+    private static string AmbienteBadge(string ambiente) =>
+        ambiente switch
+        {
+            "teste" => "bg-info text-dark",
+            "producao" => "bg-primary",
+            _ => "bg-secondary",
+        };
+
+    private static string FormatarReaisOuTraco(long? centavos) =>
+        centavos is null ? "—" : FormatarReais(centavos.Value);
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}
