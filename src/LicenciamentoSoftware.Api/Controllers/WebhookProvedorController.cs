@@ -121,7 +121,7 @@ public sealed class WebhookProvedorController(
     /// já mandou dos dois jeitos. Nulo quando o JSON
     /// é ilegível.
     /// </summary>
-    internal static NotificacaoWebhookProvedor? Interpretar(
+    public static NotificacaoWebhookProvedor? Interpretar(
         string corpo, string? idRequisicao,
         string? assinatura)
     {

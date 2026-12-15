@@ -35,7 +35,7 @@ public class WebhookProvedorControllerTests
         metodo.GetCustomAttribute<EnableRateLimitingAttribute>()!
             .PolicyName.Should().Be("webhook-provedor");
         metodo.GetCustomAttribute<RequestSizeLimitAttribute>()!
-            .Bytes.Should().Be(16 * 1024);
+            .MaxRequestBodySize.Should().Be(16 * 1024);
         // Nenhum [Authorize] na classe: a autenticação
         // é a assinatura, não sessão de usuário.
         typeof(WebhookProvedorController)
