@@ -413,6 +413,22 @@ internal static class ServiceCollectionExtensions
         // gravação (linha pendente, conclusão, trilha).
         services.AddScoped<ICobrancaPixRepository,
             CobrancaPixRepository>();
+        // Fase 4, tarefa 4.4: webhook do provedor
+        // (G4) — endpoint público autenticado por
+        // assinatura, evento registrado sem duplicar;
+        // a baixa automática é a 4.5.
+        services.AddScoped<IEventoProvedorRepository,
+            EventoProvedorRepository>();
+        services.AddScoped<IWebhookProvedorService>(sp =>
+            new WebhookProvedorService(
+                sp.GetRequiredService<IContratoRepository>(),
+                sp.GetRequiredService<ICredencialProvedorRepository>(),
+                sp.GetRequiredService<IEventoProvedorRepository>(),
+                sp.GetRequiredService<IProtetorCredencialProvedor>(),
+                sp.GetRequiredService<IProvedorPix>(),
+                () => new UnitOfWork(
+                    sp.GetRequiredService<DbConnectionFactory>()),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WebhookProvedorService>>()));
         services.AddScoped<CobrancaPixService>(sp =>
             new CobrancaPixService(
                 sp.GetRequiredService<IContratoRepository>(),
@@ -619,6 +635,22 @@ internal static class ServiceCollectionExtensions
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }));
+
+            // Webhook do provedor Pix (tarefa 4.4) —
+            // endpoint público: teto generoso por IP
+            // para a rajada/reentrega legítima do
+            // provedor, sem deixar flood de assinatura
+            // forjada martelar banco e consulta.
+            options.AddPolicy("webhook-provedor", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: ClientIpResolver.ObterIp(context),
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 120,
                         Window = TimeSpan.FromMinutes(1),
                         QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                         QueueLimit = 0,
