@@ -32,7 +32,9 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///   sem Pix; isolamento, flag e ambiente.
 ///
 /// Exemplo datado: mensal de 3 x R$ 90,00 =
-/// R$ 270,00, vencimento 10/01/2025, multa de 2% e
+/// R$ 270,00, primeiro título vencendo em
+/// 10/01/2025 (data de início do contrato, D2),
+/// multa de 2% e
 /// juros de 1% ao mês. Datas passadas e
 /// determinísticas; credenciais falsas e óbvias.
 /// </summary>
@@ -668,7 +670,7 @@ public class CobrancaPixTests : IDisposable
             LicencaId: SemearLicenca(conn, vendedor),
             Tipo: "assinatura",
             Periodicidade: "mensal",
-            DataInicio: new DateTime(2025, 1, 1),
+            DataInicio: new DateTime(2025, 1, 10),
             DiaVencimento: 10,
             PeriodoTesteDias: 7,
             TipoContagem: "usuario",
