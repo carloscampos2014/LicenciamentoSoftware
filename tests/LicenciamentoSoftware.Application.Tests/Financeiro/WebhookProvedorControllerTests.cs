@@ -5,6 +5,7 @@ using LicenciamentoSoftware.Api.Controllers;
 using LicenciamentoSoftware.Application.Financeiro.Handlers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using NSubstitute;
@@ -34,7 +35,8 @@ public class WebhookProvedorControllerTests
             .Should().NotBeNull();
         metodo.GetCustomAttribute<EnableRateLimitingAttribute>()!
             .PolicyName.Should().Be("webhook-provedor");
-        metodo.GetCustomAttribute<RequestSizeLimitAttribute>()!
+        ((IRequestSizeLimitMetadata)metodo
+            .GetCustomAttribute<RequestSizeLimitAttribute>()!)
             .MaxRequestBodySize.Should().Be(16 * 1024);
         // Nenhum [Authorize] na classe: a autenticação
         // é a assinatura, não sessão de usuário.
