@@ -523,6 +523,46 @@ public sealed class FinanceiroApiService(HttpClient http)
             "não encontrada.");
     }
 
+    /// <summary>
+    /// Botão "consultar agora" (tarefa 4.6, G4): força
+    /// a consulta da cobrança Pix da fatura no
+    /// provedor e concilia na hora. Operador/
+    /// Administrador; Leitor recebe o erro de papel.
+    /// </summary>
+    public async Task<(bool Sucesso,
+        ConsultaPixFaturaResult? Consulta, string? Erro)>
+        ConsultarPixFaturaAsync(
+            Guid faturaId, CancellationToken ct = default)
+    {
+        var response = await http.PostAsync(
+            $"financeiro/faturas/{faturaId}/pix/consultar",
+            null, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var corpo = await response.Content
+                .ReadFromJsonAsync<ConsultaPixFaturaResult>(
+                    ct);
+            return (true, corpo, null);
+        }
+        if (response.StatusCode
+            == System.Net.HttpStatusCode.Forbidden)
+            return (false, null,
+                "Seu papel não permite consultar o " +
+                "provedor Pix.");
+        if ((int)response.StatusCode == 502)
+        {
+            var corpo = await response.Content
+                .ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                corpo?.Erros is { Count: > 0 }
+                    ? string.Join(" ", corpo.Erros)
+                    : "Não foi possível consultar o provedor.");
+        }
+        return (false, null,
+            "Módulo financeiro indisponível, fatura " +
+            "não encontrada ou sem cobrança Pix.");
+    }
+
     // Provedor Pix (tarefa 4.2, G3/G7): só o
     // AdministradorCliente acessa; a credencial só
     // entra, nunca volta da API.

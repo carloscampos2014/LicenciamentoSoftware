@@ -330,4 +330,64 @@ public sealed class CobrancaPixRepository(
                     cancellationToken: ct));
         return linhas.AsList();
     }
+
+    public async Task<IReadOnlyList<LinhaCobrancaPix>>
+        ListarParaConferenciaAsync(
+            DateTime dataReferencia,
+            Guid? depoisDeCobrancaId,
+            int tamanhoLote,
+            CancellationToken ct = default)
+    {
+        // Conferência periódica (4.6, G4): janelas
+        // recentes com id no provedor. Pendente procura
+        // pagamento sem webhook e expiração (G1);
+        // expirada/cancelada procura pagamento após o
+        // encerramento só enquanto o fato não está na
+        // fila (senão consultaria todo dia à toa);
+        // paga/divergente procura estorno (G6) por 90
+        // dias da última atualização. Estornada não
+        // volta: o estorno já reverteu (4.5).
+        var sql = "SELECT " + SqlColunas + "\n"
+            + """
+            FROM cobranca_pix cp
+            WHERE cp.id_provedor IS NOT NULL
+              AND (
+                (cp.estado = 'pendente'
+                 AND cp.validade_ate >=
+                     @DataReferencia - INTERVAL '30 days')
+                OR
+                (cp.estado IN ('expirada', 'cancelada')
+                 AND cp.validade_ate >=
+                     @DataReferencia - INTERVAL '30 days'
+                 AND NOT EXISTS (
+                     SELECT 1 FROM fila_conciliacao fc
+                     WHERE fc.cobranca_pix_id = cp.id
+                       AND fc.motivo =
+                           'paga_apos_encerramento'))
+                OR
+                (cp.estado IN ('paga', 'divergente')
+                 AND cp.atualizado_em >=
+                     @DataReferencia - INTERVAL '90 days')
+              )
+            """;
+        if (depoisDeCobrancaId is not null)
+            sql += "\n  AND cp.id > @DepoisDeCobrancaId";
+        sql += "\nORDER BY cp.id\nLIMIT @TamanhoLote";
+
+        var parametros = new DynamicParameters();
+        parametros.Add(
+            "DataReferencia", dataReferencia.Date);
+        parametros.Add("TamanhoLote", tamanhoLote);
+        if (depoisDeCobrancaId is not null)
+            parametros.Add(
+                "DepoisDeCobrancaId",
+                depoisDeCobrancaId.Value);
+
+        using var conn = _factory.CreateConnection();
+        var linhas = await conn
+            .QueryAsync<LinhaCobrancaPix>(
+                new CommandDefinition(sql, parametros,
+                    cancellationToken: ct));
+        return linhas.AsList();
+    }
 }

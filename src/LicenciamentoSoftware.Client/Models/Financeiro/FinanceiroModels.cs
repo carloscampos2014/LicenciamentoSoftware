@@ -520,3 +520,14 @@ public sealed record SalvarCredencialProvedorRequest(
 /// <summary>Ambiente ativo desejado: teste ou producao (G7).</summary>
 public sealed record TrocarAmbienteProvedorRequest(
     string? Ambiente);
+
+/// <summary>
+/// Resultado do botão "consultar agora" (tarefa 4.6,
+/// G4): estado da cobrança depois da consulta ao
+/// provedor, resultado da conciliação e descrição
+/// para a tela.
+/// </summary>
+public sealed record ConsultaPixFaturaResult(
+    string EstadoCobranca,
+    string Resultado,
+    string Descricao);

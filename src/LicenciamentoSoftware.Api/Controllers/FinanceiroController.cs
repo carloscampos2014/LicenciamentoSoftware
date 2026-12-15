@@ -39,6 +39,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// Leitor nem veem o estado. Credencial colada pelo
 /// vendedor, criptografada, nunca devolvida; ambiente
 /// ativo um só, produção só testada.
+/// Conferência com o provedor (tarefa 4.6, G4): o
+/// botão "consultar agora" da fatura é do
+/// OperadorCliente (é quem dá baixa, D7) e concilia
+/// pela mesma rotina do webhook e do job diário.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -80,6 +84,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly RemoverCredencialProvedorHandler _removerCredencialHandler;
     private readonly TestarCredencialProvedorHandler _testarCredencialHandler;
     private readonly TrocarAmbienteProvedorHandler _trocarAmbienteHandler;
+    private readonly ConferenciaProvedorService _conferenciaProvedor;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -114,6 +119,7 @@ public sealed class FinanceiroController : ControllerBase
         RemoverCredencialProvedorHandler removerCredencialHandler,
         TestarCredencialProvedorHandler testarCredencialHandler,
         TrocarAmbienteProvedorHandler trocarAmbienteHandler,
+        ConferenciaProvedorService conferenciaProvedor,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -147,6 +153,7 @@ public sealed class FinanceiroController : ControllerBase
         _removerCredencialHandler = removerCredencialHandler;
         _testarCredencialHandler = testarCredencialHandler;
         _trocarAmbienteHandler = trocarAmbienteHandler;
+        _conferenciaProvedor = conferenciaProvedor;
         _currentUser    = currentUser;
     }
 
@@ -919,6 +926,41 @@ public sealed class FinanceiroController : ControllerBase
         };
     }
 
+    /// <summary>
+    /// Botão "consultar agora" (tarefa 4.6, decisão
+    /// G4): força a consulta da cobrança Pix da fatura
+    /// no provedor e concilia na hora pela mesma
+    /// rotina do webhook e da conferência diária —
+    /// pagamento confirmado baixa, divergência vai
+    /// para a fila, estorno reverte (G5/G6).
+    /// OperadorCliente (é quem dá baixa, D7); flag
+    /// desligada, fatura de outro vendedor ou sem
+    /// cobrança Pix: 404, sem vazar dado. Falha do
+    /// provedor: 502 traduzido, nenhum estado muda.
+    /// </summary>
+    [HttpPost("faturas/{id:guid}/pix/consultar")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> ConsultarPixFatura(
+        Guid id, CancellationToken ct)
+    {
+        var resultado = await _conferenciaProvedor
+            .ConsultarAgoraAsync(
+                _currentUser.IdCliente, _currentUser.Id,
+                id, ct);
+        return resultado switch
+        {
+            ConsultarCobrancaPixResult.Sucesso s =>
+                Ok(new ConsultaPixFaturaResponse(
+                    s.EstadoCobranca, s.Resultado,
+                    s.Descricao)),
+            ConsultarCobrancaPixResult.Falhou f =>
+                StatusCode(
+                    StatusCodes.Status502BadGateway,
+                    new { Erros = new[] { f.Erro } }),
+            _ => NotFound(),
+        };
+    }
+
     private static readonly string[] ErroAmbienteInvalido =
         ["Ambiente inválido: use teste ou producao."];
 
@@ -1094,3 +1136,14 @@ public sealed record AlterarQuantidadeRequest(
     DateTime? Data = null,
     string? Motivo = null,
     DateTime? VencimentoTitulo = null);
+
+/// <summary>
+/// Resultado do "consultar agora" (tarefa 4.6): estado
+/// da cobrança depois da consulta, resultado da
+/// conciliação e descrição para a tela — sem
+/// credencial nem dado do provedor além disso.
+/// </summary>
+public sealed record ConsultaPixFaturaResponse(
+    string EstadoCobranca,
+    string Resultado,
+    string Descricao);

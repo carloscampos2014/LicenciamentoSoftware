@@ -438,6 +438,23 @@ internal static class ServiceCollectionExtensions
                 () => new UnitOfWork(
                     sp.GetRequiredService<DbConnectionFactory>()),
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WebhookProvedorService>>()));
+        // Fase 4, tarefa 4.6: conferência periódica
+        // com o provedor (G4) — reserva do webhook e
+        // botão "consultar agora", mesma rotina de
+        // conciliação da 4.5, unidade de trabalho nova
+        // por cobrança consultada.
+        services.AddScoped<ConferenciaProvedorService>(sp =>
+            new ConferenciaProvedorService(
+                sp.GetRequiredService<IContratoRepository>(),
+                sp.GetRequiredService<ICredencialProvedorRepository>(),
+                sp.GetRequiredService<ICobrancaPixRepository>(),
+                sp.GetRequiredService<IEventoProvedorRepository>(),
+                sp.GetRequiredService<IProtetorCredencialProvedor>(),
+                sp.GetRequiredService<IProvedorPix>(),
+                sp.GetRequiredService<IConciliacaoPixService>(),
+                () => new UnitOfWork(
+                    sp.GetRequiredService<DbConnectionFactory>()),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ConferenciaProvedorService>>()));
         services.AddScoped<CobrancaPixService>(sp =>
             new CobrancaPixService(
                 sp.GetRequiredService<IContratoRepository>(),
@@ -769,6 +786,10 @@ internal static class ServiceCollectionExtensions
         // Pix: cria a que falta, tenta de novo a que
         // falhou e expira/cancela a pendente (G1/G2).
         services.AddScoped<CriarCobrancasPixJob>();
+        // Fase 4, tarefa 4.6 — job diário da
+        // conferência com o provedor (G4: reserva do
+        // webhook, sem interruptor do vendedor).
+        services.AddScoped<ConferirCobrancasProvedorJob>();
 
         // Hangfire — storage PostgreSQL (mesma connection string da app)
         var connectionString = configuration.GetConnectionString("DefaultConnection")!;

@@ -224,6 +224,22 @@ internal static class WebApplicationExtensions
                     "America/Sao_Paulo"),
             });
 
+        // Fase 4, tarefa 4.6: conferência periódica
+        // com o provedor, diária de madrugada em
+        // America/Sao_Paulo, depois de títulos,
+        // cobranças Pix e estágios e antes dos avisos
+        // (3.3) — pagamento que o webhook perdeu baixa
+        // antes de o aviso de cobrança do dia sair (G4).
+        RecurringJob.AddOrUpdate(
+            "conferir-cobrancas-provedor",
+            (ConferirCobrancasProvedorJob job) => job.ExecuteAsync(CancellationToken.None),
+            cfg["HangfireSettings:CronConferenciaProvedor"] ?? "50 0 * * *",
+            new RecurringJobOptions
+            {
+                TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+                    "America/Sao_Paulo"),
+            });
+
         // Fase 3, tarefa 3.3: avisos automáticos de
         // cobrança nos marcos, diária de madrugada em
         // America/Sao_Paulo, depois da geração de títulos
