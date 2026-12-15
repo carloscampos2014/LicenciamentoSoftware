@@ -531,3 +531,46 @@ public sealed record ConsultaPixFaturaResult(
     string EstadoCobranca,
     string Resultado,
     string Descricao);
+
+/// <summary>
+/// Item da fila de conciliação manual (tarefa 4.7):
+/// dinheiro recebido (ou estornado) que não casou
+/// automaticamente com um título. Estado pendente,
+/// resolvida ou revertida_automaticamente; Motivo diz
+/// por que caiu na fila e AcoesPossiveis lista o que o
+/// vendedor pode fazer com ele (a tela só mostra botão
+/// para ação da lista). Resolucao/ResolucaoMotivo/
+/// ResolvidoEm contam como saiu da fila.
+/// </summary>
+public sealed record ItemFilaConciliacaoResult(
+    Guid Id,
+    Guid ContratoId,
+    Guid TituloId,
+    int TituloNumero,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string Motivo,
+    string Estado,
+    string Ambiente,
+    long? ValorEsperadoCentavos,
+    long? ValorPagoCentavos,
+    string? IdTransacaoProvedor,
+    DateTime CriadoEm,
+    string? Resolucao,
+    string? ResolucaoMotivo,
+    DateTime? ResolvidoEm,
+    IReadOnlyList<string> AcoesPossiveis);
+
+/// <summary>
+/// Resolução manual de item da fila (tarefa 4.7):
+/// Acao é uma das AcoesPossiveis do item
+/// (vincular_titulo, baixar_parcial,
+/// credito_proximo_titulo, devolver, cancelar_baixa,
+/// confirmar); TituloId só na vinculação (título
+/// aberto do mesmo contrato); Motivo obrigatório,
+/// vai para a trilha. A plataforma nunca movimenta
+/// dinheiro: devolver é só o registro — a devolução
+/// em si é na conta do vendedor no provedor.
+/// </summary>
+public sealed record ResolverConciliacaoRequest(
+    string Acao, Guid? TituloId, string Motivo);

@@ -61,6 +61,7 @@ public sealed record GeracaoAutomaticaTitulosResultado(
 public sealed class GeracaoAutomaticaTitulosService
 {
     private readonly IContratoRepository _repo;
+    private readonly IFilaConciliacaoRepository? _fila;
     private readonly Func<IUnitOfWork> _uowFactory;
     private readonly ILogger<GeracaoAutomaticaTitulosService> _logger;
     private readonly int _tamanhoLote;
@@ -79,8 +80,10 @@ public sealed class GeracaoAutomaticaTitulosService
         IContratoRepository repo,
         Func<IUnitOfWork> uowFactory,
         ILogger<GeracaoAutomaticaTitulosService> logger,
-        int tamanhoLote = 100)
+        int tamanhoLote = 100,
+        IFilaConciliacaoRepository? fila = null)
     {
+        _fila = fila;
         if (tamanhoLote < 1)
             throw new ArgumentOutOfRangeException(
                 nameof(tamanhoLote), "Lote deve ter ao menos 1 contrato.");
@@ -202,6 +205,17 @@ public sealed class GeracaoAutomaticaTitulosService
             await GeracaoTitulos.InserirComTrilhaAsync(
                 _repo, uow, titulos, atorUsuarioId: null,
                 "automática", ct);
+
+            // Crédito da conciliação manual (tarefa 4.7,
+            // ponto A6) abate o título que nasceu, na
+            // mesma transação, igual ao botão manual.
+            if (_fila is not null)
+            {
+                await CreditoContrato.AplicarPendentesAsync(
+                    _repo, _fila, uow,
+                    candidato.IdCliente, contrato, titulo,
+                    atorUsuarioId: null, "automática", ct);
+            }
             await uow.CommitAsync(ct);
         }
         catch (TituloJaGeradoException)

@@ -91,6 +91,14 @@ public class FinanceiroControllerTests
                 () => _uow,
                 NullLogger<ConferenciaProvedorService>
                     .Instance),
+            new ListarConciliacaoHandler(
+                _repo,
+                Substitute.For<IFilaConciliacaoRepository>()),
+            new ResolverConciliacaoHandler(
+                _repo,
+                Substitute.For<IFilaConciliacaoRepository>(),
+                Substitute.For<IConciliacaoPixRepository>(),
+                _uow),
             _currentUser);
     }
 
@@ -631,6 +639,61 @@ public class FinanceiroControllerTests
         json.Should().NotContain("token-falso-secreto");
         json.Should().NotContain("segredo-falso-secreto");
         json.Should().NotContain("protegido");
+    }
+
+    // 4.7/G5/G6: Leitor lista a fila, OperadorCliente
+    // resolve, flag desligada responde 404 sem vazar
+    // divergência nenhuma.
+    [Fact]
+    public async Task Conciliacao_FlagDesligada_404EPapeis()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(
+                Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        (await _controller.ListarConciliacao(
+                "pendente", default))
+            .Should().BeOfType<NotFoundResult>();
+        (await _controller.ResolverConciliacao(
+                Guid.NewGuid(),
+                new ResolverConciliacaoRequest(
+                    "devolver", null, "devolvi no banco"),
+                default))
+            .Should().BeOfType<NotFoundResult>();
+
+        var listar = typeof(FinanceiroController)
+            .GetMethod(
+                nameof(FinanceiroController
+                    .ListarConciliacao))!;
+        listar.GetCustomAttributes(
+                typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single()
+            .Policy.Should().Be("Leitor");
+        var resolver = typeof(FinanceiroController)
+            .GetMethod(
+                nameof(FinanceiroController
+                    .ResolverConciliacao))!;
+        resolver.GetCustomAttributes(
+                typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>().Single()
+            .Policy.Should().Be("OperadorCliente");
+    }
+
+    // 4.7/D7: cancelar a baixa é estorno — sem papel
+    // de AdministradorCliente, nem chega ao handler.
+    [Fact]
+    public async Task ResolverConciliacao_CancelarBaixaSemAdmin_Forbid()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(
+                Vendedor, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        (await _controller.ResolverConciliacao(
+                Guid.NewGuid(),
+                new ResolverConciliacaoRequest(
+                    "cancelar_baixa", null, "baixa errada"),
+                default))
+            .Should().BeOfType<ForbidResult>();
     }
 
     private static CriarContratoRequest Requisicao() => new(

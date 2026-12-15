@@ -443,6 +443,14 @@ internal static class ServiceCollectionExtensions
         // botão "consultar agora", mesma rotina de
         // conciliação da 4.5, unidade de trabalho nova
         // por cobrança consultada.
+        // Fase 4, tarefa 4.7: tela de conciliação
+        // manual (G5/G6, ponto A6) — fila com ações e
+        // trilha, crédito que abate o próximo título
+        // na geração (manual e automática).
+        services.AddScoped<IFilaConciliacaoRepository,
+            FilaConciliacaoRepository>();
+        services.AddScoped<ListarConciliacaoHandler>();
+        services.AddScoped<ResolverConciliacaoHandler>();
         services.AddScoped<ConferenciaProvedorService>(sp =>
             new ConferenciaProvedorService(
                 sp.GetRequiredService<IContratoRepository>(),
@@ -473,7 +481,8 @@ internal static class ServiceCollectionExtensions
                 sp.GetRequiredService<IContratoRepository>(),
                 () => new UnitOfWork(
                     sp.GetRequiredService<DbConnectionFactory>()),
-                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<GeracaoAutomaticaTitulosService>>()));
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<GeracaoAutomaticaTitulosService>>(),
+                fila: sp.GetRequiredService<IFilaConciliacaoRepository>()));
         // Fase 3, tarefa 3.2: detecção automática dos estágios
         // 1 e 2. Unidade de trabalho nova por contrato, igual
         // à geração de títulos.

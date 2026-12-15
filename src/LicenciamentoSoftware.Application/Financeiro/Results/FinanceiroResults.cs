@@ -702,3 +702,55 @@ public sealed record ProvedorPixStatusResult(
     string? AmbienteAtivo,
     IReadOnlyList<CredencialAmbienteResult> Credenciais,
     DateTime? UltimoWebhookEm);
+
+/// <summary>
+/// Item da fila de conciliação manual (Fase 4, tarefa
+/// 4.7, decisões G5/G6): divergência que a baixa
+/// automática não resolveu sozinha — valor menor/maior
+/// além da tolerância de R$ 1,00, duplicado, Pix de
+/// título cancelado/renegociado/já baixado, ambiente
+/// trocado — ou o estorno já revertido automaticamente
+/// (estado revertida_automaticamente, só para o
+/// vendedor ver). AcoesPossiveis lista o que a tela
+/// pode oferecer neste item; item resolvido sai da
+/// fila de pendentes e continua no histórico com
+/// resolução, motivo e data. Dinheiro recebido nunca
+/// some da tela sem resolução registrada.
+/// </summary>
+public sealed record ItemFilaConciliacaoResult(
+    Guid Id,
+    Guid ContratoId,
+    Guid TituloId,
+    int TituloNumero,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string Motivo,
+    string Estado,
+    string Ambiente,
+    long? ValorEsperadoCentavos,
+    long? ValorPagoCentavos,
+    string? IdTransacaoProvedor,
+    DateTime CriadoEm,
+    string? Resolucao,
+    string? ResolucaoMotivo,
+    DateTime? ResolvidoEm,
+    IReadOnlyList<string> AcoesPossiveis,
+    Guid? BaixaId = null);
+
+/// <summary>
+/// Crédito registrado na resolução da fila (tarefa
+/// 4.7, ponto A6 da spec): fica no contrato e abate o
+/// próximo título quando ele nascer — não vira
+/// conta-corrente do cliente final nem saldo livre
+/// para qualquer título/contrato. Excedente acima do
+/// próximo título continua pendente no mesmo contrato
+/// para o título seguinte.
+/// </summary>
+public sealed record CreditoContratoResult(
+    Guid Id,
+    Guid ContratoId,
+    Guid FilaConciliacaoId,
+    long ValorCentavos,
+    long ValorAplicadoCentavos,
+    string Estado,
+    string? IdTransacaoProvedor);

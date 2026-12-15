@@ -285,11 +285,15 @@ public sealed class GerarProximoTituloHandler
 {
     private readonly IContratoRepository _repo;
     private readonly IUnitOfWork _uow;
+    private readonly IFilaConciliacaoRepository? _fila;
 
-    public GerarProximoTituloHandler(IContratoRepository repo, IUnitOfWork uow)
+    public GerarProximoTituloHandler(
+        IContratoRepository repo, IUnitOfWork uow,
+        IFilaConciliacaoRepository? fila = null)
     {
         _repo = repo;
         _uow = uow;
+        _fila = fila;
     }
 
     public async Task<GerarProximoTituloResult> HandleAsync(
@@ -331,6 +335,23 @@ public sealed class GerarProximoTituloHandler
 
             await GeracaoTitulos.InserirComTrilhaAsync(
                 _repo, _uow, titulos, command.IdUsuario, "manual", ct);
+
+            // Crédito da conciliação manual (tarefa 4.7,
+            // ponto A6) abate o título que acabou de
+            // nascer, na mesma transação — sem virar
+            // conta-corrente do cliente final.
+            if (_fila is not null)
+            {
+                foreach (var titulo in titulos)
+                {
+                    await CreditoContrato
+                        .AplicarPendentesAsync(
+                            _repo, _fila, _uow,
+                            command.IdCliente, contrato,
+                            titulo, command.IdUsuario,
+                            "manual", ct);
+                }
+            }
             await _uow.CommitAsync(ct);
         }
         catch (TituloJaGeradoException)

@@ -563,6 +563,69 @@ public sealed class FinanceiroApiService(HttpClient http)
             "não encontrada ou sem cobrança Pix.");
     }
 
+    /// <summary>
+    /// Fila de conciliação manual (tarefa 4.7): estado
+    /// pendente, resolvida (inclui as revertidas
+    /// automaticamente) ou todas. Null com a flag
+    /// desligada ou em falha — a tela mostra o módulo
+    /// inativo (D7). Leitor lê; resolver é ação à parte.
+    /// </summary>
+    public async Task<IReadOnlyList<ItemFilaConciliacaoResult>?>
+        ListarConciliacaoAsync(
+            string estado, CancellationToken ct = default)
+    {
+        var query = HttpUtility.ParseQueryString(string.Empty);
+        query["estado"] = estado;
+        var response = await http.GetAsync(
+            $"financeiro/conciliacao?{query}", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<List<ItemFilaConciliacaoResult>>(ct);
+    }
+
+    /// <summary>
+    /// Resolve um item da fila (tarefa 4.7) com uma das
+    /// ações possíveis dele e motivo obrigatório.
+    /// Operador/Administrador; cancelar_baixa é só do
+    /// Administrador — Leitor e Operador fora do papel
+    /// recebem o erro de papel.
+    /// </summary>
+    public async Task<(bool Sucesso,
+        ItemFilaConciliacaoResult? Item, string? Erro)>
+        ResolverConciliacaoAsync(
+            Guid id, ResolverConciliacaoRequest request,
+            CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"financeiro/conciliacao/{id}/resolver",
+            request, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var item = await response.Content
+                .ReadFromJsonAsync<ItemFilaConciliacaoResult>(
+                    ct);
+            return (true, item, null);
+        }
+        if (response.StatusCode
+            == System.Net.HttpStatusCode.Forbidden)
+            return (false, null,
+                "Seu papel não permite resolver este item " +
+                "(cancelar a baixa é só do Administrador).");
+        if (response.StatusCode
+            == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            var corpo = await response.Content
+                .ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                corpo?.Erros is { Count: > 0 }
+                    ? string.Join(" ", corpo.Erros)
+                    : "Não foi possível resolver o item.");
+        }
+        return (false, null,
+            "Módulo financeiro indisponível ou item " +
+            "de conciliação não encontrado.");
+    }
+
     // Provedor Pix (tarefa 4.2, G3/G7): só o
     // AdministradorCliente acessa; a credencial só
     // entra, nunca volta da API.
