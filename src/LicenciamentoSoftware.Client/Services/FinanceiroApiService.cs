@@ -410,6 +410,78 @@ public sealed class FinanceiroApiService(HttpClient http)
             "Módulo financeiro indisponível ou título não encontrado.");
     }
 
+    /// <summary>
+    /// PDF da fatura gerado na hora (tarefa 3.5,
+    /// F4/F6), para o vendedor enviar pelos canais
+    /// dele (ex.: WhatsApp). Leitor baixa; devolve os
+    /// bytes e o nome do arquivo, sem link público.
+    /// </summary>
+    public async Task<(bool Sucesso, byte[]? Conteudo,
+        string? NomeArquivo, string? Erro)>
+        BaixarFaturaPdfAsync(
+            Guid faturaId, CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            $"financeiro/faturas/{faturaId}/pdf", ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var conteudo = await response.Content
+                .ReadAsByteArrayAsync(ct);
+            var nome = response.Content.Headers
+                .ContentDisposition?.FileNameStar
+                ?? response.Content.Headers
+                    .ContentDisposition?.FileName?.Trim('"')
+                ?? "fatura.pdf";
+            return (true, conteudo, nome, null);
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            return (false, null, null,
+                "Seu papel não permite baixar a fatura.");
+        return (false, null, null,
+            "Módulo financeiro indisponível ou fatura não encontrada.");
+    }
+
+    /// <summary>
+    /// Reenvio manual da fatura em PDF por e-mail
+    /// (tarefa 3.5, F3/F4). Operador/Administrador;
+    /// Leitor recebe o erro de papel. Devolve o
+    /// destinatário quando envia.
+    /// </summary>
+    public async Task<(bool Sucesso, string? Destinatario,
+        string? Erro)>
+        ReenviarFaturaAsync(
+            Guid faturaId, CancellationToken ct = default)
+    {
+        var response = await http.PostAsync(
+            $"financeiro/faturas/{faturaId}/reenviar",
+            null, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var corpo = await response.Content
+                .ReadFromJsonAsync<ReenvioFaturaResponse>(ct);
+            return (true, corpo?.Destinatario, null);
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            return (false, null,
+                "Seu papel não permite reenviar a fatura.");
+        if (response.StatusCode
+            == System.Net.HttpStatusCode.UnprocessableEntity
+            || (int)response.StatusCode == 502)
+        {
+            var corpo = await response.Content
+                .ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                corpo?.Erros is { Count: > 0 }
+                    ? string.Join(" ", corpo.Erros)
+                    : "Não foi possível reenviar a fatura.");
+        }
+        return (false, null,
+            "Módulo financeiro indisponível ou fatura não encontrada.");
+    }
+
+    private sealed record ReenvioFaturaResponse(
+        string? FaturaNumero, string? Destinatario);
+
     private static async Task<(bool, ReguaContratoResult?, string?)>
         LerResultadoReguaAsync(
             HttpResponseMessage response, string erroPapel,

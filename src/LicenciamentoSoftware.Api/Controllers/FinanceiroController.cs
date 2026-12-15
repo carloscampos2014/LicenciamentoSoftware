@@ -23,8 +23,11 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// OperadorCliente; a lista de inadimplência mostra o
 /// último aviso (falha/supressão, decisão F7).
 /// Faturas (tarefa 3.4): Leitor lista/detalha, emitir a
-/// de título antigo sob demanda é do OperadorCliente;
-/// nenhum endpoint público (F4) e PDF é a tarefa 3.5.
+/// de título antigo sob demanda é do OperadorCliente.
+/// Entrega em PDF (tarefa 3.5, F4/F6): Leitor baixa o
+/// PDF gerado na hora, OperadorCliente reenvia por
+/// e-mail com o PDF anexado; nenhum endpoint público
+/// e nenhum link — o cliente final recebe o arquivo.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -58,6 +61,8 @@ public sealed class FinanceiroController : ControllerBase
     private readonly ListarFaturasHandler _listarFaturasHandler;
     private readonly BuscarFaturaHandler _buscarFaturaHandler;
     private readonly EmitirFaturaTituloHandler _emitirFaturaHandler;
+    private readonly BaixarFaturaPdfHandler _baixarFaturaPdfHandler;
+    private readonly ReenviarFaturaEmailHandler _reenviarFaturaHandler;
     private readonly ICurrentUser _currentUser;
 
     public FinanceiroController(
@@ -84,6 +89,8 @@ public sealed class FinanceiroController : ControllerBase
         ListarFaturasHandler listarFaturasHandler,
         BuscarFaturaHandler buscarFaturaHandler,
         EmitirFaturaTituloHandler emitirFaturaHandler,
+        BaixarFaturaPdfHandler baixarFaturaPdfHandler,
+        ReenviarFaturaEmailHandler reenviarFaturaHandler,
         ICurrentUser currentUser)
     {
         _statusHandler  = statusHandler;
@@ -109,6 +116,8 @@ public sealed class FinanceiroController : ControllerBase
         _listarFaturasHandler = listarFaturasHandler;
         _buscarFaturaHandler = buscarFaturaHandler;
         _emitirFaturaHandler = emitirFaturaHandler;
+        _baixarFaturaPdfHandler = baixarFaturaPdfHandler;
+        _reenviarFaturaHandler = reenviarFaturaHandler;
         _currentUser    = currentUser;
     }
 
@@ -646,6 +655,64 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             EmitirFaturaResult.Sucesso s => Ok(s.Fatura),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// PDF da fatura gerado na hora a partir da
+    /// fotografia da emissão (tarefa 3.5, decisões
+    /// F4/F6), para o vendedor enviar pelos canais
+    /// dele (ex.: WhatsApp). Leitor baixa (consulta,
+    /// D7); flag desligada ou fatura de outro
+    /// vendedor: 404, sem vazar dado. Nenhum link
+    /// público: a entrega é o arquivo.
+    /// </summary>
+    [HttpGet("faturas/{id:guid}/pdf")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> BaixarFaturaPdf(
+        Guid id, CancellationToken ct)
+    {
+        var resultado = await _baixarFaturaPdfHandler.HandleAsync(
+            _currentUser.IdCliente, _currentUser.Id, id, ct);
+        return resultado switch
+        {
+            BaixarFaturaPdfResult.Sucesso s => File(
+                s.Documento.Conteudo, "application/pdf",
+                s.Documento.NomeArquivo),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Reenvio manual da fatura em PDF por e-mail
+    /// (tarefa 3.5, decisões F3/F4), com o PDF
+    /// anexado e registro na trilha — inclusive
+    /// depois de falha ou opt-out do aviso automático
+    /// (o marco automático não repete em loop, F7).
+    /// OperadorCliente; flag desligada ou fatura de
+    /// outro vendedor: 404; sem e-mail do cliente
+    /// final: 422; falha de envio: 502 com o motivo,
+    /// já registrado na trilha.
+    /// </summary>
+    [HttpPost("faturas/{id:guid}/reenviar")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> ReenviarFatura(
+        Guid id, CancellationToken ct)
+    {
+        var resultado = await _reenviarFaturaHandler.HandleAsync(
+            _currentUser.IdCliente, _currentUser.Id, id, ct);
+        return resultado switch
+        {
+            ReenviarFaturaResult.Sucesso s => Ok(new
+            {
+                s.FaturaNumero,
+                s.Destinatario,
+            }),
+            ReenviarFaturaResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            ReenviarFaturaResult.Falhou f =>
+                StatusCode(502, new { Erros = f.Erros }),
             _ => NotFound(),
         };
     }

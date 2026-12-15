@@ -2,13 +2,14 @@
 @attribute [Authorize]
 @inject FinanceiroApiService Service
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Faturas — Financeiro</PageTitle>
 
 <div class="page-header-row">
     <div class="page-header">
         <h1>Faturas</h1>
-        <p>A fotografia de cada cobrança: número, valores e situação</p>
+        <p>A fotografia de cada cobrança: número, valores e situação — baixe o PDF ou reenvie por e-mail, sem link público</p>
     </div>
 </div>
 
@@ -24,6 +25,15 @@
         <option value="cancelada">Cancelada</option>
     </select>
 </div>
+
+@if (_mensagem is not null)
+{
+    <div class="alert alert-success">@_mensagem</div>
+}
+@if (_erroAcao is not null)
+{
+    <div class="alert alert-danger">@_erroAcao</div>
+}
 
 @if (_carregando)
 {
@@ -50,8 +60,8 @@ else
                 <div class="item-card-body">
                     <p class="item-card-title">
                         @fatura.ClienteFinalNome
-                        <span class="badge @StatusBadge(fatura.Status)">
-                            @StatusTexto(fatura.Status)
+                        <span class="badge @StatusBadge(fatura)">
+                            @StatusTexto(fatura)
                         </span>
                     </p>
                     <div class="item-card-row">
@@ -114,10 +124,22 @@ else
                             </small>
                         </div>
                     }
-                    <button class="btn btn-outline-secondary btn-sm mt-2"
-                            @onclick='() => Nav.NavigateTo($"/financeiro/contratos/{fatura.ContratoId}")'>
-                        Ver contrato
-                    </button>
+                    <div class="mt-2" style="display:flex;gap:.5rem;flex-wrap:wrap">
+                        <button class="btn btn-outline-primary btn-sm"
+                                disabled="@(_acaoEmCurso == fatura.Id)"
+                                @onclick="() => BaixarPdf(fatura)">
+                            Baixar PDF
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm"
+                                disabled="@(_acaoEmCurso == fatura.Id)"
+                                @onclick="() => Reenviar(fatura)">
+                            Reenviar por e-mail
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm"
+                                @onclick='() => Nav.NavigateTo($"/financeiro/contratos/{fatura.ContratoId}")'>
+                            Ver contrato
+                        </button>
+                    </div>
                 </div>
             </div>
         }
@@ -127,6 +149,9 @@ else
 @code {
     private bool _carregando = true;
     private string? _erro;
+    private string? _mensagem;
+    private string? _erroAcao;
+    private Guid? _acaoEmCurso;
     private string _filtro = string.Empty;
     private string _status = string.Empty;
     private List<FaturaResult> _itens = [];
@@ -162,17 +187,76 @@ else
         finally { _carregando = false; }
     }
 
-    private static string StatusTexto(string status) => status switch
+    private async Task BaixarPdf(FaturaResult fatura)
     {
-        "a_vencer" => "A vencer",
+        _acaoEmCurso = fatura.Id;
+        _mensagem = null;
+        _erroAcao = null;
+        try
+        {
+            var (sucesso, conteudo, nome, erro) =
+                await Service.BaixarFaturaPdfAsync(fatura.Id);
+            if (sucesso && conteudo is not null)
+            {
+                await JS.InvokeVoidAsync(
+                    "licenciamentoDownload.base64",
+                    nome ?? "fatura.pdf",
+                    Convert.ToBase64String(conteudo),
+                    "application/pdf");
+                _mensagem =
+                    $"PDF da fatura {fatura.Numero} baixado — " +
+                    "envie pelo seu canal (ex.: WhatsApp).";
+            }
+            else
+            {
+                _erroAcao = erro ?? "Não foi possível baixar o PDF.";
+            }
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _acaoEmCurso = null; }
+    }
+
+    private async Task Reenviar(FaturaResult fatura)
+    {
+        _acaoEmCurso = fatura.Id;
+        _mensagem = null;
+        _erroAcao = null;
+        try
+        {
+            var (sucesso, destinatario, erro) =
+                await Service.ReenviarFaturaAsync(fatura.Id);
+            if (sucesso)
+            {
+                _mensagem =
+                    $"Fatura {fatura.Numero} reenviada em PDF " +
+                    $"para {destinatario}.";
+                await Recarregar();
+            }
+            else
+            {
+                _erroAcao = erro ??
+                    "Não foi possível reenviar a fatura.";
+            }
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _acaoEmCurso = null; }
+    }
+
+    private static string StatusTexto(FaturaResult fatura) =>
+        fatura.Status switch
+    {
+        "a_vencer" => fatura.PrimeiroEnvioEm is null
+            ? "Emitida (a vencer)"
+            : "Enviada (a vencer)",
         "vencida" => "Vencida",
         "paga" => "Paga",
         "renegociada" => "Renegociada",
         "cancelada" => "Cancelada",
-        _ => status,
+        _ => fatura.Status,
     };
 
-    private static string StatusBadge(string status) => status switch
+    private static string StatusBadge(FaturaResult fatura) =>
+        fatura.Status switch
     {
         "vencida" => "bg-danger",
         "a_vencer" => "bg-warning text-dark",

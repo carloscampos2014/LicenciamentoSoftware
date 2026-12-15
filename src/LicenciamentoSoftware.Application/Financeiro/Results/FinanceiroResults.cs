@@ -606,7 +606,11 @@ public sealed record RenegociacaoRegistradaResult(
 /// número novo ligada por FaturaOrigemId e a original
 /// passa a constar renegociada, substituída pela nova
 /// (SubstituidaPorNumero, a primeira quando o acordo é
-/// parcelado). Sem PDF nem link aqui: PDF é a 3.5.
+/// parcelado). PrimeiroEnvioEm (tarefa 3.5) é o
+/// primeiro envio registrado — aviso automático ou
+/// reenvio manual — e marca a passagem de emitida
+/// para enviada sem gravar status (spec 3.5). O PDF
+/// gerado sob demanda é a entrega (F4/F6), sem link.
 /// </summary>
 public sealed record FaturaResult(
     Guid Id,
@@ -645,4 +649,5 @@ public sealed record FaturaResult(
     decimal JurosMensalPercentual,
     string Status,
     string TituloStatus,
-    DateTime EmitidoEm);
+    DateTime EmitidoEm,
+    DateTime? PrimeiroEnvioEm = null);

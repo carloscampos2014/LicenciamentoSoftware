@@ -39,10 +39,13 @@ public sealed record AvisosCobrancaResultado(
 /// do próximo estágio, em texto fixo pt-BR (ambiguidade
 /// A5), do SMTP da plataforma com nome
 /// "&lt;Vendedor&gt; via LicenseManager" e responder-para
-/// do vendedor (F3). Sem link público (F4) e sem anexo
-/// nesta tarefa: a fatura em PDF anexada é a 3.4, e o
-/// envio já nasce com a lista de anexos para ela entrar
-/// sem redesenho.
+/// do vendedor (F3). Sem link público (F4): desde a
+/// tarefa 3.5 a fatura completa vai em PDF anexado
+/// ao aviso, gerado na hora da fotografia (F6);
+/// título anterior à Fase 3 que ainda não tinha
+/// fatura ganha a dele nesta emissão, uma a uma no
+/// marco devido — nunca retroativo em massa, e
+/// nunca aviso sem a fatura anexada.
 ///
 /// Aviso prévio em dia útil (F7, leitura fechada da
 /// issue #292): o marco "tolerancia" é tentado no último
@@ -83,11 +86,10 @@ public sealed class AvisosCobrancaService
 {
     private readonly IContratoRepository _repo;
     private readonly IEmailService _email;
+    private readonly IGeradorFaturaPdf _geradorPdf;
     private readonly Func<IUnitOfWork> _uowFactory;
     private readonly ILogger<AvisosCobrancaService> _logger;
     private readonly int _tamanhoLote;
-
-    private static readonly AnexoEmail[] SemAnexos = [];
 
     private static readonly Action<ILogger, Guid, string, Exception?> _logFalhaContrato =
         LoggerMessage.Define<Guid, string>(LogLevel.Error,
@@ -102,6 +104,7 @@ public sealed class AvisosCobrancaService
     public AvisosCobrancaService(
         IContratoRepository repo,
         IEmailService email,
+        IGeradorFaturaPdf geradorPdf,
         Func<IUnitOfWork> uowFactory,
         ILogger<AvisosCobrancaService> logger,
         int tamanhoLote = 100)
@@ -111,6 +114,7 @@ public sealed class AvisosCobrancaService
                 nameof(tamanhoLote), "Lote deve ter ao menos 1 contrato.");
         _repo = repo;
         _email = email;
+        _geradorPdf = geradorPdf;
         _uowFactory = uowFactory;
         _logger = logger;
         _tamanhoLote = tamanhoLote;
@@ -332,6 +336,7 @@ public sealed class AvisosCobrancaService
 
             string resultado;
             string? motivo = null;
+            FaturaResult? fatura = null;
             if (envio.AvisosOptOut)
             {
                 resultado = "suprimido";
@@ -348,10 +353,33 @@ public sealed class AvisosCobrancaService
             {
                 try
                 {
+                    // Fatura do título na mesma transação
+                    // do aviso (3.5/F4): título novo já
+                    // tem a dele (3.4); título anterior à
+                    // Fase 3 ganha a dele aqui, uma a uma
+                    // no marco devido. Sem fatura, o
+                    // aviso não sai pelado: falha
+                    // registrada, sem loop (F7).
+                    fatura = await _repo.EmitirFaturaAsync(
+                        uow.Connection, uow.Transaction,
+                        titulo.Id, null, "automática", ct);
+                    if (fatura is null)
+                    {
+                        throw new InvalidOperationException(
+                            "Fatura do título não encontrada " +
+                            "para anexar ao aviso.");
+                    }
+                    var documento = _geradorPdf.Gerar(
+                        fatura, referencia);
                     await _email.EnviarCobrancaAsync(
                         MontarEmail(
                             dados, envio, titulo, marco,
-                            composicao, destinatario),
+                            composicao, destinatario,
+                            fatura,
+                            [new AnexoEmail(
+                                documento.NomeArquivo,
+                                "application/pdf",
+                                documento.Conteudo)]),
                         ct);
                     resultado = "enviado";
                 }
@@ -398,6 +426,9 @@ public sealed class AvisosCobrancaService
                 DataReferencia = FormatarData(referencia),
                 ProximoEstagio = marco.ProximoEstagio,
                 ProximoMarcoEm = FormatarData(marco.ProximoMarcoEm),
+                FaturaId = fatura?.Id,
+                FaturaNumero = fatura?.Numero,
+                AnexoPdf = resultado == "enviado",
             });
             var descricao = resultado switch
             {
@@ -447,8 +478,8 @@ public sealed class AvisosCobrancaService
     /// composição aberta quando vencido), vencimento,
     /// data exata do próximo estágio e, nos marcos de
     /// atraso, as datas da restrição e da suspensão.
-    /// Anexos vazios nesta tarefa — a fatura em PDF entra
-    /// aqui na 3.4 (F4), sem link público.
+    /// A fatura completa vai em PDF anexado (tarefa
+    /// 3.5, decisão F4), sem link público e sem login.
     /// </summary>
     internal static EmailCobranca MontarEmail(
         DadosReguaContratoResult dados,
@@ -456,7 +487,9 @@ public sealed class AvisosCobrancaService
         TituloAbertoRegua titulo,
         MarcoAviso marco,
         ComposicaoDevido composicao,
-        string destinatario)
+        string destinatario,
+        FaturaResult fatura,
+        IReadOnlyList<AnexoEmail> anexos)
     {
         var vencimento = FormatarDataBr(titulo.Vencimento);
         var valor = FormatarReais(composicao.TotalDevidoCentavos);
@@ -536,6 +569,9 @@ public sealed class AvisosCobrancaService
             $"{FormatarPercentual(dados.MultaPercentual)} e juros " +
             $"de {FormatarPercentual(dados.JurosMensalPercentual)} " +
             "ao mês sobre o saldo, conforme o contrato.</p>" +
+            $"<p>A fatura {fatura.Numero} segue anexada " +
+            "em PDF, completa, sem precisar de conta " +
+            "ou login.</p>" +
             "<p>Se o pagamento já foi feito, desconsidere este " +
             "aviso. Para falar com quem cobra, responda este " +
             $"e-mail: ele chega para {vendedor}.</p>" +
@@ -547,7 +583,7 @@ public sealed class AvisosCobrancaService
             corpo,
             $"{envio.VendedorNome} via LicenseManager",
             envio.VendedorEmail,
-            SemAnexos);
+            anexos);
     }
 
     private static string NomeEstagio(int estagio) => estagio switch

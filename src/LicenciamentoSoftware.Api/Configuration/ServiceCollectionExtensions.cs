@@ -20,6 +20,7 @@ using LicenciamentoSoftware.Application.Usuario.Handlers;
 using LicenciamentoSoftware.Infrastructure.Email;
 using LicenciamentoSoftware.Infrastructure.Identity;
 using LicenciamentoSoftware.Infrastructure.Jobs;
+using LicenciamentoSoftware.Infrastructure.Pdf;
 using LicenciamentoSoftware.Infrastructure.Persistence;
 using LicenciamentoSoftware.Infrastructure.Persistence.Repositories;
 using Hangfire;
@@ -368,6 +369,13 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<ListarFaturasHandler>();
         services.AddScoped<BuscarFaturaHandler>();
         services.AddScoped<EmitirFaturaTituloHandler>();
+        // Fase 3, tarefa 3.5: entrega da fatura em PDF
+        // (anexo do aviso, download e reenvio manual),
+        // gerado na hora sem arquivo guardado (F4/F6).
+        services.AddSingleton<IGeradorFaturaPdf,
+            PdfSharpFaturaPdfGerador>();
+        services.AddScoped<BaixarFaturaPdfHandler>();
+        services.AddScoped<ReenviarFaturaEmailHandler>();
         // Fase 3, tarefa 3.1: geração automática do próximo
         // título. Unidade de trabalho nova por contrato, para
         // cada um gravar (ou falhar) isolado no lote do job.
@@ -393,6 +401,7 @@ internal static class ServiceCollectionExtensions
             new AvisosCobrancaService(
                 sp.GetRequiredService<IContratoRepository>(),
                 sp.GetRequiredService<IEmailService>(),
+                sp.GetRequiredService<IGeradorFaturaPdf>(),
                 () => new UnitOfWork(
                     sp.GetRequiredService<DbConnectionFactory>()),
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AvisosCobrancaService>>()));

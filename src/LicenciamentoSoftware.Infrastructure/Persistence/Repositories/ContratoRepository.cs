@@ -107,7 +107,22 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         + "       f.juros_mensal_percentual AS \"JurosMensalPercentual\",\n"
         + "       " + SqlStatusFatura("f") + " AS \"Status\",\n"
         + "       t.status AS \"TituloStatus\",\n"
-        + "       f.emitido_em AS \"EmitidoEm\"\n"
+        + "       f.emitido_em AS \"EmitidoEm\",\n"
+        // Primeiro envio registrado (tarefa 3.5):
+        // aviso automático enviado ou reenvio manual
+        // com sucesso na trilha — marca emitida →
+        // enviada sem gravar status (spec 3.5).
+        + "       (SELECT MIN(envio.criado_em) FROM (\n"
+        + "            SELECT ac.criado_em FROM aviso_cobranca ac\n"
+        + "            WHERE ac.titulo_id = f.titulo_id\n"
+        + "              AND ac.resultado = 'enviado'\n"
+        + "            UNION ALL\n"
+        + "            SELECT et.criado_em FROM evento_trilha et\n"
+        + "            WHERE et.titulo_id = f.titulo_id\n"
+        + "              AND et.tipo_evento = 'fatura_reenviada'\n"
+        + "              AND et.dados_depois ->> 'Resultado'\n"
+        + "                  = 'enviado') envio)\n"
+        + "           AS \"PrimeiroEnvioEm\"\n"
         + "FROM fatura f\n"
         + "JOIN titulo t ON t.id = f.titulo_id\n"
         + "JOIN contrato c ON c.id = f.contrato_id\n"

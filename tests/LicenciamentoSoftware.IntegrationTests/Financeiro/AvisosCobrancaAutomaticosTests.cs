@@ -6,6 +6,7 @@ using LicenciamentoSoftware.Application.Financeiro.Handlers;
 using LicenciamentoSoftware.Application.Financeiro.Results;
 using LicenciamentoSoftware.Infrastructure.Persistence;
 using LicenciamentoSoftware.Infrastructure.Persistence.Repositories;
+using LicenciamentoSoftware.Infrastructure.Pdf;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
@@ -84,8 +85,9 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
     // vencimento e data exata do próximo estágio; rodar
     // o job duas vezes no mesmo marco não duplica e-mail
     // nem registro. Remetente "Vendedor via
-    // LicenseManager", responder-para do vendedor, sem
-    // anexo nesta tarefa (PDF é a 3.4) e sem link.
+    // LicenseManager", responder-para do vendedor, com
+    // a fatura em PDF anexada desde a tarefa 3.5 (F4)
+    // e sem link público.
     [Fact]
     public async Task T331_SequenciaCompletaNosMarcosSemDuplicar()
     {
@@ -132,7 +134,18 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
             email.NomeRemetente.Should()
                 .Be("Vendedor Teste via LicenseManager");
             email.ResponderPara.Should().Be(emailVendedor);
-            email.Anexos.Should().BeEmpty();
+            // 3.5/F4: fatura completa em PDF anexado,
+            // gerado na hora (F6), sem link público.
+            var anexo = email.Anexos.Should()
+                .ContainSingle().Subject;
+            anexo.ContentType.Should().Be("application/pdf");
+            anexo.NomeArquivo.Should().StartWith("fatura-")
+                .And.EndWith(".pdf");
+            anexo.Conteudo.Length.Should().BeGreaterThan(1_000);
+            System.Text.Encoding.ASCII.GetString(
+                    anexo.Conteudo.Span[..4])
+                .Should().Be("%PDF");
+            email.CorpoHtml.Should().Contain("anexada em PDF");
             email.CorpoHtml.Should().Contain("10/03/2025");
             email.CorpoHtml.Should().NotContain("http");
         });
@@ -474,6 +487,7 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
         var servico = new AvisosCobrancaService(
             new ContratoRepository(factory),
             falso,
+            new PdfSharpFaturaPdfGerador(),
             () => new UnitOfWork(factory),
             NullLogger<AvisosCobrancaService>.Instance,
             tamanhoLote);

@@ -25,6 +25,12 @@
     <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.25.0" />
     <PackageReference Include="Npgsql" Version="9.0.3" />
     <PackageReference Include="Otp.NET" Version="1.4.1" />
+    <!-- PDF da fatura (Fase 3, tarefa 3.5, F6): PDFsharp
+         6.2.4 é a última linha MIT; a 6.5+ mudou para
+         AGPL ou licença comercial — não subir a versão
+         sem revisão de licença. Gerenciado, sem
+         dependência nativa (VM de 951 MB). -->
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
   </ItemGroup>
 
