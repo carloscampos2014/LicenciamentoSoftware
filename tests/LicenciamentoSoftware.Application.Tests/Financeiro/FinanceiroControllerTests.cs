@@ -24,6 +24,12 @@ public class FinanceiroControllerTests
     private readonly IEmailService _email =
         Substitute.For<IEmailService>();
     private readonly IClock _clock = Substitute.For<IClock>();
+    private readonly ICredencialProvedorRepository _credenciais =
+        Substitute.For<ICredencialProvedorRepository>();
+    private readonly IProtetorCredencialProvedor _protetor =
+        Substitute.For<IProtetorCredencialProvedor>();
+    private readonly IProvedorPix _provedor =
+        Substitute.For<IProvedorPix>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly FinanceiroController _controller;
 
@@ -64,6 +70,17 @@ public class FinanceiroControllerTests
                 _repo, _uow, _geradorPdf, _email, _clock),
             new RegistrarReferenciaFiscalFaturaHandler(
                 _repo, _uow),
+            new ObterProvedorPixHandler(_repo, _credenciais),
+            new SalvarCredencialProvedorHandler(
+                _repo, _credenciais, _protetor, _provedor,
+                _uow),
+            new RemoverCredencialProvedorHandler(
+                _repo, _credenciais, _uow),
+            new TestarCredencialProvedorHandler(
+                _repo, _credenciais, _protetor, _provedor,
+                _uow),
+            new TrocarAmbienteProvedorHandler(
+                _repo, _credenciais, _uow),
             _currentUser);
     }
 
@@ -453,6 +470,30 @@ public class FinanceiroControllerTests
         referenciaFiscal.Policy.Should()
             .Be("OperadorCliente");
 
+        // 4.2/G3: provedor Pix é só do
+        // AdministradorCliente — Operador e Leitor nem
+        // veem o estado da credencial.
+        foreach (var metodo in new[]
+        {
+            nameof(FinanceiroController.ProvedorPix),
+            nameof(FinanceiroController
+                .SalvarCredencialProvedor),
+            nameof(FinanceiroController
+                .RemoverCredencialProvedor),
+            nameof(FinanceiroController
+                .TestarCredencialProvedor),
+            nameof(FinanceiroController
+                .TrocarAmbienteProvedor),
+        })
+        {
+            typeof(FinanceiroController)
+                .GetMethod(metodo)!
+                .GetCustomAttributes(
+                    typeof(AuthorizeAttribute), inherit: false)
+                .Cast<AuthorizeAttribute>().Single()
+                .Policy.Should().Be("AdministradorCliente");
+        }
+
         typeof(FinanceiroController)
             .GetMethods()
             .SelectMany(m => m.GetCustomAttributes(
@@ -462,6 +503,99 @@ public class FinanceiroControllerTests
             .GetCustomAttributes(
                 typeof(AllowAnonymousAttribute), inherit: false)
             .Should().BeEmpty();
+    }
+
+    // 4.2/G3: flag desligada, o provedor Pix responde
+    // 404 sem vazar estado; ambiente fora de
+    // teste/producao é 422.
+    [Fact]
+    public async Task ProvedorPix_FlagDesligada_404()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(
+                Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        (await _controller.ProvedorPix(default))
+            .Should().BeOfType<NotFoundResult>();
+        (await _controller.SalvarCredencialProvedor(
+                "teste",
+                new SalvarCredencialProvedorRequest(
+                    "token-falso", "segredo-falso"),
+                default))
+            .Should().BeOfType<NotFoundResult>();
+        (await _controller.TrocarAmbienteProvedor(
+                new TrocarAmbienteProvedorRequest("producao"),
+                default))
+            .Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task ProvedorPix_AmbienteInvalido_422()
+    {
+        (await _controller.SalvarCredencialProvedor(
+                "homologacao",
+                new SalvarCredencialProvedorRequest(
+                    "token-falso", "segredo-falso"),
+                default))
+            .Should().BeOfType<UnprocessableEntityObjectResult>();
+        (await _controller.TrocarAmbienteProvedor(
+                new TrocarAmbienteProvedorRequest("homologacao"),
+                default))
+            .Should().BeOfType<UnprocessableEntityObjectResult>();
+    }
+
+    // 4.2/G3 (critério da issue #297): salvar devolve
+    // só estado + resultado do teste — nem token nem
+    // segredo aparecem na resposta serializada.
+    [Fact]
+    public async Task SalvarCredencial_RespostaSemValor()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(
+                Vendedor, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _provedor.TestarConexaoAsync(
+                Arg.Any<CredencialProvedor>(),
+                Arg.Any<CancellationToken>())
+            .Returns(ResultadoProvedor.Ok(true));
+        _protetor.Proteger(Arg.Any<string>())
+            .Returns("protegido");
+        _credenciais.Provedor.Returns("mercado_pago");
+        _credenciais.ObterStatusAsync(
+                Vendedor, Arg.Any<CancellationToken>())
+            .Returns(new ProvedorPixStatusResult(
+                "mercado_pago", null,
+                [
+                    new CredencialAmbienteResult(
+                        "teste", true,
+                        new DateTime(2025, 1, 1), null,
+                        new DateTime(2025, 1, 1)),
+                    new CredencialAmbienteResult(
+                        "producao", false, null, null, null),
+                ],
+                null));
+        _controller.ControllerContext =
+            new ControllerContext
+            {
+                HttpContext =
+                    new Microsoft.AspNetCore.Http
+                        .DefaultHttpContext(),
+            };
+
+        var resultado = await _controller
+            .SalvarCredencialProvedor(
+                "teste",
+                new SalvarCredencialProvedorRequest(
+                    "token-falso-secreto",
+                    "segredo-falso-secreto"),
+                default);
+
+        var ok = resultado.Should()
+            .BeOfType<OkObjectResult>().Subject;
+        var json = System.Text.Json.JsonSerializer
+            .Serialize(ok.Value);
+        json.Should().NotContain("token-falso-secreto");
+        json.Should().NotContain("segredo-falso-secreto");
+        json.Should().NotContain("protegido");
     }
 
     private static CriarContratoRequest Requisicao() => new(

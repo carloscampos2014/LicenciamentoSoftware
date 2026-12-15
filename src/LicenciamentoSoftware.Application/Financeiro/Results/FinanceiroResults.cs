@@ -658,3 +658,31 @@ public sealed record FaturaResult(
     string? ReferenciaFiscalTipo = null,
     string? ReferenciaFiscalNumero = null,
     DateTime? ReferenciaFiscalAtualizadaEm = null);
+
+/// <summary>
+/// Estado da credencial de um ambiente para a tela
+/// Provedor Pix (Fase 4, tarefa 4.2, decisões G3/G7):
+/// só estado e datas — o valor do token e do segredo
+/// nunca sai do banco, nem para o Administrador que
+/// cadastrou.
+/// </summary>
+public sealed record CredencialAmbienteResult(
+    string Ambiente,
+    bool Configurada,
+    DateTime? CadastradaEm,
+    DateTime? AtualizadaEm,
+    DateTime? ConexaoTestadaEm);
+
+/// <summary>
+/// Estado do provedor Pix do vendedor: ambiente ativo
+/// (um só, G7; nulo = nunca configurou — fatura sai
+/// sem Pix e a baixa é manual), credencial de cada
+/// ambiente e último webhook recebido (quem grava é
+/// o endpoint da tarefa 4.4; a tela já mostra para o
+/// erro de URL no painel do provedor aparecer, A4).
+/// </summary>
+public sealed record ProvedorPixStatusResult(
+    string Provedor,
+    string? AmbienteAtivo,
+    IReadOnlyList<CredencialAmbienteResult> Credenciais,
+    DateTime? UltimoWebhookEm);
