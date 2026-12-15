@@ -507,8 +507,9 @@ public class FaturaTituloTests : IDisposable
     }
 
     // V023: tabela, unicidades, imutabilidade e trilha —
-    // sem coluna de Pix, token de link ou referência
-    // fiscal (Fase 4, F4 e tarefa 3.6).
+    // sem coluna de Pix nem token de link (Fase 4 e
+    // F4). A referência fiscal entrou na V025 (tarefa
+    // 3.6), como único campo editável da fatura.
     [Fact]
     public void V023_TabelaUnicidadesImutabilidadeESemPixNemLink()
     {
@@ -521,8 +522,10 @@ public class FaturaTituloTests : IDisposable
              "emissor_documento", "multa_percentual"]);
         colunas.Should().NotContain(c =>
             c.Contains("pix", StringComparison.Ordinal)
-            || c.Contains("token", StringComparison.Ordinal)
-            || c.Contains("fiscal", StringComparison.Ordinal));
+            || c.Contains("token", StringComparison.Ordinal));
+        colunas.Should().Contain(
+            ["referencia_fiscal_tipo",
+             "referencia_fiscal_numero"]);
 
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
         var contratoId = Guid.NewGuid();
