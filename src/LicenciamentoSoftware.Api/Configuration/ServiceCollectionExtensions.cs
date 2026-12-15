@@ -407,6 +407,22 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<RemoverCredencialProvedorHandler>();
         services.AddScoped<TestarCredencialProvedorHandler>();
         services.AddScoped<TrocarAmbienteProvedorHandler>();
+        // Fase 4, tarefa 4.3: cobrança Pix ao gerar a
+        // fatura (G1/G2/G7) — passo separado e
+        // repetível, com unidade de trabalho nova por
+        // gravação (linha pendente, conclusão, trilha).
+        services.AddScoped<ICobrancaPixRepository,
+            CobrancaPixRepository>();
+        services.AddScoped<CobrancaPixService>(sp =>
+            new CobrancaPixService(
+                sp.GetRequiredService<IContratoRepository>(),
+                sp.GetRequiredService<ICredencialProvedorRepository>(),
+                sp.GetRequiredService<ICobrancaPixRepository>(),
+                sp.GetRequiredService<IProtetorCredencialProvedor>(),
+                sp.GetRequiredService<IProvedorPix>(),
+                () => new UnitOfWork(
+                    sp.GetRequiredService<DbConnectionFactory>()),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CobrancaPixService>>()));
         // Fase 3, tarefa 3.1: geração automática do próximo
         // título. Unidade de trabalho nova por contrato, para
         // cada um gravar (ou falhar) isolado no lote do job.
@@ -435,7 +451,8 @@ internal static class ServiceCollectionExtensions
                 sp.GetRequiredService<IGeradorFaturaPdf>(),
                 () => new UnitOfWork(
                     sp.GetRequiredService<DbConnectionFactory>()),
-                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AvisosCobrancaService>>()));
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AvisosCobrancaService>>(),
+                cobrancasPix: sp.GetRequiredService<CobrancaPixService>()));
         // Aplicacao
         services.AddScoped<CriarAplicacaoHandler>();
         services.AddScoped<AtualizarAplicacaoHandler>();
@@ -707,6 +724,10 @@ internal static class ServiceCollectionExtensions
         // Fase 3, tarefa 3.3 — job diário dos avisos
         // automáticos de cobrança nos marcos (F1/F3/F7).
         services.AddScoped<EnviarAvisosCobrancaJob>();
+        // Fase 4, tarefa 4.3 — job diário das cobranças
+        // Pix: cria a que falta, tenta de novo a que
+        // falhou e expira/cancela a pendente (G1/G2).
+        services.AddScoped<CriarCobrancasPixJob>();
 
         // Hangfire — storage PostgreSQL (mesma connection string da app)
         var connectionString = configuration.GetConnectionString("DefaultConnection")!;

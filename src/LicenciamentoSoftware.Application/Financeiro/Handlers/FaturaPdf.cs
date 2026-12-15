@@ -25,7 +25,32 @@ public sealed record FaturaPdfLinha(
 public sealed record FaturaPdfDocumento(
     string NomeArquivo,
     byte[] Conteudo,
-    IReadOnlyList<FaturaPdfLinha> Linhas);
+    IReadOnlyList<FaturaPdfLinha> Linhas,
+    // True só quando o PDF desenhou a imagem do QR
+    // pagável (Fase 4, tarefa 4.3): o teste afirma
+    // sobre ele sem extrair imagem do PDF.
+    bool TemQrCodePix = false);
+
+/// <summary>
+/// Estado do Pix da fatura no momento da geração do
+/// PDF (Fase 4, tarefa 4.3, decisões G1/G2): pagável
+/// com copia-e-cola e validade até o vencimento;
+/// expirado no vencimento, com o total atualizado
+/// com encargos e acerto manual; cancelado/não
+/// pagável (título pago, cancelado ou renegociado);
+/// ou indisponível (sem credencial ativa ou provedor
+/// falhou — fatura e aviso saem sem Pix, G2). Quem
+/// monta é o CobrancaPixService, já sincronizado com
+/// o título; o PDF nunca mostra QR morto como se
+/// fosse pagável.
+/// </summary>
+public sealed record FaturaPdfPix(
+    string Estado,
+    string? CopiaECola = null,
+    long? ValorCentavos = null,
+    DateTime? ValidadeAte = null,
+    long? TotalAtualizadoCentavos = null,
+    string? Ambiente = null);
 
 /// <summary>
 /// Porta de geração do PDF da fatura. A implementação
@@ -37,6 +62,18 @@ public interface IGeradorFaturaPdf
 {
     FaturaPdfDocumento Gerar(
         FaturaResult fatura, DateTime geradoEm);
+
+    /// <summary>
+    /// Gera com o estado do Pix já sincronizado
+    /// (tarefa 4.3): QR e copia-e-cola só enquanto
+    /// pagável; expirado/cancelado/indisponível sem
+    /// QR. A padrão cai na geração sem Pix para
+    /// dublês de teste antigos; produção sobrescreve.
+    /// </summary>
+    FaturaPdfDocumento Gerar(
+        FaturaResult fatura, DateTime geradoEm,
+        FaturaPdfPix? pix) =>
+        Gerar(fatura, geradoEm);
 }
 
 /// <summary>
@@ -56,8 +93,11 @@ public interface IGeradorFaturaPdf
 /// com saldo restante na baixa parcial; fatura
 /// renegociada/cancelada avisa para não pagar e aponta
 /// a substituta, nunca um valor errado como devido.
-/// Espaço do Pix reservado no desenho (QR e
-/// copia-e-cola entram dentro do PDF na Fase 4).
+/// O espaço do Pix (Fase 4, tarefa 4.3) traz QR e
+/// copia-e-cola só enquanto a cobrança está válida
+/// (até o vencimento, G1); depois, mostra o Pix
+/// expirado, o total atualizado com encargos e o
+/// acerto manual — nunca QR morto como pagável.
 /// </summary>
 public static class FaturaPdfConteudo
 {
@@ -86,7 +126,8 @@ public static class FaturaPdfConteudo
         };
 
     public static IReadOnlyList<FaturaPdfLinha> MontarLinhas(
-        FaturaResult fatura, DateTime geradoEm)
+        FaturaResult fatura, DateTime geradoEm,
+        FaturaPdfPix? pix = null)
     {
         var linhas = new List<FaturaPdfLinha>
         {
@@ -239,11 +280,7 @@ public static class FaturaPdfConteudo
 
         linhas.Add(new FaturaPdfLinha(
             "Pagamento", 12, Negrito: true, EspacoAntes: 12));
-        // Espaço reservado ao Pix da Fase 4 (QR Code e
-        // copia-e-cola dentro do PDF, decisão F4): nesta
-        // fase o campo existe no desenho, sem integração.
-        linhas.Add(new FaturaPdfLinha(
-            "Pix (QR Code e copia e cola): em breve."));
+        AdicionarLinhasPix(linhas, fatura, geradoEm, pix);
         linhas.Add(new FaturaPdfLinha(
             "Em caso de dúvida sobre esta cobrança, fale " +
             "com o emissor pelos contatos acima."));
@@ -258,6 +295,147 @@ public static class FaturaPdfConteudo
             8.5, EspacoAntes: 16));
 
         return linhas;
+    }
+
+    /// <summary>
+    /// Linhas do Pix (tarefa 4.3, G1/G2). Pagável só
+    /// com copia-e-cola, fatura a vencer e geração até
+    /// o vencimento — qualquer outra combinação cai no
+    /// estado não pagável, sem QR nem copia-e-cola,
+    /// mesmo se quem chamou passou a cobrança antiga.
+    /// Sem estado informado (geração direta antiga), o
+    /// derivado da fatura manda: vencida mostra o Pix
+    /// expirado com o total atualizado calculado do
+    /// saldo e da regra declarada; paga/cancelada/
+    /// renegociada, não pagável; a vencer, indisponível
+    /// (sem credencial, a fatura sai sem Pix — G2).
+    /// </summary>
+    private static void AdicionarLinhasPix(
+        List<FaturaPdfLinha> linhas, FaturaResult fatura,
+        DateTime geradoEm, FaturaPdfPix? pix)
+    {
+        // A trava é a data da geração contra o
+        // vencimento, não o status derivado na leitura
+        // (que usa o "hoje" do banco): PDF gerado até
+        // o vencimento é pagável, depois nunca (G1).
+        var pagavel = pix is { Estado: "pagavel" }
+            && !string.IsNullOrWhiteSpace(pix.CopiaECola)
+            && fatura.Status is not ("paga" or "cancelada"
+                or "renegociada")
+            && geradoEm.Date <= fatura.Vencimento.Date;
+        if (pagavel)
+        {
+            linhas.Add(new FaturaPdfLinha(
+                "Pix (QR Code): pague pelo QR abaixo ou " +
+                "pelo copia e cola, na conta do emissor — " +
+                "o dinheiro não passa pela plataforma.",
+                10.5, Negrito: true));
+            if (pix!.ValorCentavos is { } valorPix)
+            {
+                linhas.Add(new FaturaPdfLinha(
+                    "Valor do Pix: " +
+                    AvisosCobrancaService.FormatarReais(
+                        valorPix),
+                    11, Negrito: true));
+            }
+            linhas.Add(new FaturaPdfLinha(
+                "Pix copia e cola:", 10.5, Negrito: true));
+            linhas.Add(new FaturaPdfLinha(
+                pix!.CopiaECola!, 8.5));
+            linhas.Add(new FaturaPdfLinha(
+                "Pix válido até o fim de " +
+                FormatarData(fatura.Vencimento) +
+                " (vencimento, America/Sao_Paulo). Depois " +
+                "do vencimento o Pix expira e o acerto é " +
+                "manual com o emissor, com os encargos " +
+                "acima."));
+            if (pix!.Ambiente == "teste")
+            {
+                linhas.Add(new FaturaPdfLinha(
+                    "Ambiente de teste do provedor: esta " +
+                    "cobrança não recebe dinheiro de " +
+                    "verdade."));
+            }
+            return;
+        }
+
+        if (fatura.Status == "paga")
+        {
+            linhas.Add(new FaturaPdfLinha(
+                "Pix: não pagável — cobrança já quitada, " +
+                "nenhum valor em aberto nesta fatura."));
+            return;
+        }
+        if (fatura.Status is "cancelada" or "renegociada")
+        {
+            linhas.Add(new FaturaPdfLinha(
+                "Pix: não pagável — fatura " +
+                fatura.Status +
+                "; não pague por QR antigo."));
+            return;
+        }
+        if (geradoEm.Date > fatura.Vencimento.Date
+            || pix?.Estado == "expirada")
+        {
+            var total = pix?.TotalAtualizadoCentavos
+                ?? TotalAtualizado(fatura, geradoEm);
+            linhas.Add(new FaturaPdfLinha(
+                "Pix expirado no vencimento (" +
+                FormatarData(fatura.Vencimento) +
+                ") — não pague por QR antigo.",
+                10.5, Negrito: true));
+            linhas.Add(new FaturaPdfLinha(
+                "Total atualizado com encargos em " +
+                FormatarData(geradoEm) + ": " +
+                AvisosCobrancaService.FormatarReais(total) +
+                " (saldo de " +
+                AvisosCobrancaService.FormatarReais(
+                    Math.Max(fatura.SaldoCentavos, 0)) +
+                " + multa e juros da regra acima).",
+                11, Negrito: true));
+            linhas.Add(new FaturaPdfLinha(
+                "Acerto manual com o emissor: combine o " +
+                "pagamento do total atualizado pelos " +
+                "contatos acima — depois do vencimento " +
+                "não há Pix nem reemissão."));
+            return;
+        }
+        if (pix?.Estado == "cancelada")
+        {
+            linhas.Add(new FaturaPdfLinha(
+                "Pix: não pagável — cobrança cancelada; " +
+                "acerto manual com o emissor."));
+            return;
+        }
+
+        linhas.Add(new FaturaPdfLinha(
+            "Pix: não disponível nesta fatura; acerto " +
+            "manual com o emissor pelos contatos acima."));
+    }
+
+    /// <summary>
+    /// Total atualizado de reserva, quando quem gerou
+    /// não trouxe a composição exata dos lançamentos:
+    /// saldo de principal + multa uma vez + juros pro
+    /// rata (mês de 30 dias, decisão E3) sobre o
+    /// saldo, com a regra declarada na fatura.
+    /// </summary>
+    private static long TotalAtualizado(
+        FaturaResult fatura, DateTime geradoEm)
+    {
+        var saldo = Math.Max(fatura.SaldoCentavos, 0);
+        var dias = Math.Max(
+            (geradoEm.Date - fatura.Vencimento.Date).Days, 0);
+        if (dias == 0 || saldo == 0)
+            return saldo;
+        var multa = (long)Math.Round(
+            saldo * fatura.MultaPercentual / 100m,
+            MidpointRounding.AwayFromZero);
+        var juros = (long)Math.Round(
+            saldo * fatura.JurosMensalPercentual / 100m
+                * dias / 30m,
+            MidpointRounding.AwayFromZero);
+        return saldo + multa + juros;
     }
 
     private static string FormatarPercentual(decimal percentual) =>

@@ -210,6 +210,20 @@ internal static class WebApplicationExtensions
                     "America/Sao_Paulo"),
             });
 
+        // Fase 4, tarefa 4.3: cobranças Pix diárias em
+        // America/Sao_Paulo, depois da geração de
+        // títulos (3.1) e antes dos avisos (3.3) — o
+        // aviso do dia já leva o QR no PDF (G2).
+        RecurringJob.AddOrUpdate(
+            "criar-cobrancas-pix",
+            (CriarCobrancasPixJob job) => job.ExecuteAsync(CancellationToken.None),
+            cfg["HangfireSettings:CronCobrancasPix"] ?? "40 0 * * *",
+            new RecurringJobOptions
+            {
+                TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+                    "America/Sao_Paulo"),
+            });
+
         // Fase 3, tarefa 3.3: avisos automáticos de
         // cobrança nos marcos, diária de madrugada em
         // America/Sao_Paulo, depois da geração de títulos

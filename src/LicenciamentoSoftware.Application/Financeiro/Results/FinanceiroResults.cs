@@ -657,7 +657,17 @@ public sealed record FaturaResult(
     // inventado. É o único campo que muda na fatura.
     string? ReferenciaFiscalTipo = null,
     string? ReferenciaFiscalNumero = null,
-    DateTime? ReferenciaFiscalAtualizadaEm = null);
+    DateTime? ReferenciaFiscalAtualizadaEm = null,
+    // Cobrança Pix da fatura (Fase 4, tarefa 4.3):
+    // estado, ambiente, valor, validade e última
+    // falha, para a tela mostrar — sem copia-e-cola
+    // nem credencial. Nulos = sem cobrança (sem
+    // credencial ativa, fatura sai sem Pix, G2).
+    string? PixEstado = null,
+    string? PixAmbiente = null,
+    long? PixValorCentavos = null,
+    DateTime? PixValidadeAte = null,
+    string? PixUltimoErro = null);
 
 /// <summary>
 /// Estado da credencial de um ambiente para a tela

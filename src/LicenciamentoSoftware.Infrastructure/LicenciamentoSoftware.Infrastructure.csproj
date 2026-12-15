@@ -31,6 +31,14 @@
          sem revisão de licença. Gerenciado, sem
          dependência nativa (VM de 951 MB). -->
     <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <!-- QR Code do Pix no PDF (Fase 4, tarefa 4.3, A3):
+         QRCoder 1.9.0, licença MIT verificada na página
+         do pacote no NuGet em 15/12/2026; versão fixada
+         com o mesmo cuidado do PDFsharp — não subir sem
+         revisão de licença. Renderizador PngByteQRCode:
+         C# puro, sem System.Drawing nem dependência
+         nativa (VM de 951 MB). -->
+    <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
   </ItemGroup>
 
