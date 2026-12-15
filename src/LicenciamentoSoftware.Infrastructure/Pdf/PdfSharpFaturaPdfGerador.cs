@@ -33,11 +33,13 @@ namespace LicenciamentoSoftware.Infrastructure.Pdf;
 ///
 /// QR do Pix (Fase 4, tarefa 4.3): QRCoder 1.9.0
 /// (licença MIT, versão fixada no csproj com o mesmo
-/// cuidado do PDFsharp), renderizador PngByteQRCode
-/// — C# puro, sem System.Drawing, roda no Linux da
-/// VM. A imagem nasce da string EMV copia-e-cola já
-/// gravada na cobrança; PDF expirado/cancelado/
-/// indisponível não desenha QR nenhum (G1).
+/// cuidado do PDFsharp) gera a matriz de módulos a
+/// partir da string EMV copia-e-cola já gravada na
+/// cobrança, e o desenho é vetorial (retângulos no
+/// PDF) — sem System.Drawing, sem importer de
+/// imagem e nítido em qualquer zoom, no Linux da VM
+/// e no CI. PDF expirado/cancelado/indisponível não
+/// desenha QR nenhum (G1).
 /// </summary>
 public sealed class PdfSharpFaturaPdfGerador : IGeradorFaturaPdf
 {
@@ -58,7 +60,7 @@ public sealed class PdfSharpFaturaPdfGerador : IGeradorFaturaPdf
     private sealed record Trecho(
         FaturaPdfLinha Linha, string Texto,
         double EspacoAntes, double Altura,
-        byte[]? QrCodePng = null);
+        bool[][]? QrCodeMatriz = null);
 
     public FaturaPdfDocumento Gerar(
         FaturaResult fatura, DateTime geradoEm) =>
@@ -70,7 +72,8 @@ public sealed class PdfSharpFaturaPdfGerador : IGeradorFaturaPdf
     {
         var linhas = FaturaPdfConteudo.MontarLinhas(
             fatura, geradoEm, pix);
-        var qrCodePng = QrCodePngDe(fatura, geradoEm, pix);
+        var qrCodeMatriz =
+            QrCodeMatrizDe(fatura, geradoEm, pix);
 
         using var documento = new PdfDocument();
         documento.Info.Title = $"Fatura {fatura.Numero}";
@@ -91,7 +94,7 @@ public sealed class PdfSharpFaturaPdfGerador : IGeradorFaturaPdf
         using (var grafico = XGraphics.FromPdfPage(referencia))
         {
             trechos = QuebrarLinhas(
-                grafico, linhas, largura, qrCodePng);
+                grafico, linhas, largura, qrCodeMatriz);
         }
         documento.Pages.RemoveAt(0);
 
@@ -118,7 +121,7 @@ public sealed class PdfSharpFaturaPdfGerador : IGeradorFaturaPdf
             FaturaPdfConteudo.NomeArquivo(fatura),
             memoria.ToArray(),
             linhas,
-            qrCodePng is not null);
+            qrCodeMatriz is not null);
     }
 
     private static void DesenharPagina(
@@ -132,12 +135,10 @@ public sealed class PdfSharpFaturaPdfGerador : IGeradorFaturaPdf
         foreach (var trecho in trechos)
         {
             y += trecho.EspacoAntes;
-            if (trecho.QrCodePng is not null)
+            if (trecho.QrCodeMatriz is not null)
             {
-                using var imagem = XImage.FromStream(
-                    new MemoryStream(trecho.QrCodePng));
-                grafico.DrawImage(
-                    imagem, Margem, y, LadoQrCode, LadoQrCode);
+                DesenharQrCode(
+                    grafico, trecho.QrCodeMatriz, Margem, y);
                 y += trecho.Altura - trecho.EspacoAntes;
                 continue;
             }
@@ -156,7 +157,7 @@ public sealed class PdfSharpFaturaPdfGerador : IGeradorFaturaPdf
     private static List<Trecho> QuebrarLinhas(
         XGraphics grafico,
         IReadOnlyList<FaturaPdfLinha> linhas, double largura,
-        byte[]? qrCodePng)
+        bool[][]? qrCodeMatriz)
     {
         var trechos = new List<Trecho>();
         foreach (var linha in linhas)
@@ -174,26 +175,27 @@ public sealed class PdfSharpFaturaPdfGerador : IGeradorFaturaPdf
             }
             // QR logo depois do anúncio do Pix, antes
             // do copia-e-cola em texto.
-            if (qrCodePng is not null
+            if (qrCodeMatriz is not null
                 && linha.Texto.StartsWith(
                     "Pix (QR Code)", StringComparison.Ordinal))
             {
                 trechos.Add(new Trecho(
                     linha, string.Empty, 6,
-                    LadoQrCode + 6, qrCodePng));
+                    LadoQrCode + 6, qrCodeMatriz));
             }
         }
         return trechos;
     }
 
     /// <summary>
-    /// PNG do QR a partir da string EMV, só quando o
-    /// Pix está pagável na geração (mesma trava das
-    /// linhas: a vencer e até o vencimento — G1).
-    /// Falha ao desenhar o QR não derruba o PDF: o
-    /// copia-e-cola em texto continua pagável.
+    /// Matriz de módulos do QR a partir da string
+    /// EMV, só quando o Pix está pagável na geração
+    /// (mesma trava das linhas: a vencer e até o
+    /// vencimento — G1). Falha ao gerar a matriz não
+    /// derruba o PDF: o copia-e-cola em texto
+    /// continua pagável.
     /// </summary>
-    private static byte[]? QrCodePngDe(
+    private static bool[][]? QrCodeMatrizDe(
         FaturaResult fatura, DateTime geradoEm,
         FaturaPdfPix? pix)
     {
@@ -209,12 +211,50 @@ public sealed class PdfSharpFaturaPdfGerador : IGeradorFaturaPdf
             using var dados = gerador.CreateQrCode(
                 pix.CopiaECola,
                 QRCodeGenerator.ECCLevel.M);
-            using var renderizador = new PngByteQRCode(dados);
-            return renderizador.GetGraphic(20);
+            var matriz = dados.ModuleMatrix;
+            var linhas = new bool[matriz.Count][];
+            for (var y = 0; y < matriz.Count; y++)
+            {
+                linhas[y] = new bool[matriz[y].Count];
+                for (var x = 0; x < matriz[y].Count; x++)
+                    linhas[y][x] = matriz[y][x];
+            }
+            return linhas;
         }
         catch (Exception)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Desenha a matriz do QR como retângulos
+    /// vetoriais (módulo escuro = preto, fundo
+    /// branco com a zona de silêncio da própria
+    /// matriz): nítido no papel e na tela, sem
+    /// imagem embutida.
+    /// </summary>
+    private static void DesenharQrCode(
+        XGraphics grafico, bool[][] matriz,
+        double x0, double y0)
+    {
+        var modulos = matriz.Length;
+        if (modulos == 0)
+            return;
+        var lado = LadoQrCode / modulos;
+        grafico.DrawRectangle(
+            XBrushes.White, x0, y0, LadoQrCode, LadoQrCode);
+        for (var y = 0; y < modulos; y++)
+        {
+            for (var x = 0; x < matriz[y].Length; x++)
+            {
+                if (!matriz[y][x])
+                    continue;
+                grafico.DrawRectangle(
+                    XBrushes.Black,
+                    x0 + (x * lado), y0 + (y * lado),
+                    lado, lado);
+            }
         }
     }
 
