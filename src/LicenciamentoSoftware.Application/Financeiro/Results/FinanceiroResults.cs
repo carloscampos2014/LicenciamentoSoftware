@@ -754,3 +754,106 @@ public sealed record CreditoContratoResult(
     long ValorAplicadoCentavos,
     string Estado,
     string? IdTransacaoProvedor);
+
+/// <summary>
+/// Quebra da receita prevista de um mês por periodicidade
+/// e tipo de contagem (Fase 5, tarefa 5.1, decisão H1):
+/// previsto é a projeção das renovações dos contratos
+/// ativos e pagantes que caem no mês; faturado é a soma
+/// dos títulos reais com vencimento no mês. As duas
+/// colunas nunca se misturam. Periodicidade
+/// "compra_unica" só aparece no faturado (compra única
+/// não renova, não projeta). TipoContagem é "usuario"
+/// (assentos) ou "instalacao" (instalações).
+/// </summary>
+public sealed record QuebraReceitaResult(
+    string Periodicidade,
+    string TipoContagem,
+    long PrevistoCentavos,
+    long FaturadoCentavos,
+    int QuantidadeRenovacoes,
+    int QuantidadeTitulosFaturados);
+
+/// <summary>
+/// Um mês do painel de receita prevista (tarefa 5.1):
+/// Mes é o primeiro dia do mês; os totais são a soma
+/// das quebras, sem número digitado.
+/// </summary>
+public sealed record MesReceitaPrevistaResult(
+    DateTime Mes,
+    long PrevistoCentavos,
+    long FaturadoCentavos,
+    IReadOnlyList<QuebraReceitaResult> Quebras);
+
+/// <summary>
+/// Painel de receita prevista do vendedor (Fase 5,
+/// tarefa 5.1, decisões H1 e leituras A1 a A3): mês
+/// corrente e os próximos 11 meses, previsto
+/// (projeção dos contratos) e já faturado (títulos
+/// reais) em colunas separadas. CreditoPendenteCentavos
+/// é o crédito registrado nos contratos que ainda vai
+/// abater título futuro (A6 da Fase 4): informação
+/// separada, fora do previsto e sem reduzir o
+/// faturado (leitura A3) — crédito não é receita nova.
+/// </summary>
+public sealed record ReceitaPrevistaResult(
+    DateTime DataReferencia,
+    IReadOnlyList<MesReceitaPrevistaResult> Meses,
+    long CreditoPendenteCentavos);
+
+/// <summary>
+/// Dados crus de um contrato de assinatura para a
+/// projeção da receita prevista (tarefa 5.1): valor do
+/// período já calculado no servidor (D4: quantidade x
+/// preço unitário x periodicidade, menos desconto),
+/// prazos vigentes da régua, confirmação ativa e
+/// títulos abertos com saldo — a entrada do cálculo
+/// puro de estágio (E1) que decide quem projeta
+/// (leitura A2). Prazos nulos = contrato sem régua
+/// gravada; o handler não projeta sem provar o
+/// estágio, nunca inventa prazo.
+/// </summary>
+public sealed record DadosContratoReceitaResult(
+    Guid ContratoId,
+    string? Periodicidade,
+    string TipoContagem,
+    long ValorPeriodoCentavos,
+    DateTime DataInicio,
+    int DiaVencimento,
+    int PeriodoTesteDias,
+    string Status,
+    string ModoAplicacaoEstagios,
+    bool AdiarEfeitoFimSemana,
+    int? DiasCarencia,
+    int? DiasAteRestrito,
+    int? DiasAteSuspensao,
+    int? PrazoXDias,
+    int? DiasAteCancelamento,
+    int? EstagioConfirmado,
+    IReadOnlyList<TituloAbertoRegua> TitulosAbertos);
+
+/// <summary>
+/// Título real que compõe a coluna já faturado
+/// (tarefa 5.1, H1): vencimento dentro do horizonte,
+/// status aberto ou baixado — título cancelado não
+/// faturou e o renegociado foi substituído pelos
+/// títulos do acordo, que contam no lugar dele.
+/// Periodicidade nula (compra única) vem como
+/// "compra_unica" para a quebra somar o total.
+/// </summary>
+public sealed record TituloFaturadoReceitaResult(
+    DateTime Vencimento,
+    string Periodicidade,
+    string TipoContagem,
+    long ValorCentavos);
+
+/// <summary>
+/// Leitura completa da receita prevista (tarefa 5.1):
+/// contratos de assinatura do vendedor, títulos reais
+/// do horizonte e crédito pendente dos contratos.
+/// Tenant-scoped pelo idCliente do JWT.
+/// </summary>
+public sealed record DadosReceitaPrevistaResult(
+    IReadOnlyList<DadosContratoReceitaResult> Contratos,
+    IReadOnlyList<TituloFaturadoReceitaResult> TitulosFaturados,
+    long CreditoPendenteCentavos);

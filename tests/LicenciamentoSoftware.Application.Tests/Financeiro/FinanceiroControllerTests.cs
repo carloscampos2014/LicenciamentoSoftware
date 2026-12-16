@@ -56,6 +56,7 @@ public class FinanceiroControllerTests
             new ListarBaixasTituloHandler(_repo),
             new AlterarQuantidadeHandler(_repo, _uow),
             new ObterResumoFinanceiroHandler(_repo),
+            new ObterReceitaPrevistaHandler(_repo),
             new ObterReguaContratoHandler(_repo),
             new ListarInadimplenciaHandler(_repo),
             new ConfirmarEstagioHandler(_repo, _uow),
@@ -222,6 +223,59 @@ public class FinanceiroControllerTests
 
         var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
         ok.Value.Should().BeSameAs(esperado);
+    }
+
+    // Fase 5, tarefa 5.1 (H1): receita prevista é
+    // consulta do Leitor atrás da flag — desligada,
+    // 404 sem nem ler os dados do painel.
+    [Fact]
+    public async Task ReceitaPrevista_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.ReceitaPrevista(default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive().ObterDadosReceitaPrevistaAsync(
+            Arg.Any<Guid>(), Arg.Any<DateTime>(),
+            Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReceitaPrevista_FlagLigada_DevolvePainelDoVendedor()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _repo.ObterDadosReceitaPrevistaAsync(
+                Vendedor, Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new DadosReceitaPrevistaResult(
+                [], [], 0));
+
+        var resultado = await _controller.ReceitaPrevista(default);
+
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        var painel = ok.Value.Should()
+            .BeOfType<ReceitaPrevistaResult>().Subject;
+        painel.Meses.Should().HaveCount(12);
+        painel.Meses.Sum(m => m.PrevistoCentavos).Should().Be(0);
+        painel.Meses.Sum(m => m.FaturadoCentavos).Should().Be(0);
+    }
+
+    [Fact]
+    public void ReceitaPrevista_ExigeLeitor()
+    {
+        var metodo = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.ReceitaPrevista));
+        metodo.Should().NotBeNull();
+        var atributo = metodo!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), false)
+            .Cast<AuthorizeAttribute>()
+            .Should().ContainSingle().Subject;
+        atributo.Policy.Should().Be("Leitor");
     }
 
     [Fact]
