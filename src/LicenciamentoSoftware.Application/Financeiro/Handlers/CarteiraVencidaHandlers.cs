@@ -12,7 +12,8 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// estágio calculado da régua de inadimplência. Cada
 /// faixa e cada estágio listam os contratos que os
 /// compõem, com saldo, dias de atraso e estágio — número
-/// sem nome não serve para cobrar ninguém.
+/// sem nome não serve para cobrar ninguém. O total das
+/// faixas fecha com o total vencido do Resumo.
 ///
 /// As faixas somam o SALDO de principal que falta, não o
 /// valor de face do título: baixa parcial já abateu.
