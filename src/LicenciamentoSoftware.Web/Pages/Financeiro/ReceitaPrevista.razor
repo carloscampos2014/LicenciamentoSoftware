@@ -1,0 +1,162 @@
+@page "/financeiro/receita-prevista"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+
+<PageTitle>Receita prevista — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Receita prevista</h1>
+        <p>
+            Mês corrente e próximos 11 meses: o previsto é a
+            projeção das renovações dos contratos ativos e
+            pagantes; o já faturado é a soma dos títulos reais
+            com vencimento no mês. São colunas separadas, sem
+            misturar.
+        </p>
+    </div>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_receita is not null)
+{
+    @if (_receita.CreditoPendenteCentavos > 0)
+    {
+        <div class="item-card mb-3">
+            <div class="item-card-body">
+                <p class="item-card-title">Crédito pendente nos contratos</p>
+                <div class="item-card-row">
+                    <strong>@FormatarReais(_receita.CreditoPendenteCentavos)</strong>
+                </div>
+                <div class="item-card-row">
+                    <small class="text-muted">
+                        Vai abater o próximo título de cada contrato
+                        quando ele nascer. Não entra no previsto nem
+                        reduz o faturado: crédito não é receita nova.
+                    </small>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="cards-grid">
+        @foreach (var mes in _receita.Meses)
+        {
+            <div class="item-card">
+                <div class="item-card-body">
+                    <p class="item-card-title">
+                        @NomeMes(mes.Mes)
+                    </p>
+                    <div class="item-card-row">
+                        Previsto:
+                        <strong>@FormatarReais(mes.PrevistoCentavos)</strong>
+                    </div>
+                    <div class="item-card-row">
+                        Já faturado:
+                        <strong>@FormatarReais(mes.FaturadoCentavos)</strong>
+                    </div>
+                    @foreach (var quebra in mes.Quebras)
+                    {
+                        <div class="item-card-row">
+                            <small class="text-muted">
+                                @RotuloPeriodicidade(quebra.Periodicidade)
+                                · @RotuloContagem(quebra.TipoContagem):
+                                previsto @FormatarReais(quebra.PrevistoCentavos)
+                                (@quebra.QuantidadeRenovacoes renovação(ões)) ·
+                                faturado @FormatarReais(quebra.FaturadoCentavos)
+                                (@quebra.QuantidadeTitulosFaturados título(s))
+                            </small>
+                        </div>
+                    }
+                    @if (mes.Quebras.Count == 0)
+                    {
+                        <div class="item-card-row">
+                            <small class="text-muted">
+                                Nenhuma renovação prevista nem título
+                                com vencimento neste mês.
+                            </small>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <p class="text-muted mt-3">
+        <small>
+            Contrato em período de teste, suspenso ou cancelado
+            não entra no previsto; contrato restrito continua
+            projetando. O faturado conta os títulos abertos ou
+            baixados com vencimento no mês — título cancelado
+            não faturou, e o renegociado conta pelos títulos
+            do acordo. Nenhum número é digitado: corrigir o
+            painel é corrigir o contrato ou o título.
+        </small>
+    </p>
+}
+
+@code {
+    private static readonly string[] NomesMeses =
+    [
+        "Janeiro", "Fevereiro", "Março", "Abril", "Maio",
+        "Junho", "Julho", "Agosto", "Setembro", "Outubro",
+        "Novembro", "Dezembro",
+    ];
+
+    private bool _carregando = true;
+    private string? _erro;
+    private ReceitaPrevistaResult? _receita;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _receita = await Service.ReceitaPrevistaAsync();
+            if (_receita is null)
+                _erro = "Módulo financeiro indisponível.";
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private static string NomeMes(DateTime mes)
+        => $"{NomesMeses[mes.Month - 1]}/{mes.Year}";
+
+    private static string RotuloPeriodicidade(string periodicidade)
+        => periodicidade switch
+        {
+            "mensal" => "Mensal",
+            "trimestral" => "Trimestral",
+            "quadrimestral" => "Quadrimestral",
+            "semestral" => "Semestral",
+            "anual" => "Anual",
+            "compra_unica" => "Compra única",
+            _ => periodicidade,
+        };
+
+    private static string RotuloContagem(string tipoContagem)
+        => tipoContagem switch
+        {
+            "usuario" => "assentos",
+            "instalacao" => "instalações",
+            _ => tipoContagem,
+        };
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

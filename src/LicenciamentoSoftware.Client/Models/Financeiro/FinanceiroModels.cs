@@ -373,6 +373,41 @@ public sealed record ResumoFinanceiroResult(
     FaixaResumoResult MesSeguinte);
 
 /// <summary>
+/// Quebra da receita prevista de um mês por
+/// periodicidade e tipo de contagem (Fase 5, tarefa
+/// 5.1, H1): previsto é projeção dos contratos, já
+/// faturado é título real — colunas separadas.
+/// Periodicidade "compra_unica" só no faturado;
+/// TipoContagem "usuario" = assentos, "instalacao" =
+/// instalações.
+/// </summary>
+public sealed record QuebraReceitaResult(
+    string Periodicidade,
+    string TipoContagem,
+    long PrevistoCentavos,
+    long FaturadoCentavos,
+    int QuantidadeRenovacoes,
+    int QuantidadeTitulosFaturados);
+
+/// <summary>Um mês do painel de receita prevista (5.1).</summary>
+public sealed record MesReceitaPrevistaResult(
+    DateTime Mes,
+    long PrevistoCentavos,
+    long FaturadoCentavos,
+    IReadOnlyList<QuebraReceitaResult> Quebras);
+
+/// <summary>
+/// Painel de receita prevista (Fase 5, tarefa 5.1):
+/// 12 meses a partir do mês corrente, previsto e já
+/// faturado separados; crédito pendente dos contratos
+/// como informação separada, fora do previsto (A3).
+/// </summary>
+public sealed record ReceitaPrevistaResult(
+    DateTime DataReferencia,
+    IReadOnlyList<MesReceitaPrevistaResult> Meses,
+    long CreditoPendenteCentavos);
+
+/// <summary>
 /// Renegociação (tarefa 2.7, decisão E4): forma (reagendar,
 /// parcelamento, juncao), vencimento escolhido, parcelas e
 /// perdão de encargos com motivo. O valor do acordo é

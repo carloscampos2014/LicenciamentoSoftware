@@ -147,6 +147,23 @@ public sealed class FinanceiroApiService(HttpClient http)
             .ReadFromJsonAsync<ResumoFinanceiroResult>(ct);
     }
 
+    /// <summary>
+    /// Receita prevista do vendedor (Fase 5, tarefa
+    /// 5.1, H1): 12 meses com previsto (projeção dos
+    /// contratos) e já faturado (títulos reais)
+    /// separados. Null com a flag desligada ou em
+    /// falha — a tela mostra o módulo inativo (D7).
+    /// </summary>
+    public async Task<ReceitaPrevistaResult?> ReceitaPrevistaAsync(
+        CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            "financeiro/receita-prevista", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<ReceitaPrevistaResult>(ct);
+    }
+
     public async Task<(bool Sucesso, IReadOnlyList<TituloResult>? Titulos, string? Erro)>
         GerarProximoTituloAsync(
             Guid contratoId, DateTime? vencimento,

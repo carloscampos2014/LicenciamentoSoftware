@@ -293,6 +293,26 @@ public interface IContratoRepository
         Guid idCliente, CancellationToken ct = default);
 
     /// <summary>
+    /// Dados crus da receita prevista do vendedor
+    /// (Fase 5, tarefa 5.1, decisão H1): contratos de
+    /// assinatura com prazos da régua e títulos abertos
+    /// (para o estágio que decide quem projeta, leitura
+    /// A2), títulos reais com vencimento no horizonte
+    /// [inicioHorizonte, fimHorizonteExclusivo) para a
+    /// coluna já faturado e o crédito pendente dos
+    /// contratos (leitura A3). A projeção em si é
+    /// cálculo puro do handler. Tenant-scoped pelo
+    /// idCliente; referencia é o "hoje" da régua (E7),
+    /// usado na vigência da configuração.
+    /// </summary>
+    Task<DadosReceitaPrevistaResult>
+        ObterDadosReceitaPrevistaAsync(
+            Guid idCliente, DateTime referencia,
+            DateTime inicioHorizonte,
+            DateTime fimHorizonteExclusivo,
+            CancellationToken ct = default);
+
+    /// <summary>
     /// Todos os títulos de um contrato do vendedor, em ordem de
     /// número. Contrato de outro vendedor devolve lista vazia.
     /// </summary>

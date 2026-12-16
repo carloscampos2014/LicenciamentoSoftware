@@ -50,6 +50,11 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// a baixa é só do AdministradorCliente, igual ao
 /// estorno (D7). A plataforma nunca movimenta
 /// dinheiro — devolver é registro.
+/// Receita prevista (Fase 5, tarefa 5.1, H1): Leitor
+/// consulta o painel de 12 meses com previsto
+/// (projeção dos contratos ativos e pagantes) e já
+/// faturado (títulos reais) em colunas separadas,
+/// quebrado por periodicidade e tipo de contagem.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -74,6 +79,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly ListarBaixasTituloHandler _baixasTituloHandler;
     private readonly AlterarQuantidadeHandler _quantidadeHandler;
     private readonly ObterResumoFinanceiroHandler _resumoHandler;
+    private readonly ObterReceitaPrevistaHandler _receitaPrevistaHandler;
     private readonly ObterReguaContratoHandler _reguaHandler;
     private readonly ListarInadimplenciaHandler _inadimplenciaHandler;
     private readonly ConfirmarEstagioHandler _confirmarEstagioHandler;
@@ -111,6 +117,7 @@ public sealed class FinanceiroController : ControllerBase
         ListarBaixasTituloHandler baixasTituloHandler,
         AlterarQuantidadeHandler quantidadeHandler,
         ObterResumoFinanceiroHandler resumoHandler,
+        ObterReceitaPrevistaHandler receitaPrevistaHandler,
         ObterReguaContratoHandler reguaHandler,
         ListarInadimplenciaHandler inadimplenciaHandler,
         ConfirmarEstagioHandler confirmarEstagioHandler,
@@ -147,6 +154,7 @@ public sealed class FinanceiroController : ControllerBase
         _baixasTituloHandler = baixasTituloHandler;
         _quantidadeHandler = quantidadeHandler;
         _resumoHandler = resumoHandler;
+        _receitaPrevistaHandler = receitaPrevistaHandler;
         _reguaHandler = reguaHandler;
         _inadimplenciaHandler = inadimplenciaHandler;
         _confirmarEstagioHandler = confirmarEstagioHandler;
@@ -597,6 +605,32 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             ObterResumoResult.Sucesso s => Ok(s.Resumo),
+            _ => NotFound(), // ModuloInativo, sem vazar dado
+        };
+    }
+
+    /// <summary>
+    /// Receita prevista do vendedor (Fase 5, tarefa
+    /// 5.1, decisão H1): 12 meses a partir do mês
+    /// corrente, previsto (projeção das renovações dos
+    /// contratos ativos e pagantes) e já faturado
+    /// (títulos reais com vencimento no mês) em colunas
+    /// separadas, quebrado por periodicidade e tipo de
+    /// contagem (assentos/instalações). Crédito
+    /// pendente vai separado, fora do previsto (A3).
+    /// Leitor consulta (D7); flag desligada: 404, sem
+    /// vazar dado.
+    /// </summary>
+    [HttpGet("receita-prevista")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> ReceitaPrevista(
+        CancellationToken ct)
+    {
+        var resultado = await _receitaPrevistaHandler.HandleAsync(
+            _currentUser.IdCliente, null, ct);
+        return resultado switch
+        {
+            ObterReceitaPrevistaResult.Sucesso s => Ok(s.Receita),
             _ => NotFound(), // ModuloInativo, sem vazar dado
         };
     }

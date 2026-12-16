@@ -1761,6 +1761,210 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         decimal JurosMensalPercentual,
         DateTime HojeBanco);
 
+    /// <summary>
+    /// Dados crus da receita prevista (Fase 5, tarefa
+    /// 5.1, decisão H1): contratos de assinatura do
+    /// vendedor com prazos vigentes da régua, confirmação
+    /// ativa e títulos abertos com saldo (a entrada do
+    /// estágio calculado/aplicado que decide quem projeta,
+    /// leitura A2 — mesma leitura da tarefa 2.1, sem
+    /// inventar prazo para contrato sem régua), títulos
+    /// reais com vencimento no horizonte para a coluna já
+    /// faturado (aberto ou baixado; cancelado não faturou
+    /// e renegociado foi substituído pelos títulos do
+    /// acordo) e o crédito pendente dos contratos
+    /// (leitura A3, fora do previsto). Tenant-scoped
+    /// pelo idCliente em todas as leituras.
+    /// </summary>
+    public async Task<DadosReceitaPrevistaResult>
+        ObterDadosReceitaPrevistaAsync(
+            Guid idCliente, DateTime referencia,
+            DateTime inicioHorizonte,
+            DateTime fimHorizonteExclusivo,
+            CancellationToken ct = default)
+    {
+        const string sqlContratos = """
+            SELECT c.id                    AS "ContratoId",
+                   c.periodicidade         AS "Periodicidade",
+                   c.tipo_contagem         AS "TipoContagem",
+                   c.valor_periodo_centavos
+                                           AS "ValorPeriodoCentavos",
+                   c.data_inicio::timestamp AS "DataInicio",
+                   c.dia_vencimento        AS "DiaVencimento",
+                   c.periodo_teste_dias    AS "PeriodoTesteDias",
+                   c.status                AS "Status",
+                   c.modo_aplicacao_estagios
+                                           AS "ModoAplicacaoEstagios",
+                   c.adiar_efeito_fim_semana
+                                           AS "AdiarEfeitoFimSemana",
+                   cr.dias_carencia        AS "DiasCarencia",
+                   cr.dias_ate_restrito    AS "DiasAteRestrito",
+                   cr.dias_ate_suspensao   AS "DiasAteSuspensao",
+                   cr.prazo_x_dias         AS "PrazoXDias",
+                   cr.dias_ate_cancelamento
+                                           AS "DiasAteCancelamento",
+                   ce.estagio              AS "EstagioConfirmado"
+            FROM contrato c
+            LEFT JOIN LATERAL (
+                SELECT dias_carencia, dias_ate_restrito,
+                       dias_ate_suspensao, prazo_x_dias,
+                       dias_ate_cancelamento
+                FROM configuracao_regua
+                WHERE contrato_id = c.id
+                  AND (vigencia_fim IS NULL
+                       OR vigencia_fim >= @Referencia::date)
+                ORDER BY vigencia_inicio DESC, criado_em DESC
+                LIMIT 1
+            ) cr ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT estagio
+                FROM confirmacao_estagio
+                WHERE contrato_id = c.id
+                  AND encerrado_em IS NULL
+                ORDER BY confirmado_em DESC
+                LIMIT 1
+            ) ce ON TRUE
+            WHERE c.id_cliente = @IdCliente
+              AND c.tipo = 'assinatura'
+            ORDER BY c.criado_em, c.id
+            """;
+        var sqlTitulosAbertos = """
+            SELECT t.contrato_id           AS "ContratoId",
+                   t.id                    AS "Id",
+                   t.numero                AS "Numero",
+                   t.vencimento::timestamp AS "Vencimento",
+                   (t.valor_centavos -
+            """ + "\n" + SqlPrincipalAbatido + "\n" + """
+                   )::bigint               AS "SaldoCentavos",
+                   t.status                AS "Status"
+            FROM titulo t
+            JOIN contrato c ON c.id = t.contrato_id
+            WHERE c.id_cliente = @IdCliente
+              AND c.tipo = 'assinatura'
+              AND t.status = 'aberto'
+              AND t.valor_centavos -
+            """ + "\n" + SqlPrincipalAbatido + "\n" + """
+                  > 0
+            ORDER BY t.vencimento, t.numero
+            """;
+        const string sqlFaturados = """
+            SELECT t.vencimento::timestamp AS "Vencimento",
+                   COALESCE(c.periodicidade, 'compra_unica')
+                                           AS "Periodicidade",
+                   c.tipo_contagem         AS "TipoContagem",
+                   t.valor_centavos        AS "ValorCentavos"
+            FROM titulo t
+            JOIN contrato c ON c.id = t.contrato_id
+            WHERE c.id_cliente = @IdCliente
+              AND t.status IN ('aberto', 'baixado')
+              AND t.vencimento >= @InicioHorizonte::date
+              AND t.vencimento < @FimHorizonteExclusivo::date
+            ORDER BY t.vencimento, t.numero
+            """;
+        const string sqlCredito = """
+            SELECT COALESCE(SUM(
+                       valor_centavos
+                       - valor_aplicado_centavos), 0)::bigint
+            FROM credito_contrato
+            WHERE id_cliente = @IdCliente
+              AND estado = 'pendente'
+            """;
+
+        using var conn = _factory.CreateConnection();
+        var linhas = (await conn.QueryAsync<LinhaContratoReceita>(
+            new CommandDefinition(sqlContratos,
+                new
+                {
+                    IdCliente = idCliente,
+                    Referencia = referencia,
+                },
+                cancellationToken: ct))).AsList();
+        var abertos = (await conn.QueryAsync<LinhaTituloAbertoReceita>(
+            new CommandDefinition(sqlTitulosAbertos,
+                new { IdCliente = idCliente },
+                cancellationToken: ct))).AsList();
+        var faturados =
+            (await conn.QueryAsync<TituloFaturadoReceitaResult>(
+                new CommandDefinition(sqlFaturados,
+                    new
+                    {
+                        IdCliente = idCliente,
+                        InicioHorizonte = inicioHorizonte,
+                        FimHorizonteExclusivo = fimHorizonteExclusivo,
+                    },
+                    cancellationToken: ct))).AsList();
+        var creditoPendente = await conn.ExecuteScalarAsync<long>(
+            new CommandDefinition(sqlCredito,
+                new { IdCliente = idCliente },
+                cancellationToken: ct));
+
+        var abertosPorContrato = abertos
+            .GroupBy(t => t.ContratoId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<TituloAbertoRegua>)g
+                    .Select(t => new TituloAbertoRegua(
+                        t.Id, t.Numero, t.Vencimento,
+                        t.SaldoCentavos, t.Status))
+                    .ToList());
+        var contratos = linhas
+            .Select(linha => new DadosContratoReceitaResult(
+                linha.ContratoId,
+                linha.Periodicidade,
+                linha.TipoContagem,
+                linha.ValorPeriodoCentavos,
+                linha.DataInicio,
+                linha.DiaVencimento,
+                linha.PeriodoTesteDias,
+                linha.Status,
+                linha.ModoAplicacaoEstagios,
+                linha.AdiarEfeitoFimSemana,
+                linha.DiasCarencia,
+                linha.DiasAteRestrito,
+                linha.DiasAteSuspensao,
+                linha.PrazoXDias,
+                linha.DiasAteCancelamento,
+                linha.EstagioConfirmado,
+                abertosPorContrato.TryGetValue(
+                    linha.ContratoId, out var titulos)
+                    ? titulos
+                    : []))
+            .ToList();
+
+        return new DadosReceitaPrevistaResult(
+            contratos, faturados, creditoPendente);
+    }
+
+    // Público porque o Dapper materializa por reflexão
+    // de outro assembly — tipo privado aninhado não é
+    // acessível a ele. Prazos anuláveis: contrato sem
+    // régua gravada não projeta (tarefa 5.1, leitura A2).
+    public sealed record LinhaContratoReceita(
+        Guid ContratoId,
+        string? Periodicidade,
+        string TipoContagem,
+        long ValorPeriodoCentavos,
+        DateTime DataInicio,
+        int DiaVencimento,
+        int PeriodoTesteDias,
+        string Status,
+        string ModoAplicacaoEstagios,
+        bool AdiarEfeitoFimSemana,
+        int? DiasCarencia,
+        int? DiasAteRestrito,
+        int? DiasAteSuspensao,
+        int? PrazoXDias,
+        int? DiasAteCancelamento,
+        int? EstagioConfirmado);
+
+    public sealed record LinhaTituloAbertoReceita(
+        Guid ContratoId,
+        Guid Id,
+        int Numero,
+        DateTime Vencimento,
+        long SaldoCentavos,
+        string Status);
+
     public async Task InserirTituloAsync(
         IDbConnection connection, IDbTransaction transaction,
         Titulo titulo, CancellationToken ct = default)
