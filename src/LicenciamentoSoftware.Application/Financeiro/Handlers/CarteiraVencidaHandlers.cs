@@ -13,7 +13,7 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// faixa e cada estágio listam os contratos que os
 /// compõem, com saldo, dias de atraso e estágio — número
 /// sem nome não serve para cobrar ninguém. O total das
-/// faixas fecha com o total vencido do Resumo.
+/// faixas fecha com o total vencido do Resumo da Fase 1.
 ///
 /// As faixas somam o SALDO de principal que falta, não o
 /// valor de face do título: baixa parcial já abateu.
