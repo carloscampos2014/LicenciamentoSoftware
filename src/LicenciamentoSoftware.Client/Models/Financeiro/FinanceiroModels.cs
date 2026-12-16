@@ -408,6 +408,84 @@ public sealed record ReceitaPrevistaResult(
     long CreditoPendenteCentavos);
 
 /// <summary>
+/// Contrato listado numa faixa ou num estágio da
+/// carteira vencida (Fase 5, tarefa 5.2, decisão H4):
+/// saldo de principal que falta, encargos abertos
+/// separados, dias de atraso do título mais atrasado do
+/// agrupamento e estágio calculado/aplicado da régua.
+/// Cancelado marca o contrato cancelado com saldo em
+/// aberto, que continua na carteira.
+/// </summary>
+public sealed record ContratoCarteiraVencidaResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string StatusContrato,
+    bool Cancelado,
+    long SaldoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    int DiasAtraso,
+    DateTime VencimentoMaisAntigo,
+    int QuantidadeTitulos,
+    int? EstagioCalculado,
+    string? StatusFinanceiroCalculado,
+    int? EstagioAplicado,
+    string? StatusFinanceiroAplicado,
+    bool AguardandoConfirmacao);
+
+/// <summary>
+/// Uma faixa de atraso da carteira vencida (tarefa 5.2):
+/// 1 a 15, 16 a 30, 31 a 60 ou mais de 60 dias, somando
+/// o saldo que falta, com os contratos que a compõem.
+/// </summary>
+public sealed record FaixaCarteiraVencidaResult(
+    string Codigo,
+    string Rotulo,
+    int DiasMinimo,
+    int? DiasMaximo,
+    long TotalSaldoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    int QuantidadeTitulos,
+    IReadOnlyList<ContratoCarteiraVencidaResult> Contratos);
+
+/// <summary>
+/// A mesma carteira vencida agrupada pelo estágio
+/// calculado da régua (tarefa 5.2), listando os
+/// contratos de cada estágio.
+/// </summary>
+public sealed record EstagioCarteiraVencidaResult(
+    int? Estagio,
+    string Codigo,
+    string Rotulo,
+    long TotalSaldoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    int QuantidadeTitulos,
+    IReadOnlyList<ContratoCarteiraVencidaResult> Contratos);
+
+/// <summary>
+/// Carteira vencida do vendedor (Fase 5, tarefa 5.2,
+/// decisão H4): total vencido em saldo de principal —
+/// o mesmo número do Resumo — quebrado por faixa de
+/// atraso e por estágio da régua.
+/// </summary>
+public sealed record CarteiraVencidaResult(
+    DateTime DataReferencia,
+    long TotalSaldoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    int QuantidadeTitulos,
+    int QuantidadeContratos,
+    IReadOnlyList<FaixaCarteiraVencidaResult> Faixas,
+    IReadOnlyList<EstagioCarteiraVencidaResult> Estagios);
+
+/// <summary>
 /// Renegociação (tarefa 2.7, decisão E4): forma (reagendar,
 /// parcelamento, juncao), vencimento escolhido, parcelas e
 /// perdão de encargos com motivo. O valor do acordo é

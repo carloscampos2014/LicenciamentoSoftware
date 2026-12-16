@@ -164,6 +164,23 @@ public sealed class FinanceiroApiService(HttpClient http)
             .ReadFromJsonAsync<ReceitaPrevistaResult>(ct);
     }
 
+    /// <summary>
+    /// Carteira vencida do vendedor (Fase 5, tarefa
+    /// 5.2, decisão H4): faixas de atraso e estágios da
+    /// régua somando o saldo que falta, com os contratos
+    /// de cada agrupamento. Null com a flag desligada ou
+    /// em falha — a tela mostra o módulo inativo (D7).
+    /// </summary>
+    public async Task<CarteiraVencidaResult?> CarteiraVencidaAsync(
+        CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            "financeiro/carteira-vencida", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<CarteiraVencidaResult>(ct);
+    }
+
     public async Task<(bool Sucesso, IReadOnlyList<TituloResult>? Titulos, string? Erro)>
         GerarProximoTituloAsync(
             Guid contratoId, DateTime? vencimento,
