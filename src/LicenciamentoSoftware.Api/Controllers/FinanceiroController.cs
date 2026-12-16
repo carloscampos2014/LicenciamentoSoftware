@@ -55,6 +55,10 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// (projeção dos contratos ativos e pagantes) e já
 /// faturado (títulos reais) em colunas separadas,
 /// quebrado por periodicidade e tipo de contagem.
+/// Carteira vencida (Fase 5, tarefa 5.2, H4): Leitor
+/// consulta quanto está vencido por faixa de atraso e
+/// por estágio da régua, somando o saldo que falta,
+/// com os contratos de cada agrupamento.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -80,6 +84,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly AlterarQuantidadeHandler _quantidadeHandler;
     private readonly ObterResumoFinanceiroHandler _resumoHandler;
     private readonly ObterReceitaPrevistaHandler _receitaPrevistaHandler;
+    private readonly ObterCarteiraVencidaHandler _carteiraVencidaHandler;
     private readonly ObterReguaContratoHandler _reguaHandler;
     private readonly ListarInadimplenciaHandler _inadimplenciaHandler;
     private readonly ConfirmarEstagioHandler _confirmarEstagioHandler;
@@ -118,6 +123,7 @@ public sealed class FinanceiroController : ControllerBase
         AlterarQuantidadeHandler quantidadeHandler,
         ObterResumoFinanceiroHandler resumoHandler,
         ObterReceitaPrevistaHandler receitaPrevistaHandler,
+        ObterCarteiraVencidaHandler carteiraVencidaHandler,
         ObterReguaContratoHandler reguaHandler,
         ListarInadimplenciaHandler inadimplenciaHandler,
         ConfirmarEstagioHandler confirmarEstagioHandler,
@@ -155,6 +161,7 @@ public sealed class FinanceiroController : ControllerBase
         _quantidadeHandler = quantidadeHandler;
         _resumoHandler = resumoHandler;
         _receitaPrevistaHandler = receitaPrevistaHandler;
+        _carteiraVencidaHandler = carteiraVencidaHandler;
         _reguaHandler = reguaHandler;
         _inadimplenciaHandler = inadimplenciaHandler;
         _confirmarEstagioHandler = confirmarEstagioHandler;
@@ -631,6 +638,33 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             ObterReceitaPrevistaResult.Sucesso s => Ok(s.Receita),
+            _ => NotFound(), // ModuloInativo, sem vazar dado
+        };
+    }
+
+    /// <summary>
+    /// Carteira vencida do vendedor (Fase 5, tarefa
+    /// 5.2, decisão H4): faixas de atraso de 1 a 15, 16
+    /// a 30, 31 a 60 e mais de 60 dias somando o saldo
+    /// de principal que falta (baixa parcial já abateu),
+    /// a mesma carteira agrupada pelo estágio calculado
+    /// da régua, cada agrupamento listando os contratos
+    /// com saldo, dias e estágio. O total das faixas é o
+    /// total vencido do Resumo da Fase 1, da mesma fonte;
+    /// multa/juros abertos vão separados. Leitor
+    /// consulta (D7); flag desligada: 404, sem vazar
+    /// dado.
+    /// </summary>
+    [HttpGet("carteira-vencida")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> CarteiraVencida(
+        CancellationToken ct)
+    {
+        var resultado = await _carteiraVencidaHandler.HandleAsync(
+            _currentUser.IdCliente, null, ct);
+        return resultado switch
+        {
+            ObterCarteiraVencidaResult.Sucesso s => Ok(s.Carteira),
             _ => NotFound(), // ModuloInativo, sem vazar dado
         };
     }

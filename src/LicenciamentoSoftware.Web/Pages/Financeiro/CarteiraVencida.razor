@@ -1,0 +1,278 @@
+@page "/financeiro/carteira-vencida"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+
+<PageTitle>Carteira vencida — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Carteira vencida</h1>
+        <p>
+            Quanto está vencido e há quanto tempo, somando o
+            saldo que falta de cada título — baixa parcial já
+            abateu. O total é o mesmo vencido do Resumo;
+            multa e juros abertos vêm separados. Título que
+            vence hoje ainda não está vencido.
+        </p>
+    </div>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_carteira is not null)
+{
+    <div class="item-card mb-3">
+        <div class="item-card-body">
+            <p class="item-card-title">
+                Total vencido
+                <span class="badge bg-danger">
+                    @_carteira.QuantidadeTitulos título(s) ·
+                    @_carteira.QuantidadeContratos contrato(s)
+                </span>
+            </p>
+            <div class="item-card-row">
+                <strong>@FormatarReais(_carteira.TotalSaldoCentavos)</strong>
+                <small class="text-muted">
+                    de principal em aberto em
+                    @_carteira.DataReferencia.ToString("dd/MM/yyyy")
+                </small>
+            </div>
+            @if (_carteira.MultaCentavos + _carteira.JurosCentavos > 0)
+            {
+                <div class="item-card-row">
+                    <small class="text-danger">
+                        + multa @FormatarReais(_carteira.MultaCentavos)
+                        + juros @FormatarReais(_carteira.JurosCentavos) =
+                        <strong>@FormatarReais(_carteira.TotalDevidoCentavos)</strong>
+                        devidos hoje
+                    </small>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (_carteira.QuantidadeTitulos == 0)
+    {
+        <div class="empty-state">
+            <p>Nenhum título vencido com saldo. A carteira está limpa.</p>
+        </div>
+    }
+    else
+    {
+        <h2>Por faixa de atraso</h2>
+        <div class="cards-grid">
+            @foreach (var faixa in _carteira.Faixas)
+            {
+                <div class="item-card">
+                    <div class="item-card-body">
+                        <p class="item-card-title">
+                            @faixa.Rotulo
+                            <span class="badge bg-secondary">
+                                @faixa.QuantidadeTitulos título(s)
+                            </span>
+                        </p>
+                        <div class="item-card-row">
+                            <strong>@FormatarReais(faixa.TotalSaldoCentavos)</strong>
+                        </div>
+                        @if (faixa.MultaCentavos + faixa.JurosCentavos > 0)
+                        {
+                            <div class="item-card-row">
+                                <small class="text-danger">
+                                    + multa @FormatarReais(faixa.MultaCentavos)
+                                    + juros @FormatarReais(faixa.JurosCentavos) =
+                                    <strong>@FormatarReais(faixa.TotalDevidoCentavos)</strong>
+                                    devidos hoje
+                                </small>
+                            </div>
+                        }
+                        @foreach (var contrato in faixa.Contratos)
+                        {
+                            <div class="item-card-row">
+                                <small>
+                                    <strong>@contrato.ClienteNome</strong>
+                                    @if (contrato.Cancelado)
+                                    {
+                                        <span class="badge bg-dark">cancelado</span>
+                                    }
+                                    @if (contrato.AguardandoConfirmacao)
+                                    {
+                                        <span class="badge bg-warning text-dark">
+                                            aguardando confirmação
+                                        </span>
+                                    }
+                                    <br />
+                                    <span class="text-muted">
+                                        @contrato.AplicativoTitulo ·
+                                        saldo @FormatarReais(contrato.SaldoCentavos) ·
+                                        @contrato.DiasAtraso dia(s) de atraso ·
+                                        @TextoEstagio(contrato)
+                                    </span>
+                                </small>
+                            </div>
+                        }
+                        @if (faixa.Contratos.Count == 0)
+                        {
+                            <div class="item-card-row">
+                                <small class="text-muted">
+                                    Nenhum contrato nesta faixa.
+                                </small>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <h2 class="mt-4">Por estágio da régua</h2>
+        <div class="cards-grid">
+            @foreach (var estagio in _carteira.Estagios)
+            {
+                <div class="item-card">
+                    <div class="item-card-body">
+                        <p class="item-card-title">
+                            @estagio.Rotulo
+                            <span class="badge @EstagioBadge(estagio.Estagio)">
+                                @estagio.QuantidadeTitulos título(s)
+                            </span>
+                        </p>
+                        <div class="item-card-row">
+                            <strong>@FormatarReais(estagio.TotalSaldoCentavos)</strong>
+                        </div>
+                        @if (estagio.MultaCentavos + estagio.JurosCentavos > 0)
+                        {
+                            <div class="item-card-row">
+                                <small class="text-danger">
+                                    + multa @FormatarReais(estagio.MultaCentavos)
+                                    + juros @FormatarReais(estagio.JurosCentavos) =
+                                    <strong>@FormatarReais(estagio.TotalDevidoCentavos)</strong>
+                                    devidos hoje
+                                </small>
+                            </div>
+                        }
+                        @foreach (var contrato in estagio.Contratos)
+                        {
+                            <div class="item-card-row">
+                                <small>
+                                    <strong>@contrato.ClienteNome</strong>
+                                    @if (contrato.Cancelado)
+                                    {
+                                        <span class="badge bg-dark">cancelado</span>
+                                    }
+                                    @if (contrato.AguardandoConfirmacao)
+                                    {
+                                        <span class="badge bg-warning text-dark">
+                                            aguardando confirmação
+                                        </span>
+                                    }
+                                    <br />
+                                    <span class="text-muted">
+                                        @contrato.AplicativoTitulo ·
+                                        saldo @FormatarReais(contrato.SaldoCentavos) ·
+                                        @contrato.DiasAtraso dia(s) de atraso ·
+                                        vencimento mais antigo
+                                        @contrato.VencimentoMaisAntigo.ToString("dd/MM/yyyy")
+                                    </span>
+                                </small>
+                            </div>
+                        }
+                        @if (estagio.Contratos.Count == 0)
+                        {
+                            <div class="item-card-row">
+                                <small class="text-muted">
+                                    Nenhum contrato neste estágio.
+                                </small>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <p class="text-muted mt-3">
+        <small>
+            Título renegociado sai da carteira pelo acordo
+            novo — quem conta é o título do acordo. Contrato
+            cancelado com saldo em aberto continua
+            aparecendo, marcado como cancelado, porque é
+            dinheiro que falta. O agrupamento por estágio é
+            o estágio calculado da régua; o aplicado, que é
+            o efeito que já vale, aparece em cada contrato
+            quando difere. Nenhum número é digitado:
+            corrigir a carteira é baixar, renegociar ou
+            cancelar.
+        </small>
+    </p>
+}
+
+@code {
+    private bool _carregando = true;
+    private string? _erro;
+    private CarteiraVencidaResult? _carteira;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _carteira = await Service.CarteiraVencidaAsync();
+            if (_carteira is null)
+                _erro = "Módulo financeiro indisponível.";
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private static string TextoEstagio(
+        ContratoCarteiraVencidaResult contrato)
+    {
+        if (contrato.EstagioCalculado is null)
+            return "sem régua gravada";
+        var calculado =
+            $"estágio {contrato.EstagioCalculado} " +
+            $"({StatusTexto(contrato.StatusFinanceiroCalculado)})";
+        return contrato.EstagioAplicado
+                == contrato.EstagioCalculado
+            ? calculado
+            : calculado +
+              $" · aplicado: {contrato.EstagioAplicado} " +
+              $"({StatusTexto(contrato.StatusFinanceiroAplicado)})";
+    }
+
+    private static string StatusTexto(string? status)
+        => status switch
+        {
+            "a_vencer" => "a vencer",
+            "vencida" => "vencida",
+            "tolerancia" => "tolerância",
+            "restrita" => "restrita",
+            "suspensa" => "suspensa",
+            "cancelada" => "cancelada",
+            _ => status ?? string.Empty,
+        };
+
+    private static string EstagioBadge(int? estagio)
+        => estagio switch
+        {
+            >= 5 => "bg-dark",
+            4 => "bg-danger",
+            3 => "bg-warning text-dark",
+            _ => "bg-secondary",
+        };
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

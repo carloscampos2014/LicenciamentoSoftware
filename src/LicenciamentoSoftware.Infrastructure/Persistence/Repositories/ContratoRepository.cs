@@ -1965,6 +1965,155 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         long SaldoCentavos,
         string Status);
 
+    /// <summary>
+    /// Dados crus da carteira vencida (Fase 5, tarefa
+    /// 5.2, decisão H4): títulos abertos vencidos antes
+    /// da referência, com a composição aberta de encargos
+    /// recalculada na leitura (decisão E3) — a mesma
+    /// fonte e a mesma conta do total vencido do Resumo
+    /// da Fase 1, para o total das faixas fechar com o
+    /// dele. Só título com saldo de principal maior que
+    /// zero entra: baixado/cancelado não entra, baixa
+    /// parcial já abateu, e o renegociado saiu pelo
+    /// acordo novo (quem conta é o título do acordo).
+    /// Contrato cancelado com saldo vem, marcado pelo
+    /// status, como o Resumo também o conta. Os prazos
+    /// vigentes da régua, o modo de aplicação, o
+    /// adiamento e a confirmação ativa vão junto para o
+    /// handler derivar o estágio calculado/aplicado sem
+    /// inventar prazo. Tenant-scoped pelo idCliente.
+    /// </summary>
+    public async Task<DadosCarteiraVencidaResult>
+        ObterDadosCarteiraVencidaAsync(
+            Guid idCliente, DateTime referencia,
+            CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT t.id                    AS "TituloId",
+                   t.contrato_id           AS "ContratoId",
+                   c.cliente_nome          AS "ClienteNome",
+                   a.titulo                AS "AplicativoTitulo",
+                   c.status                AS "StatusContrato",
+                   t.numero                AS "Numero",
+                   t.valor_centavos        AS "ValorCentavos",
+                   t.vencimento::timestamp AS "Vencimento",
+                   c.modo_aplicacao_estagios
+                                           AS "ModoAplicacaoEstagios",
+                   c.adiar_efeito_fim_semana
+                                           AS "AdiarEfeitoFimSemana",
+                   cr.dias_carencia        AS "DiasCarencia",
+                   cr.dias_ate_restrito    AS "DiasAteRestrito",
+                   cr.dias_ate_suspensao   AS "DiasAteSuspensao",
+                   cr.prazo_x_dias         AS "PrazoXDias",
+                   cr.dias_ate_cancelamento
+                                           AS "DiasAteCancelamento",
+                   COALESCE(cr.multa_percentual, 0)
+                                           AS "MultaPercentual",
+                   COALESCE(cr.juros_mensal_percentual, 0)
+                                           AS "JurosMensalPercentual",
+                   ce.estagio              AS "EstagioConfirmado"
+            FROM titulo t
+            JOIN contrato c ON c.id = t.contrato_id
+            LEFT JOIN licenca l   ON l.id = c.licenca_id
+            LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
+            LEFT JOIN LATERAL (
+                SELECT dias_carencia, dias_ate_restrito,
+                       dias_ate_suspensao, prazo_x_dias,
+                       dias_ate_cancelamento, multa_percentual,
+                       juros_mensal_percentual
+                FROM configuracao_regua
+                WHERE contrato_id = c.id
+                  AND (vigencia_fim IS NULL
+                       OR vigencia_fim >= @Referencia::date)
+                ORDER BY vigencia_inicio DESC, criado_em DESC
+                LIMIT 1
+            ) cr ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT estagio
+                FROM confirmacao_estagio
+                WHERE contrato_id = c.id
+                  AND encerrado_em IS NULL
+                ORDER BY confirmado_em DESC
+                LIMIT 1
+            ) ce ON TRUE
+            WHERE c.id_cliente = @IdCliente
+              AND t.status = 'aberto'
+              AND t.vencimento < @Referencia::date
+            ORDER BY t.vencimento, t.numero
+            """;
+
+        using var conn = _factory.CreateConnection();
+        var linhas = (await conn.QueryAsync<LinhaTituloVencidoCarteira>(
+            new CommandDefinition(sql,
+                new
+                {
+                    IdCliente = idCliente,
+                    Referencia = referencia,
+                },
+                cancellationToken: ct))).AsList();
+        var lancamentos = await ObterLancamentosAsync(
+            conn, linhas.Select(l => l.TituloId).ToArray(), ct);
+
+        var titulos = linhas
+            .Select(linha => (
+                Linha: linha,
+                Composicao: EncargosAtraso.Calcular(
+                    linha.ValorCentavos, linha.Vencimento,
+                    referencia,
+                    new ConfiguracaoEncargos(
+                        linha.MultaPercentual,
+                        linha.JurosMensalPercentual),
+                    LancamentosDe(lancamentos, linha.TituloId))))
+            .Where(x => x.Composicao.SaldoPrincipalCentavos > 0)
+            .Select(x => new TituloVencidoCarteiraResult(
+                x.Linha.TituloId,
+                x.Linha.ContratoId,
+                x.Linha.ClienteNome,
+                x.Linha.AplicativoTitulo,
+                x.Linha.StatusContrato,
+                x.Linha.Numero,
+                x.Linha.Vencimento,
+                x.Composicao.SaldoPrincipalCentavos,
+                x.Composicao.MultaCentavos,
+                x.Composicao.JurosCentavos,
+                x.Composicao.TotalDevidoCentavos,
+                x.Linha.ModoAplicacaoEstagios,
+                x.Linha.AdiarEfeitoFimSemana,
+                x.Linha.DiasCarencia,
+                x.Linha.DiasAteRestrito,
+                x.Linha.DiasAteSuspensao,
+                x.Linha.PrazoXDias,
+                x.Linha.DiasAteCancelamento,
+                x.Linha.EstagioConfirmado))
+            .ToList();
+
+        return new DadosCarteiraVencidaResult(titulos);
+    }
+
+    // Público porque o Dapper materializa por reflexão de outro
+    // assembly — tipo privado aninhado não é acessível a ele.
+    // Prazos anuláveis: contrato sem régua gravada não ganha
+    // estágio inventado (tarefa 5.2).
+    public sealed record LinhaTituloVencidoCarteira(
+        Guid TituloId,
+        Guid ContratoId,
+        string ClienteNome,
+        string? AplicativoTitulo,
+        string StatusContrato,
+        int Numero,
+        long ValorCentavos,
+        DateTime Vencimento,
+        string ModoAplicacaoEstagios,
+        bool AdiarEfeitoFimSemana,
+        int? DiasCarencia,
+        int? DiasAteRestrito,
+        int? DiasAteSuspensao,
+        int? PrazoXDias,
+        int? DiasAteCancelamento,
+        decimal MultaPercentual,
+        decimal JurosMensalPercentual,
+        int? EstagioConfirmado);
+
     public async Task InserirTituloAsync(
         IDbConnection connection, IDbTransaction transaction,
         Titulo titulo, CancellationToken ct = default)

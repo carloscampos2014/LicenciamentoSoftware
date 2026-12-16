@@ -57,6 +57,7 @@ public class FinanceiroControllerTests
             new AlterarQuantidadeHandler(_repo, _uow),
             new ObterResumoFinanceiroHandler(_repo),
             new ObterReceitaPrevistaHandler(_repo),
+            new ObterCarteiraVencidaHandler(_repo),
             new ObterReguaContratoHandler(_repo),
             new ListarInadimplenciaHandler(_repo),
             new ConfirmarEstagioHandler(_repo, _uow),
@@ -270,6 +271,59 @@ public class FinanceiroControllerTests
     {
         var metodo = typeof(FinanceiroController)
             .GetMethod(nameof(FinanceiroController.ReceitaPrevista));
+        metodo.Should().NotBeNull();
+        var atributo = metodo!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), false)
+            .Cast<AuthorizeAttribute>()
+            .Should().ContainSingle().Subject;
+        atributo.Policy.Should().Be("Leitor");
+    }
+
+    // Fase 5, tarefa 5.2 (H4): carteira vencida é
+    // consulta do Leitor atrás da flag — desligada,
+    // 404 sem nem ler os títulos vencidos.
+    [Fact]
+    public async Task CarteiraVencida_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.CarteiraVencida(default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive().ObterDadosCarteiraVencidaAsync(
+            Arg.Any<Guid>(), Arg.Any<DateTime>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CarteiraVencida_FlagLigada_DevolveCarteiraDoVendedor()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _repo.ObterDadosCarteiraVencidaAsync(
+                Vendedor, Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new DadosCarteiraVencidaResult([]));
+
+        var resultado = await _controller.CarteiraVencida(default);
+
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        var carteira = ok.Value.Should()
+            .BeOfType<CarteiraVencidaResult>().Subject;
+        carteira.TotalSaldoCentavos.Should().Be(0);
+        carteira.Faixas.Should().HaveCount(4);
+        carteira.Faixas.Sum(f => f.TotalSaldoCentavos)
+            .Should().Be(carteira.TotalSaldoCentavos);
+        carteira.Estagios.Sum(e => e.TotalSaldoCentavos)
+            .Should().Be(carteira.TotalSaldoCentavos);
+    }
+
+    [Fact]
+    public void CarteiraVencida_ExigeLeitor()
+    {
+        var metodo = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.CarteiraVencida));
         metodo.Should().NotBeNull();
         var atributo = metodo!
             .GetCustomAttributes(typeof(AuthorizeAttribute), false)

@@ -313,6 +313,27 @@ public interface IContratoRepository
             CancellationToken ct = default);
 
     /// <summary>
+    /// Dados crus da carteira vencida do vendedor
+    /// (Fase 5, tarefa 5.2, decisão H4): títulos abertos
+    /// vencidos antes da referência com saldo de
+    /// principal em aberto — a mesma fonte do total
+    /// vencido do Resumo da Fase 1 — com a composição de
+    /// encargos aberta calculada na leitura (decisão E3)
+    /// e os prazos vigentes da régua de cada contrato,
+    /// para o handler agrupar por faixa de atraso e por
+    /// estágio calculado. Título renegociado não vem
+    /// (quem conta é o acordo); contrato cancelado com
+    /// saldo vem, marcado pelo status. Tenant-scoped
+    /// pelo idCliente; referencia é o "hoje" da régua
+    /// (E7), usado no vencimento e na vigência da
+    /// configuração.
+    /// </summary>
+    Task<DadosCarteiraVencidaResult>
+        ObterDadosCarteiraVencidaAsync(
+            Guid idCliente, DateTime referencia,
+            CancellationToken ct = default);
+
+    /// <summary>
     /// Todos os títulos de um contrato do vendedor, em ordem de
     /// número. Contrato de outro vendedor devolve lista vazia.
     /// </summary>

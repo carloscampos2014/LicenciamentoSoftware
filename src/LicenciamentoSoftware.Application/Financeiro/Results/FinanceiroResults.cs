@@ -857,3 +857,142 @@ public sealed record DadosReceitaPrevistaResult(
     IReadOnlyList<DadosContratoReceitaResult> Contratos,
     IReadOnlyList<TituloFaturadoReceitaResult> TitulosFaturados,
     long CreditoPendenteCentavos);
+
+/// <summary>
+/// Contrato listado numa faixa ou num estágio da
+/// carteira vencida (Fase 5, tarefa 5.2, decisão H4):
+/// saldo de PRINCIPAL que falta (baixa parcial já
+/// abateu), multa/juros abertos separados e total
+/// devido, como no Resumo da Fase 1. DiasAtraso é o do
+/// título mais atrasado do contrato naquele
+/// agrupamento; contrato com título em mais de uma
+/// faixa aparece em cada uma com o saldo daquela faixa.
+/// Cancelado marca o contrato cancelado com saldo em
+/// aberto, que continua na carteira. Estágio calculado
+/// é o da régua na leitura (decisão E1); o aplicado é o
+/// efeito que já vale (E2), com o selo de aguardando
+/// confirmação quando o estágio duro calculado ainda
+/// espera o clique do vendedor. Estágio nulo = contrato
+/// sem régua gravada, sem estágio inventado.
+/// </summary>
+public sealed record ContratoCarteiraVencidaResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string StatusContrato,
+    bool Cancelado,
+    long SaldoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    int DiasAtraso,
+    DateTime VencimentoMaisAntigo,
+    int QuantidadeTitulos,
+    int? EstagioCalculado,
+    string? StatusFinanceiroCalculado,
+    int? EstagioAplicado,
+    string? StatusFinanceiroAplicado,
+    bool AguardandoConfirmacao);
+
+/// <summary>
+/// Uma faixa de atraso da carteira vencida (tarefa 5.2,
+/// decisão H4): 1 a 15, 16 a 30, 31 a 60 ou mais de 60
+/// dias (DiasMaximo nulo na última), somando o saldo de
+/// principal dos títulos vencidos nela, com encargos
+/// abertos separados e os contratos que a compõem. As
+/// quatro faixas sempre aparecem, mesmo zeradas.
+/// </summary>
+public sealed record FaixaCarteiraVencidaResult(
+    string Codigo,
+    string Rotulo,
+    int DiasMinimo,
+    int? DiasMaximo,
+    long TotalSaldoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    int QuantidadeTitulos,
+    IReadOnlyList<ContratoCarteiraVencidaResult> Contratos);
+
+/// <summary>
+/// A mesma carteira vencida agrupada pelo estágio
+/// calculado da régua de inadimplência (tarefa 5.2):
+/// estágios 1 a 5 sempre aparecem, mesmo zerados;
+/// estágio 0 (contrato encerrado com saldo) e o grupo
+/// "sem_regua" (contrato sem régua gravada) só aparecem
+/// quando existem. Cada contrato entra uma vez, com o
+/// saldo vencido inteiro, e a soma dos estágios é o
+/// mesmo total das faixas.
+/// </summary>
+public sealed record EstagioCarteiraVencidaResult(
+    int? Estagio,
+    string Codigo,
+    string Rotulo,
+    long TotalSaldoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    int QuantidadeTitulos,
+    IReadOnlyList<ContratoCarteiraVencidaResult> Contratos);
+
+/// <summary>
+/// Carteira vencida do vendedor (Fase 5, tarefa 5.2,
+/// decisão H4): total vencido em saldo de principal —
+/// o mesmo número do Resumo da Fase 1, da mesma fonte —
+/// com multa/juros abertos e total devido separados,
+/// quebrado por faixa de atraso e por estágio da régua,
+/// cada agrupamento listando os contratos. Nenhum
+/// número digitado: baixar, renegociar ou cancelar muda
+/// a próxima leitura.
+/// </summary>
+public sealed record CarteiraVencidaResult(
+    DateTime DataReferencia,
+    long TotalSaldoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    int QuantidadeTitulos,
+    int QuantidadeContratos,
+    IReadOnlyList<FaixaCarteiraVencidaResult> Faixas,
+    IReadOnlyList<EstagioCarteiraVencidaResult> Estagios);
+
+/// <summary>
+/// Título vencido com saldo, dado cru da carteira
+/// vencida (tarefa 5.2): composição aberta já calculada
+/// na leitura (saldo de principal, multa, juros e total
+/// devido, decisão E3 — a mesma conta do Resumo) e os
+/// prazos vigentes da régua do contrato, modo de
+/// aplicação, adiamento e confirmação ativa, para o
+/// handler derivar o estágio calculado/aplicado sem
+/// inventar prazo. Prazos nulos = contrato sem régua
+/// gravada. Título renegociado não vem: quem conta é o
+/// título do acordo.
+/// </summary>
+public sealed record TituloVencidoCarteiraResult(
+    Guid TituloId,
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string StatusContrato,
+    int Numero,
+    DateTime Vencimento,
+    long SaldoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalDevidoCentavos,
+    string ModoAplicacaoEstagios,
+    bool AdiarEfeitoFimSemana,
+    int? DiasCarencia,
+    int? DiasAteRestrito,
+    int? DiasAteSuspensao,
+    int? PrazoXDias,
+    int? DiasAteCancelamento,
+    int? EstagioConfirmado);
+
+/// <summary>
+/// Leitura completa da carteira vencida (tarefa 5.2):
+/// títulos abertos vencidos com saldo do vendedor.
+/// Tenant-scoped pelo idCliente do JWT.
+/// </summary>
+public sealed record DadosCarteiraVencidaResult(
+    IReadOnlyList<TituloVencidoCarteiraResult> Titulos);
