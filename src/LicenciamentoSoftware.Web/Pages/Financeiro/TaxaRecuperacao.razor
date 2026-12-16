@@ -1,0 +1,224 @@
+@page "/financeiro/taxa-recuperacao"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+
+<PageTitle>Taxa de recuperação — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Taxa de recuperação</h1>
+        <p>
+            Dos títulos que venceram em cada mês, quanto se
+            resolveu — baixado por inteiro ou renegociado —
+            em até 30 dias de cada vencimento. É assim que
+            dá para ver se a régua de cobrança funciona:
+            resolução no dia 31 não conta e baixa parcial
+            ainda não é resolução. Abaixo, quem renova nos
+            próximos 60 dias, com os anuais em destaque.
+        </p>
+    </div>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_painel is not null)
+{
+    <h2>Por mês de vencimento</h2>
+    <div class="cards-grid">
+        @foreach (var mes in _painel.Meses)
+        {
+            <div class="item-card">
+                <div class="item-card-body">
+                    <p class="item-card-title">
+                        @NomeMes(mes.Mes)
+                        @if (mes.EmApuracao)
+                        {
+                            <span class="badge bg-warning text-dark">
+                                em apuração
+                            </span>
+                        }
+                    </p>
+                    @if (mes.QuantidadeTitulos == 0)
+                    {
+                        <div class="item-card-row">
+                            <small class="text-muted">
+                                Nenhum título venceu neste mês.
+                            </small>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="item-card-row">
+                            <strong>
+                                @FormatarPercentual(mes.TaxaValorPercentual)
+                            </strong>
+                            <small class="text-muted">
+                                por valor ·
+                                @FormatarPercentual(mes.TaxaQuantidadePercentual)
+                                por quantidade
+                            </small>
+                        </div>
+                        <div class="item-card-row">
+                            <small class="text-muted">
+                                @FormatarReais(mes.ValorResolvidoCentavos)
+                                resolvidos de
+                                @FormatarReais(mes.ValorVencidoCentavos)
+                                vencidos ·
+                                @mes.QuantidadeResolvidos de
+                                @mes.QuantidadeTitulos título(s)
+                            </small>
+                        </div>
+                        @if (mes.EmApuracao)
+                        {
+                            <div class="item-card-row">
+                                <small class="text-muted">
+                                    A janela de 30 dias dos últimos
+                                    vencimentos ainda não fechou —
+                                    a taxa ainda pode subir.
+                                </small>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <h2 class="mt-4">
+        Renovações dos próximos 60 dias
+        <span class="badge bg-secondary">
+            @_painel.QuantidadeRenovacoes contrato(s) ·
+            @FormatarReais(_painel.ValorRenovacoesCentavos)
+        </span>
+    </h2>
+    @if (_painel.Renovacoes.Count == 0)
+    {
+        <div class="empty-state">
+            <p>Nenhum contrato renova nos próximos 60 dias.</p>
+        </div>
+    }
+    else
+    {
+        <div class="cards-grid">
+            @foreach (var renovacao in _painel.Renovacoes)
+            {
+                <div class="item-card">
+                    <div class="item-card-body">
+                        <p class="item-card-title">
+                            @renovacao.ClienteNome
+                            @if (renovacao.DestaqueAnual)
+                            {
+                                <span class="badge bg-warning text-dark">
+                                    anual — destaque
+                                </span>
+                            }
+                            @if (renovacao.Suspenso)
+                            {
+                                <span class="badge bg-danger">
+                                    suspenso
+                                </span>
+                            }
+                        </p>
+                        <div class="item-card-row">
+                            <strong>
+                                @FormatarReais(renovacao.ValorPeriodoCentavos)
+                            </strong>
+                            <small class="text-muted">
+                                @TextoPeriodicidade(renovacao.Periodicidade)
+                            </small>
+                        </div>
+                        <div class="item-card-row">
+                            <small class="text-muted">
+                                @renovacao.AplicativoTitulo ·
+                                renova em
+                                @renovacao.DataRenovacao.ToString("dd/MM/yyyy")
+                                (@TextoDias(renovacao.DiasAteRenovacao))
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <p class="text-muted mt-3">
+        <small>
+            A taxa é dos títulos que venceram no mês, não
+            das baixas recentes. Título cancelado fica
+            fora da conta; o título do acordo de uma
+            renegociação entra no mês do vencimento dele,
+            como qualquer título. Contrato cancelado não
+            renova e não aparece na lista; suspenso
+            aparece marcado, porque ainda é contrato vivo.
+            Nenhum número é digitado: baixar, renegociar
+            ou cancelar muda a próxima leitura.
+        </small>
+    </p>
+}
+
+@code {
+    private static readonly System.Globalization.CultureInfo CulturaPtBr =
+        new("pt-BR");
+
+    private bool _carregando = true;
+    private string? _erro;
+    private TaxaRecuperacaoResult? _painel;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _painel = await Service.TaxaRecuperacaoAsync();
+            if (_painel is null)
+                _erro = "Módulo financeiro indisponível.";
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private static string NomeMes(DateTime mes)
+        => mes.ToString("MMMM 'de' yyyy", CulturaPtBr);
+
+    private static string TextoPeriodicidade(string periodicidade)
+        => periodicidade switch
+        {
+            "mensal" => "por mês",
+            "trimestral" => "por trimestre",
+            "quadrimestral" => "por quadrimestre",
+            "semestral" => "por semestre",
+            "anual" => "por ano",
+            _ => periodicidade,
+        };
+
+    private static string TextoDias(int dias)
+        => dias switch
+        {
+            0 => "hoje",
+            1 => "amanhã",
+            _ => $"em {dias} dias",
+        };
+
+    private static string FormatarPercentual(decimal? percentual)
+        => percentual is null
+            ? "—"
+            : percentual.Value
+                .ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                .Replace(".", ",") + "%";
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

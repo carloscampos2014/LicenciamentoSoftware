@@ -2114,6 +2114,226 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         decimal JurosMensalPercentual,
         int? EstagioConfirmado);
 
+    /// <summary>
+    /// Dados crus da taxa de recuperação e renovações
+    /// (Fase 5, tarefa 5.3, decisões H3 e H6): títulos
+    /// da coorte — vencimento dentro do horizonte e já
+    /// vencido até a referência, aberto, baixado ou
+    /// renegociado; cancelado fica fora, porque não é
+    /// cobrança que a régua recupera — com os
+    /// lançamentos de baixa/estorno de cada um (a data
+    /// em que o saldo de principal zerou sai deles, no
+    /// handler) e, nos renegociados, a data em que o
+    /// acordo nasceu: o menor criado_em dos títulos do
+    /// acordo ligados por titulo_origem_id (decisão
+    /// E4), no dia de America/Sao_Paulo (E7). Título do
+    /// acordo entra na coorte do vencimento dele, como
+    /// qualquer título. Os contratos de assinatura vão
+    /// com prazos vigentes da régua, modo de aplicação,
+    /// adiamento, confirmação ativa e títulos abertos
+    /// com saldo, para o handler listar as renovações
+    /// dos próximos 60 dias e marcar o suspenso pelo
+    /// estágio aplicado sem inventar prazo.
+    /// Tenant-scoped pelo idCliente.
+    /// </summary>
+    public async Task<DadosTaxaRecuperacaoResult>
+        ObterDadosTaxaRecuperacaoAsync(
+            Guid idCliente, DateTime referencia,
+            DateTime inicioCoorte,
+            DateTime fimCoorteExclusivo,
+            CancellationToken ct = default)
+    {
+        const string sqlCoorte = """
+            SELECT t.id                    AS "TituloId",
+                   t.contrato_id           AS "ContratoId",
+                   t.vencimento::timestamp AS "Vencimento",
+                   t.valor_centavos        AS "ValorCentavos",
+                   t.status                AS "Status",
+                   (SELECT MIN(
+                        (filho.criado_em
+                            AT TIME ZONE 'America/Sao_Paulo')::date)
+                    FROM titulo filho
+                    WHERE filho.titulo_origem_id = t.id
+                   )::timestamp            AS "DataRenegociacao"
+            FROM titulo t
+            JOIN contrato c ON c.id = t.contrato_id
+            WHERE c.id_cliente = @IdCliente
+              AND t.status IN ('aberto', 'baixado', 'renegociado')
+              AND t.vencimento >= @InicioCoorte::date
+              AND t.vencimento < @FimCoorteExclusivo::date
+              AND t.vencimento <= @Referencia::date
+            ORDER BY t.vencimento, t.numero
+            """;
+        const string sqlContratos = """
+            SELECT c.id                    AS "ContratoId",
+                   c.cliente_nome          AS "ClienteNome",
+                   a.titulo                AS "AplicativoTitulo",
+                   c.periodicidade         AS "Periodicidade",
+                   c.valor_periodo_centavos
+                                           AS "ValorPeriodoCentavos",
+                   c.data_inicio::timestamp AS "DataInicio",
+                   c.status                AS "Status",
+                   c.modo_aplicacao_estagios
+                                           AS "ModoAplicacaoEstagios",
+                   c.adiar_efeito_fim_semana
+                                           AS "AdiarEfeitoFimSemana",
+                   cr.dias_carencia        AS "DiasCarencia",
+                   cr.dias_ate_restrito    AS "DiasAteRestrito",
+                   cr.dias_ate_suspensao   AS "DiasAteSuspensao",
+                   cr.prazo_x_dias         AS "PrazoXDias",
+                   cr.dias_ate_cancelamento
+                                           AS "DiasAteCancelamento",
+                   ce.estagio              AS "EstagioConfirmado"
+            FROM contrato c
+            LEFT JOIN licenca l   ON l.id = c.licenca_id
+            LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
+            LEFT JOIN LATERAL (
+                SELECT dias_carencia, dias_ate_restrito,
+                       dias_ate_suspensao, prazo_x_dias,
+                       dias_ate_cancelamento
+                FROM configuracao_regua
+                WHERE contrato_id = c.id
+                  AND (vigencia_fim IS NULL
+                       OR vigencia_fim >= @Referencia::date)
+                ORDER BY vigencia_inicio DESC, criado_em DESC
+                LIMIT 1
+            ) cr ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT estagio
+                FROM confirmacao_estagio
+                WHERE contrato_id = c.id
+                  AND encerrado_em IS NULL
+                ORDER BY confirmado_em DESC
+                LIMIT 1
+            ) ce ON TRUE
+            WHERE c.id_cliente = @IdCliente
+              AND c.tipo = 'assinatura'
+            ORDER BY c.criado_em, c.id
+            """;
+        var sqlTitulosAbertos = """
+            SELECT t.contrato_id           AS "ContratoId",
+                   t.id                    AS "Id",
+                   t.numero                AS "Numero",
+                   t.vencimento::timestamp AS "Vencimento",
+                   (t.valor_centavos -
+            """ + "\n" + SqlPrincipalAbatido + "\n" + """
+                   )::bigint               AS "SaldoCentavos",
+                   t.status                AS "Status"
+            FROM titulo t
+            JOIN contrato c ON c.id = t.contrato_id
+            WHERE c.id_cliente = @IdCliente
+              AND c.tipo = 'assinatura'
+              AND t.status = 'aberto'
+              AND t.valor_centavos -
+            """ + "\n" + SqlPrincipalAbatido + "\n" + """
+                  > 0
+            ORDER BY t.vencimento, t.numero
+            """;
+
+        using var conn = _factory.CreateConnection();
+        var linhasCoorte =
+            (await conn.QueryAsync<LinhaTituloCoorteTaxa>(
+                new CommandDefinition(sqlCoorte,
+                    new
+                    {
+                        IdCliente = idCliente,
+                        Referencia = referencia,
+                        InicioCoorte = inicioCoorte,
+                        FimCoorteExclusivo = fimCoorteExclusivo,
+                    },
+                    cancellationToken: ct))).AsList();
+        var lancamentos = await ObterLancamentosAsync(
+            conn, linhasCoorte.Select(l => l.TituloId).ToArray(), ct);
+        var linhasContratos =
+            (await conn.QueryAsync<LinhaContratoRenovacao>(
+                new CommandDefinition(sqlContratos,
+                    new
+                    {
+                        IdCliente = idCliente,
+                        Referencia = referencia,
+                    },
+                    cancellationToken: ct))).AsList();
+        var abertos = (await conn.QueryAsync<LinhaTituloAbertoReceita>(
+            new CommandDefinition(sqlTitulosAbertos,
+                new { IdCliente = idCliente },
+                cancellationToken: ct))).AsList();
+
+        var titulos = linhasCoorte
+            .Select(linha => new TituloCoorteTaxaResult(
+                linha.TituloId,
+                linha.ContratoId,
+                linha.Vencimento,
+                linha.ValorCentavos,
+                linha.Status,
+                linha.DataRenegociacao,
+                LancamentosDe(lancamentos, linha.TituloId)))
+            .ToList();
+
+        var abertosPorContrato = abertos
+            .GroupBy(t => t.ContratoId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<TituloAbertoRegua>)g
+                    .Select(t => new TituloAbertoRegua(
+                        t.Id, t.Numero, t.Vencimento,
+                        t.SaldoCentavos, t.Status))
+                    .ToList());
+        var contratos = linhasContratos
+            .Select(linha => new DadosContratoRenovacaoResult(
+                linha.ContratoId,
+                linha.ClienteNome,
+                linha.AplicativoTitulo,
+                linha.Periodicidade,
+                linha.ValorPeriodoCentavos,
+                linha.DataInicio,
+                linha.Status,
+                linha.ModoAplicacaoEstagios,
+                linha.AdiarEfeitoFimSemana,
+                linha.DiasCarencia,
+                linha.DiasAteRestrito,
+                linha.DiasAteSuspensao,
+                linha.PrazoXDias,
+                linha.DiasAteCancelamento,
+                linha.EstagioConfirmado,
+                abertosPorContrato.TryGetValue(
+                    linha.ContratoId, out var titulosAbertos)
+                    ? titulosAbertos
+                    : []))
+            .ToList();
+
+        return new DadosTaxaRecuperacaoResult(titulos, contratos);
+    }
+
+    // Público porque o Dapper materializa por reflexão
+    // de outro assembly — tipo privado aninhado não é
+    // acessível a ele. DataRenegociacao nula fora do
+    // renegociado; prazos anuláveis: contrato sem régua
+    // gravada não ganha estágio inventado (tarefa 5.3).
+    public sealed record LinhaTituloCoorteTaxa(
+        Guid TituloId,
+        Guid ContratoId,
+        DateTime Vencimento,
+        long ValorCentavos,
+        string Status,
+        DateTime? DataRenegociacao);
+
+    public sealed record LinhaContratoRenovacao(
+        Guid ContratoId,
+        string ClienteNome,
+        string? AplicativoTitulo,
+        string? Periodicidade,
+        long ValorPeriodoCentavos,
+        DateTime DataInicio,
+        string Status,
+        string ModoAplicacaoEstagios,
+        bool AdiarEfeitoFimSemana,
+        int? DiasCarencia,
+        int? DiasAteRestrito,
+        int? DiasAteSuspensao,
+        int? PrazoXDias,
+        int? DiasAteCancelamento,
+        int? EstagioConfirmado);
+
     public async Task InserirTituloAsync(
         IDbConnection connection, IDbTransaction transaction,
         Titulo titulo, CancellationToken ct = default)

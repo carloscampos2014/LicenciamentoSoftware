@@ -181,6 +181,24 @@ public sealed class FinanceiroApiService(HttpClient http)
             .ReadFromJsonAsync<CarteiraVencidaResult>(ct);
     }
 
+    /// <summary>
+    /// Taxa de recuperação e renovações do vendedor
+    /// (Fase 5, tarefa 5.3, decisões H3 e H6): por mês
+    /// de vencimento, quanto da coorte se resolveu em
+    /// até 30 dias, e os contratos que renovam nos
+    /// próximos 60 dias. Null com a flag desligada ou
+    /// em falha — a tela mostra o módulo inativo (D7).
+    /// </summary>
+    public async Task<TaxaRecuperacaoResult?> TaxaRecuperacaoAsync(
+        CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            "financeiro/taxa-recuperacao", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<TaxaRecuperacaoResult>(ct);
+    }
+
     public async Task<(bool Sucesso, IReadOnlyList<TituloResult>? Titulos, string? Erro)>
         GerarProximoTituloAsync(
             Guid contratoId, DateTime? vencimento,

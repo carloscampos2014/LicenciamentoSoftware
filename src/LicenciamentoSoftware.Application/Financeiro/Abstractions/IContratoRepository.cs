@@ -334,6 +334,31 @@ public interface IContratoRepository
             CancellationToken ct = default);
 
     /// <summary>
+    /// Dados crus da taxa de recuperação e renovações
+    /// do vendedor (Fase 5, tarefa 5.3, decisões H3 e
+    /// H6): títulos com vencimento em
+    /// [inicioCoorte, fimCoorteExclusivo) já vencidos
+    /// até a referência, sem os cancelados, com os
+    /// lançamentos de baixa/estorno de cada um e a data
+    /// em que o acordo nasceu nos renegociados — a
+    /// coorte é a dos vencidos do período, resolvidos
+    /// em até 30 dias de cada vencimento — e os
+    /// contratos de assinatura com prazos da régua e
+    /// títulos abertos, para a lista de renovações dos
+    /// próximos 60 dias com o suspenso marcado pelo
+    /// estágio aplicado. A taxa e a janela são cálculo
+    /// puro do handler. Tenant-scoped pelo idCliente;
+    /// referencia é o "hoje" da régua (E7), usado no
+    /// vencimento e na vigência da configuração.
+    /// </summary>
+    Task<DadosTaxaRecuperacaoResult>
+        ObterDadosTaxaRecuperacaoAsync(
+            Guid idCliente, DateTime referencia,
+            DateTime inicioCoorte,
+            DateTime fimCoorteExclusivo,
+            CancellationToken ct = default);
+
+    /// <summary>
     /// Todos os títulos de um contrato do vendedor, em ordem de
     /// número. Contrato de outro vendedor devolve lista vazia.
     /// </summary>

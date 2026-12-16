@@ -363,6 +363,7 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<ObterResumoFinanceiroHandler>();
         services.AddScoped<ObterReceitaPrevistaHandler>();
         services.AddScoped<ObterCarteiraVencidaHandler>();
+        services.AddScoped<ObterTaxaRecuperacaoHandler>();
         services.AddScoped<ObterReguaContratoHandler>();
         services.AddScoped<ListarInadimplenciaHandler>();
         services.AddScoped<ConfirmarEstagioHandler>();

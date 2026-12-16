@@ -996,3 +996,129 @@ public sealed record TituloVencidoCarteiraResult(
 /// </summary>
 public sealed record DadosCarteiraVencidaResult(
     IReadOnlyList<TituloVencidoCarteiraResult> Titulos);
+
+/// <summary>
+/// Um mês da taxa de recuperação (Fase 5, tarefa 5.3,
+/// decisão H3): a coorte é a dos títulos que venceram
+/// no mês — ValorVencidoCentavos é o valor de face
+/// deles e QuantidadeTitulos é quantos são. Resolvido
+/// é o que baixou por inteiro ou renegociou em até 30
+/// dias de cada vencimento; baixa parcial não resolve
+/// e resolução no dia 31 não conta. As duas taxas vão
+/// visíveis, por valor e por quantidade, em percentual
+/// com duas casas; mês sem título vencido não tem taxa
+/// (nula, não zero). EmApuracao marca o mês cuja
+/// janela de 30 dias do último dia ainda não fechou
+/// (leitura A4): os números aparecem, mas ainda podem
+/// subir. Mes é o primeiro dia do mês.
+/// </summary>
+public sealed record MesTaxaRecuperacaoResult(
+    DateTime Mes,
+    bool EmApuracao,
+    long ValorVencidoCentavos,
+    long ValorResolvidoCentavos,
+    int QuantidadeTitulos,
+    int QuantidadeResolvidos,
+    decimal? TaxaValorPercentual,
+    decimal? TaxaQuantidadePercentual);
+
+/// <summary>
+/// Contrato que renova nos próximos 60 dias (Fase 5,
+/// tarefa 5.3, decisão H6), ordenado pela data da
+/// renovação — a próxima virada de ciclo a partir do
+/// início do contrato, a mesma conta da projeção da
+/// receita prevista (5.1). DestaqueAnual marca o
+/// contrato anual, dinheiro grande e decisão do
+/// cliente. Suspenso marca o contrato no estágio 4
+/// aplicado da régua (o efeito que já vale na
+/// licença), que continua na lista porque ainda é
+/// contrato vivo; cancelado e encerrado não aparecem.
+/// </summary>
+public sealed record RenovacaoContratoResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string Periodicidade,
+    DateTime DataRenovacao,
+    int DiasAteRenovacao,
+    long ValorPeriodoCentavos,
+    string StatusContrato,
+    bool DestaqueAnual,
+    bool Suspenso);
+
+/// <summary>
+/// Painel da taxa de recuperação e renovações do
+/// vendedor (Fase 5, tarefa 5.3, decisões H3 e H6):
+/// últimos 6 meses de coorte por vencimento, mês mais
+/// recente primeiro, com a taxa por valor e por
+/// quantidade de cada um, e os contratos que renovam
+/// nos próximos 60 dias com os anuais em destaque.
+/// Nenhum número digitado: baixar, renegociar ou
+/// cancelar muda a próxima leitura.
+/// </summary>
+public sealed record TaxaRecuperacaoResult(
+    DateTime DataReferencia,
+    IReadOnlyList<MesTaxaRecuperacaoResult> Meses,
+    IReadOnlyList<RenovacaoContratoResult> Renovacoes,
+    int QuantidadeRenovacoes,
+    long ValorRenovacoesCentavos);
+
+/// <summary>
+/// Título da coorte da taxa de recuperação, dado cru
+/// (tarefa 5.3): valor de face, vencimento e status,
+/// os lançamentos de baixa/estorno na decomposição da
+/// E3 (principal com sinal, estorno negativo) para o
+/// handler achar a data em que o saldo zerou, e a data
+/// em que o acordo da renegociação nasceu quando o
+/// título está renegociado (nula nos demais). Título
+/// cancelado não vem: cancelado não é cobrança que a
+/// régua recupera.
+/// </summary>
+public sealed record TituloCoorteTaxaResult(
+    Guid TituloId,
+    Guid ContratoId,
+    DateTime Vencimento,
+    long ValorCentavos,
+    string Status,
+    DateTime? DataRenegociacao,
+    IReadOnlyList<LancamentoEncargos> Lancamentos);
+
+/// <summary>
+/// Dados crus de um contrato de assinatura para a
+/// lista de renovações (tarefa 5.3): periodicidade,
+/// valor do período já calculado no servidor (D4),
+/// início (de onde a virada de ciclo anda, como na
+/// projeção da 5.1), prazos vigentes da régua,
+/// confirmação ativa e títulos abertos com saldo — a
+/// entrada do cálculo puro de estágio (E1/E2) que
+/// marca o suspenso. Prazos nulos = contrato sem régua
+/// gravada; o handler não inventa estágio.
+/// </summary>
+public sealed record DadosContratoRenovacaoResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string? Periodicidade,
+    long ValorPeriodoCentavos,
+    DateTime DataInicio,
+    string Status,
+    string ModoAplicacaoEstagios,
+    bool AdiarEfeitoFimSemana,
+    int? DiasCarencia,
+    int? DiasAteRestrito,
+    int? DiasAteSuspensao,
+    int? PrazoXDias,
+    int? DiasAteCancelamento,
+    int? EstagioConfirmado,
+    IReadOnlyList<TituloAbertoRegua> TitulosAbertos);
+
+/// <summary>
+/// Leitura completa da taxa de recuperação e
+/// renovações (tarefa 5.3): títulos da coorte dos
+/// últimos meses com os lançamentos deles e contratos
+/// de assinatura do vendedor. Tenant-scoped pelo
+/// idCliente do JWT.
+/// </summary>
+public sealed record DadosTaxaRecuperacaoResult(
+    IReadOnlyList<TituloCoorteTaxaResult> Titulos,
+    IReadOnlyList<DadosContratoRenovacaoResult> Contratos);
