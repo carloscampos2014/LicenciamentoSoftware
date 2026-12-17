@@ -58,6 +58,7 @@ public class FinanceiroControllerTests
             new ObterResumoFinanceiroHandler(_repo),
             new ObterReceitaPrevistaHandler(_repo),
             new ObterCarteiraVencidaHandler(_repo),
+            new ObterTaxaRecuperacaoHandler(_repo),
             new ObterReguaContratoHandler(_repo),
             new ListarInadimplenciaHandler(_repo),
             new ConfirmarEstagioHandler(_repo, _uow),
@@ -324,6 +325,62 @@ public class FinanceiroControllerTests
     {
         var metodo = typeof(FinanceiroController)
             .GetMethod(nameof(FinanceiroController.CarteiraVencida));
+        metodo.Should().NotBeNull();
+        var atributo = metodo!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), false)
+            .Cast<AuthorizeAttribute>()
+            .Should().ContainSingle().Subject;
+        atributo.Policy.Should().Be("Leitor");
+    }
+
+    // Fase 5, tarefa 5.3 (H3/H6): taxa de recuperação
+    // e renovações é consulta do Leitor atrás da flag —
+    // desligada, 404 sem nem ler a coorte.
+    [Fact]
+    public async Task TaxaRecuperacao_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.TaxaRecuperacao(default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive().ObterDadosTaxaRecuperacaoAsync(
+            Arg.Any<Guid>(), Arg.Any<DateTime>(),
+            Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task TaxaRecuperacao_FlagLigada_DevolvePainelDoVendedor()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _repo.ObterDadosTaxaRecuperacaoAsync(
+                Vendedor, Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new DadosTaxaRecuperacaoResult([], []));
+
+        var resultado = await _controller.TaxaRecuperacao(default);
+
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        var painel = ok.Value.Should()
+            .BeOfType<TaxaRecuperacaoResult>().Subject;
+        painel.Meses.Should().HaveCount(6);
+        painel.Meses.Should().OnlyContain(
+            m => m.TaxaValorPercentual == null
+                 && m.TaxaQuantidadePercentual == null);
+        painel.Renovacoes.Should().BeEmpty();
+        painel.QuantidadeRenovacoes.Should().Be(0);
+        painel.ValorRenovacoesCentavos.Should().Be(0);
+    }
+
+    [Fact]
+    public void TaxaRecuperacao_ExigeLeitor()
+    {
+        var metodo = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.TaxaRecuperacao));
         metodo.Should().NotBeNull();
         var atributo = metodo!
             .GetCustomAttributes(typeof(AuthorizeAttribute), false)

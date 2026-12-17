@@ -486,6 +486,56 @@ public sealed record CarteiraVencidaResult(
     IReadOnlyList<EstagioCarteiraVencidaResult> Estagios);
 
 /// <summary>
+/// Um mês da taxa de recuperação (Fase 5, tarefa 5.3,
+/// decisão H3): dos títulos que venceram no mês,
+/// quanto baixou por inteiro ou renegociou em até 30
+/// dias de cada vencimento, por valor e por
+/// quantidade. EmApuracao marca o mês cuja janela de
+/// 30 dias ainda não fechou (A4); taxa nula é mês sem
+/// título vencido.
+/// </summary>
+public sealed record MesTaxaRecuperacaoResult(
+    DateTime Mes,
+    bool EmApuracao,
+    long ValorVencidoCentavos,
+    long ValorResolvidoCentavos,
+    int QuantidadeTitulos,
+    int QuantidadeResolvidos,
+    decimal? TaxaValorPercentual,
+    decimal? TaxaQuantidadePercentual);
+
+/// <summary>
+/// Contrato que renova nos próximos 60 dias (Fase 5,
+/// tarefa 5.3, decisão H6), ordenado pela data.
+/// DestaqueAnual marca o anual; Suspenso marca o
+/// estágio 4 aplicado, que continua na lista.
+/// </summary>
+public sealed record RenovacaoContratoResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string Periodicidade,
+    DateTime DataRenovacao,
+    int DiasAteRenovacao,
+    long ValorPeriodoCentavos,
+    string StatusContrato,
+    bool DestaqueAnual,
+    bool Suspenso);
+
+/// <summary>
+/// Painel da taxa de recuperação e renovações (Fase 5,
+/// tarefa 5.3, decisões H3 e H6): últimos 6 meses de
+/// coorte por vencimento, mês mais recente primeiro,
+/// e as renovações dos próximos 60 dias.
+/// </summary>
+public sealed record TaxaRecuperacaoResult(
+    DateTime DataReferencia,
+    IReadOnlyList<MesTaxaRecuperacaoResult> Meses,
+    IReadOnlyList<RenovacaoContratoResult> Renovacoes,
+    int QuantidadeRenovacoes,
+    long ValorRenovacoesCentavos);
+
+/// <summary>
 /// Renegociação (tarefa 2.7, decisão E4): forma (reagendar,
 /// parcelamento, juncao), vencimento escolhido, parcelas e
 /// perdão de encargos com motivo. O valor do acordo é

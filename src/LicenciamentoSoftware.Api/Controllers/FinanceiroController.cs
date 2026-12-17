@@ -59,6 +59,12 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// consulta quanto está vencido por faixa de atraso e
 /// por estágio da régua, somando o saldo que falta,
 /// com os contratos de cada agrupamento.
+/// Taxa de recuperação e renovações (Fase 5, tarefa
+/// 5.3, H3/H6): Leitor consulta, por mês de
+/// vencimento, quanto da coorte se resolveu em até 30
+/// dias (por valor e por quantidade) e os contratos
+/// que renovam nos próximos 60 dias, anuais em
+/// destaque.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -85,6 +91,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly ObterResumoFinanceiroHandler _resumoHandler;
     private readonly ObterReceitaPrevistaHandler _receitaPrevistaHandler;
     private readonly ObterCarteiraVencidaHandler _carteiraVencidaHandler;
+    private readonly ObterTaxaRecuperacaoHandler _taxaRecuperacaoHandler;
     private readonly ObterReguaContratoHandler _reguaHandler;
     private readonly ListarInadimplenciaHandler _inadimplenciaHandler;
     private readonly ConfirmarEstagioHandler _confirmarEstagioHandler;
@@ -124,6 +131,7 @@ public sealed class FinanceiroController : ControllerBase
         ObterResumoFinanceiroHandler resumoHandler,
         ObterReceitaPrevistaHandler receitaPrevistaHandler,
         ObterCarteiraVencidaHandler carteiraVencidaHandler,
+        ObterTaxaRecuperacaoHandler taxaRecuperacaoHandler,
         ObterReguaContratoHandler reguaHandler,
         ListarInadimplenciaHandler inadimplenciaHandler,
         ConfirmarEstagioHandler confirmarEstagioHandler,
@@ -162,6 +170,7 @@ public sealed class FinanceiroController : ControllerBase
         _resumoHandler = resumoHandler;
         _receitaPrevistaHandler = receitaPrevistaHandler;
         _carteiraVencidaHandler = carteiraVencidaHandler;
+        _taxaRecuperacaoHandler = taxaRecuperacaoHandler;
         _reguaHandler = reguaHandler;
         _inadimplenciaHandler = inadimplenciaHandler;
         _confirmarEstagioHandler = confirmarEstagioHandler;
@@ -665,6 +674,32 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             ObterCarteiraVencidaResult.Sucesso s => Ok(s.Carteira),
+            _ => NotFound(), // ModuloInativo, sem vazar dado
+        };
+    }
+
+    /// <summary>
+    /// Taxa de recuperação e renovações do vendedor
+    /// (Fase 5, tarefa 5.3, decisões H3 e H6): dos
+    /// títulos que venceram em cada um dos últimos 6
+    /// meses, quanto baixou por inteiro ou renegociou
+    /// em até 30 dias de cada vencimento — por valor e
+    /// por quantidade, mês ainda aberto marcado "em
+    /// apuração" (A4) — e os contratos que renovam nos
+    /// próximos 60 dias, ordenados por data, anuais em
+    /// destaque e suspenso marcado. Leitor consulta
+    /// (D7); flag desligada: 404, sem vazar dado.
+    /// </summary>
+    [HttpGet("taxa-recuperacao")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> TaxaRecuperacao(
+        CancellationToken ct)
+    {
+        var resultado = await _taxaRecuperacaoHandler.HandleAsync(
+            _currentUser.IdCliente, null, ct);
+        return resultado switch
+        {
+            ObterTaxaRecuperacaoResult.Sucesso s => Ok(s.Painel),
             _ => NotFound(), // ModuloInativo, sem vazar dado
         };
     }
