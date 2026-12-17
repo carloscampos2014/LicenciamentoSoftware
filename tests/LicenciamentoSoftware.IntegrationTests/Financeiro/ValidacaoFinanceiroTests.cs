@@ -105,10 +105,6 @@ public class ValidacaoFinanceiroTests : IDisposable
 
         await AplicarEstagiosAsync(
             conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
-        await AplicarEstagiosAsync(
-            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
-        await AplicarEstagiosAsync(
-            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
         var restrita = await ValidarAsync(licenca, Inicio.AddDays(10));
         restrita.Financeiro!.Estagio.Should().Be(3);
         restrita.Financeiro.StatusFinanceiro.Should().Be("restrita");
@@ -224,6 +220,11 @@ public class ValidacaoFinanceiroTests : IDisposable
         tolerancia.Financeiro!.Estagio.Should().Be(2);
         tolerancia.Financeiro.StatusFinanceiro.Should().Be("tolerancia");
 
+        // Restrito aplicado pelo job da tarefa 5.4 (H2),
+        // depois do aviso de tolerância: sem a aplicação
+        // gravada, o aplicado ficaria em tolerância.
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
         var restrita = await ValidarAsync(licenca, Inicio.AddDays(10));
         restrita.Financeiro!.Estagio.Should().Be(3);
         restrita.Financeiro.StatusFinanceiro.Should().Be("restrita");
