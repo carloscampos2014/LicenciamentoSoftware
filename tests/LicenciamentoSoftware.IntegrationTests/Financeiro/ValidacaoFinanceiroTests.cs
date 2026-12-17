@@ -107,6 +107,8 @@ public class ValidacaoFinanceiroTests : IDisposable
             conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
         await AplicarEstagiosAsync(
             conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
         var restrita = await ValidarAsync(licenca, Inicio.AddDays(10));
         restrita.Financeiro!.Estagio.Should().Be(3);
         restrita.Financeiro.StatusFinanceiro.Should().Be("restrita");
