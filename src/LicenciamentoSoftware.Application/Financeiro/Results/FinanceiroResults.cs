@@ -1091,6 +1091,49 @@ public sealed record TaxaRecuperacaoResult(
     long ValorRenovacoesCentavos);
 
 /// <summary>
+/// Contrato sugerido para cancelamento (Fase 5, tarefa
+/// 5.5, decisão H5): o título aberto mais antigo com
+/// saldo cruzou o prazo de cancelamento do contrato
+/// (padrão de 90 dias de atraso, decisão E5 — aos 90
+/// dias já sugere, como a régua calcula o estágio 5
+/// desde a Fase 2), o estágio aplicado continua no
+/// máximo suspenso (4) e nada cancela sozinho: cancelar
+/// exige clique e motivo do vendedor, pelo caminho de
+/// confirmação já existente (tarefa 2.6). DiasAtraso e
+/// VencimentoMaisAntigo são do título que manda;
+/// SaldoVencidoCentavos é o principal vencido que
+/// falta, com multa/juros abertos separados, e
+/// SaldoTotalAbertoCentavos é todo o principal em
+/// aberto do contrato, incluindo título ainda a
+/// vencer — o vendedor decide vendo o total que falta,
+/// não só o título velho. SugeridoDesde é o dia em que
+/// o prazo foi cruzado. Quitar ou renegociar tira o
+/// contrato da lista na leitura seguinte: sugestão é
+/// leitura calculada, não registro gravado.
+/// </summary>
+public sealed record SugestaoCancelamentoResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string StatusContrato,
+    int DiasAtraso,
+    int DiasAteCancelamento,
+    DateTime VencimentoMaisAntigo,
+    DateTime SugeridoDesde,
+    int EstagioCalculado,
+    string StatusFinanceiroCalculado,
+    int EstagioAplicado,
+    string StatusFinanceiroAplicado,
+    bool AguardandoConfirmacao,
+    long SaldoVencidoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalVencidoCentavos,
+    long SaldoTotalAbertoCentavos,
+    long TotalDevidoCentavos,
+    int QuantidadeTitulosAbertos);
+
+/// <summary>
 /// Título da coorte da taxa de recuperação, dado cru
 /// (tarefa 5.3): valor de face, vencimento e status,
 /// os lançamentos de baixa/estorno na decomposição da

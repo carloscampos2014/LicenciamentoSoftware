@@ -536,6 +536,40 @@ public sealed record TaxaRecuperacaoResult(
     long ValorRenovacoesCentavos);
 
 /// <summary>
+/// Contrato sugerido para cancelamento (Fase 5, tarefa
+/// 5.5, decisão H5): título aberto mais antigo com
+/// saldo além do prazo de cancelamento do contrato
+/// (padrão de 90 dias de atraso), estágio aplicado no
+/// máximo suspenso e aguardando a decisão do vendedor
+/// — nenhum job cancela; cancelar exige clique e
+/// motivo do Administrador, pelo caminho de
+/// confirmação já existente. Saldo vencido e saldo
+/// total em aberto (inclui título a vencer) separados,
+/// com multa/juros abertos.
+/// </summary>
+public sealed record SugestaoCancelamentoResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string StatusContrato,
+    int DiasAtraso,
+    int DiasAteCancelamento,
+    DateTime VencimentoMaisAntigo,
+    DateTime SugeridoDesde,
+    int EstagioCalculado,
+    string StatusFinanceiroCalculado,
+    int EstagioAplicado,
+    string StatusFinanceiroAplicado,
+    bool AguardandoConfirmacao,
+    long SaldoVencidoCentavos,
+    long MultaCentavos,
+    long JurosCentavos,
+    long TotalVencidoCentavos,
+    long SaldoTotalAbertoCentavos,
+    long TotalDevidoCentavos,
+    int QuantidadeTitulosAbertos);
+
+/// <summary>
 /// Renegociação (tarefa 2.7, decisão E4): forma (reagendar,
 /// parcelamento, juncao), vencimento escolhido, parcelas e
 /// perdão de encargos com motivo. O valor do acordo é

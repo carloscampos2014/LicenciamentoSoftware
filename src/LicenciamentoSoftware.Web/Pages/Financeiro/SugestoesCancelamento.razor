@@ -1,0 +1,213 @@
+@page "/financeiro/sugestoes-cancelamento"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+@inject NavigationManager Nav
+
+<PageTitle>Sugestões de cancelamento — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Sugestões de cancelamento</h1>
+        <p>
+            Contratos cujo título mais antigo em aberto passou
+            do prazo de cancelamento (padrão de 90 dias de
+            atraso). Nada aqui cancela sozinho: o contrato
+            continua suspenso até você decidir, e cancelar
+            exige o seu clique com o motivo — a devolução
+            proporcional fica registrada para acertar fora da
+            plataforma, sem reativação. Se o cliente quitar ou
+            renegociar, o contrato sai desta lista.
+        </p>
+    </div>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else if (_itens.Count == 0)
+{
+    <div class="empty-state">
+        <p>
+            Nenhum contrato aguardando decisão de
+            cancelamento.
+        </p>
+    </div>
+}
+else
+{
+    <div class="item-card">
+        <div class="item-card-body">
+            @foreach (var item in _itens)
+            {
+                <div class="item-card-row">
+                    <strong>@item.ClienteNome</strong>
+                    <span class="badge bg-dark">
+                        sugestão de cancelamento
+                    </span>
+                    <span class="badge bg-warning text-dark">
+                        aguardando sua decisão
+                    </span>
+                    <br />
+                    <small class="text-muted">
+                        @item.AplicativoTitulo ·
+                        @item.DiasAtraso dia(s) de atraso
+                        (prazo de @item.DiasAteCancelamento dias) ·
+                        título mais antigo venceu em
+                        @item.VencimentoMaisAntigo.ToString("dd/MM/yyyy") ·
+                        sugerido desde
+                        @item.SugeridoDesde.ToString("dd/MM/yyyy") ·
+                        aplicado: @item.EstagioAplicado
+                        (@StatusTexto(item.StatusFinanceiroAplicado))
+                    </small>
+                    <br />
+                    <small class="text-danger">
+                        vencido: principal
+                        @FormatarReais(item.SaldoVencidoCentavos) +
+                        multa @FormatarReais(item.MultaCentavos) +
+                        juros @FormatarReais(item.JurosCentavos) =
+                        <strong>@FormatarReais(item.TotalVencidoCentavos)</strong>
+                    </small>
+                    <br />
+                    <small class="text-muted">
+                        saldo total em aberto do contrato:
+                        @FormatarReais(item.SaldoTotalAbertoCentavos)
+                        de principal em
+                        @item.QuantidadeTitulosAbertos título(s),
+                        total devido
+                        <strong>@FormatarReais(item.TotalDevidoCentavos)</strong>
+                    </small>
+                    <br />
+                    <button class="btn btn-outline-secondary btn-sm mt-1"
+                            @onclick="() => AbrirContrato(item.ContratoId)">
+                        Abrir contrato
+                    </button>
+                    <AuthorizeView Roles="AdministradorCliente">
+                        <span style="display:inline-flex;gap:.5rem;flex-wrap:wrap;align-items:end;margin-left:.5rem">
+                            <input type="text" class="form-control" maxlength="500"
+                                   placeholder="Motivo do cancelamento (obrigatório)"
+                                   @bind="_motivos[item.ContratoId]" />
+                            <button class="btn btn-danger btn-sm"
+                                    @onclick="() => Cancelar(item)"
+                                    disabled="@_cancelando">
+                                Confirmar cancelamento
+                            </button>
+                        </span>
+                    </AuthorizeView>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (_erroAcao is not null)
+    {
+        <div class="alert alert-danger mt-2">@_erroAcao</div>
+    }
+    @if (_sucessoAcao is not null)
+    {
+        <div class="alert alert-success mt-2">@_sucessoAcao</div>
+    }
+}
+
+@code {
+    private bool _carregando = true;
+    private string? _erro;
+    private List<SugestaoCancelamentoResult> _itens = [];
+    private readonly Dictionary<Guid, string> _motivos = [];
+    private bool _cancelando;
+    private string? _erroAcao;
+    private string? _sucessoAcao;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var status = await Service.StatusAsync();
+            if (status?.ModuloAtivo != true)
+            {
+                _erro = "Módulo financeiro indisponível.";
+                return;
+            }
+            await Recarregar();
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private async Task Recarregar()
+    {
+        var itens = await Service.SugestoesCancelamentoAsync();
+        if (itens is null)
+        {
+            _erro = "Módulo financeiro indisponível.";
+            return;
+        }
+        _itens = itens.ToList();
+        foreach (var item in _itens)
+            _motivos.TryAdd(item.ContratoId, string.Empty);
+    }
+
+    private void AbrirContrato(Guid contratoId) =>
+        Nav.NavigateTo($"/financeiro/contratos/{contratoId}");
+
+    private async Task Cancelar(SugestaoCancelamentoResult item)
+    {
+        _erroAcao = null;
+        _sucessoAcao = null;
+        var motivo = _motivos.GetValueOrDefault(item.ContratoId);
+        if (string.IsNullOrWhiteSpace(motivo))
+        {
+            _erroAcao = "Informe o motivo do cancelamento.";
+            return;
+        }
+        _cancelando = true;
+        try
+        {
+            var (sucesso, regua, erro) =
+                await Service.ConfirmarEstagioAsync(
+                    item.ContratoId, 5, motivo);
+            if (!sucesso || regua is null)
+            {
+                _erroAcao = erro
+                    ?? "Não foi possível confirmar o cancelamento.";
+                return;
+            }
+            _sucessoAcao =
+                "Cancelamento confirmado. Devolução " +
+                "proporcional registrada: " +
+                $"{FormatarReais(regua.DevolucaoProporcionalCentavos ?? 0)} " +
+                "a acertar fora da plataforma; títulos " +
+                "abertos continuam devidos.";
+            _motivos[item.ContratoId] = string.Empty;
+            await Recarregar();
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _cancelando = false; }
+    }
+
+    private static string StatusTexto(string status) => status switch
+    {
+        "a_vencer" => "a vencer",
+        "vencida" => "vencida",
+        "tolerancia" => "tolerância",
+        "restrita" => "restrita",
+        "suspensa" => "suspensa",
+        "cancelada" => "cancelada",
+        _ => status,
+    };
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}
