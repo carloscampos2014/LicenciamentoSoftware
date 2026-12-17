@@ -65,6 +65,12 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// dias (por valor e por quantidade) e os contratos
 /// que renovam nos próximos 60 dias, anuais em
 /// destaque.
+/// Sugestões de cancelamento (Fase 5, tarefa 5.5, H5):
+/// Leitor lista os contratos além do prazo de
+/// cancelamento (padrão de 90 dias) que aguardam a
+/// decisão do vendedor; nenhum job cancela — cancelar
+/// continua exigindo clique e motivo do
+/// AdministradorCliente no endpoint de confirmação.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -94,6 +100,7 @@ public sealed class FinanceiroController : ControllerBase
     private readonly ObterTaxaRecuperacaoHandler _taxaRecuperacaoHandler;
     private readonly ObterReguaContratoHandler _reguaHandler;
     private readonly ListarInadimplenciaHandler _inadimplenciaHandler;
+    private readonly ListarSugestoesCancelamentoHandler _sugestoesCancelamentoHandler;
     private readonly ConfirmarEstagioHandler _confirmarEstagioHandler;
     private readonly ReverterConfirmacaoHandler _reverterConfirmacaoHandler;
     private readonly RenegociarTituloHandler _renegociarTituloHandler;
@@ -134,6 +141,7 @@ public sealed class FinanceiroController : ControllerBase
         ObterTaxaRecuperacaoHandler taxaRecuperacaoHandler,
         ObterReguaContratoHandler reguaHandler,
         ListarInadimplenciaHandler inadimplenciaHandler,
+        ListarSugestoesCancelamentoHandler sugestoesCancelamentoHandler,
         ConfirmarEstagioHandler confirmarEstagioHandler,
         ReverterConfirmacaoHandler reverterConfirmacaoHandler,
         RenegociarTituloHandler renegociarTituloHandler,
@@ -173,6 +181,7 @@ public sealed class FinanceiroController : ControllerBase
         _taxaRecuperacaoHandler = taxaRecuperacaoHandler;
         _reguaHandler = reguaHandler;
         _inadimplenciaHandler = inadimplenciaHandler;
+        _sugestoesCancelamentoHandler = sugestoesCancelamentoHandler;
         _confirmarEstagioHandler = confirmarEstagioHandler;
         _reverterConfirmacaoHandler = reverterConfirmacaoHandler;
         _renegociarTituloHandler = renegociarTituloHandler;
@@ -347,6 +356,33 @@ public sealed class FinanceiroController : ControllerBase
         {
             ListarInadimplenciaResult.Sucesso s => Ok(s.Itens),
             _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Sugestões de cancelamento do vendedor (Fase 5,
+    /// tarefa 5.5, decisão H5): contratos cujo título
+    /// aberto mais antigo com saldo cruzou o prazo de
+    /// cancelamento (padrão de 90 dias de atraso),
+    /// continua suspenso no máximo e aguarda a decisão
+    /// humana — nenhum job cancela contrato. Cancelar
+    /// segue pelo endpoint de confirmação de estágio,
+    /// com clique e motivo do AdministradorCliente.
+    /// Leitor consulta (D7); flag desligada: 404, sem
+    /// vazar dado.
+    /// </summary>
+    [HttpGet("sugestoes-cancelamento")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> SugestoesCancelamento(
+        CancellationToken ct)
+    {
+        var resultado = await _sugestoesCancelamentoHandler
+            .HandleAsync(_currentUser.IdCliente, null, ct);
+        return resultado switch
+        {
+            ListarSugestoesCancelamentoResult.Sucesso s =>
+                Ok(s.Itens),
+            _ => NotFound(), // ModuloInativo, sem vazar dado
         };
     }
 

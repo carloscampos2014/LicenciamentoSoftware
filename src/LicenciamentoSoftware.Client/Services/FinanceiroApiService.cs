@@ -322,6 +322,25 @@ public sealed class FinanceiroApiService(HttpClient http)
     }
 
     /// <summary>
+    /// Sugestões de cancelamento (Fase 5, tarefa 5.5,
+    /// decisão H5): contratos além do prazo de
+    /// cancelamento aguardando a decisão humana —
+    /// nenhum job cancela. Null com a flag desligada —
+    /// a tela mostra o módulo inativo (D7).
+    /// </summary>
+    public async Task<IReadOnlyList<SugestaoCancelamentoResult>?>
+        SugestoesCancelamentoAsync(
+            CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            "financeiro/sugestoes-cancelamento", ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<List<SugestaoCancelamentoResult>>(
+                ct);
+    }
+
+    /// <summary>
     /// Corrige o e-mail de cobrança e/ou o opt-out do
     /// cliente final do contrato (tarefa 3.3, decisão F3).
     /// Operador/Administrador; Leitor recebe o erro de papel.

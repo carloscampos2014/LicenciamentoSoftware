@@ -61,6 +61,7 @@ public class FinanceiroControllerTests
             new ObterTaxaRecuperacaoHandler(_repo),
             new ObterReguaContratoHandler(_repo),
             new ListarInadimplenciaHandler(_repo),
+            new ListarSugestoesCancelamentoHandler(_repo),
             new ConfirmarEstagioHandler(_repo, _uow),
             new ReverterConfirmacaoHandler(_repo, _uow),
             new RenegociarTituloHandler(_repo, _uow),
@@ -381,6 +382,55 @@ public class FinanceiroControllerTests
     {
         var metodo = typeof(FinanceiroController)
             .GetMethod(nameof(FinanceiroController.TaxaRecuperacao));
+        metodo.Should().NotBeNull();
+        var atributo = metodo!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), false)
+            .Cast<AuthorizeAttribute>()
+            .Should().ContainSingle().Subject;
+        atributo.Policy.Should().Be("Leitor");
+    }
+
+    // Fase 5, tarefa 5.5 (H5): sugestões de
+    // cancelamento é consulta do Leitor atrás da flag —
+    // desligada, 404 sem nem ler os contratos; ligada,
+    // devolve a lista do vendedor (vazia sem contrato
+    // além do prazo). Cancelar continua no endpoint de
+    // confirmação, só do AdministradorCliente.
+    [Fact]
+    public async Task SugestoesCancelamento_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.SugestoesCancelamento(default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive().ListarDadosReguaContratosAsync(
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SugestoesCancelamento_FlagLigada_DevolveListaDoVendedor()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _repo.ListarDadosReguaContratosAsync(
+                Vendedor, Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var resultado = await _controller.SugestoesCancelamento(default);
+
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should()
+            .BeAssignableTo<IReadOnlyList<SugestaoCancelamentoResult>>()
+            .Which.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SugestoesCancelamento_ExigeLeitor()
+    {
+        var metodo = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.SugestoesCancelamento));
         metodo.Should().NotBeNull();
         var atributo = metodo!
             .GetCustomAttributes(typeof(AuthorizeAttribute), false)
