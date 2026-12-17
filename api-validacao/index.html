@@ -1717,11 +1717,11 @@ antigas não quebram.</p>
 </tr>
 <tr>
 <td><code>estagioCalculado</code></td>
-<td>Estágio calculado pela régua, antes de confirmação do vendedor (tarefa 2.6)</td>
+<td>Estágio calculado pela régua na leitura, antes da aplicação automática do job (tarefas 2.6/5.4)</td>
 </tr>
 <tr>
 <td><code>aguardandoConfirmacao</code></td>
-<td><code>true</code> quando há estágio duro calculado sem o clique do vendedor</td>
+<td><code>true</code> só quando o cancelamento (5) calculado espera o clique do vendedor (H5)</td>
 </tr>
 <tr>
 <td><code>efeitoAdiadoEm</code></td>
@@ -1730,14 +1730,16 @@ antigas não quebram.</p>
 </tbody>
 </table>
 <p>Desde a tarefa 2.6, <code>estagio</code>/<code>statusFinanceiro</code> são o estágio
-<strong>aplicado</strong> — o efeito que já vale. No modo manual (sugestão para
-contratos novos), estágio duro sem confirmação do vendedor não
-suspende nem cancela: a resposta traz o teto aplicado (tolerância ou
-o último estágio confirmado) com <code>estagioCalculado</code> e
-<code>aguardandoConfirmacao: true</code>. No modo automático, aplicado
-acompanha o calculado, exceto o cancelamento (5), que sempre pede
-confirmação: sem ela, devolve <code>suspensa</code> aguardando confirmação, e
-só vira <code>cancelada</code> depois do clique do administrador do vendedor.</p>
+<strong>aplicado</strong> — o efeito que já vale. Desde a tarefa 5.4 (decisão
+H2), restrito (3) e suspenso (4) são automáticos para todos, sem
+flag nem confirmação do vendedor: quem aplica é o job diário das
+00:55 (America/Sao_Paulo), depois da conferência no provedor e
+nunca antes do aviso de tolerância tentado. Antes da aplicação
+gravada, a resposta traz o teto aplicado (tolerância ou o último
+estágio gravado) com <code>estagioCalculado</code> dizendo o que a régua já
+calculou. O cancelamento (5) sempre pede confirmação: sem ela,
+devolve <code>suspensa</code> com <code>aguardandoConfirmacao: true</code>, e só vira
+<code>cancelada</code> depois do clique do administrador do vendedor.</p>
 <p>Comportamento por estágio aplicado:</p>
 <ul>
 <li><strong>Estágios 0 a 3 — HTTP 200 com aviso.</strong> A licença valida; os campos
