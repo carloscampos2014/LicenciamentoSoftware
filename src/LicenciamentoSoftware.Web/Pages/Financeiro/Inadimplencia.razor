@@ -10,10 +10,12 @@
         <h1>Inadimplência</h1>
         <p>
             Contratos em atraso, do estágio mais grave ao mais leve.
-            Estágio duro no modo manual só vale depois do seu clique
-            de confirmação, com motivo na trilha. Falha ou supressão
-            do aviso automático aparece aqui para você cobrar pelo
-            seu canal — o efeito do estágio não adia por e-mail.
+            Restrito e suspenso entram automaticamente para todos,
+            pelo job diário depois do aviso de tolerância, com o
+            motivo na trilha; só o cancelamento pede o seu clique.
+            Falha ou supressão do aviso automático aparece aqui
+            para você cobrar pelo seu canal — o efeito do estágio
+            não adia por e-mail.
         </p>
     </div>
 </div>
@@ -70,8 +72,6 @@ else
                         }
                         · aplicado: @item.EstagioAplicado
                         (@StatusTexto(item.StatusFinanceiroAplicado))
-                        · modo @(item.ModoAplicacaoEstagios == "manual"
-                            ? "manual com confirmação" : "automático")
                         @if (item.ProximoMarcoEm is not null)
                         {
                             <span>

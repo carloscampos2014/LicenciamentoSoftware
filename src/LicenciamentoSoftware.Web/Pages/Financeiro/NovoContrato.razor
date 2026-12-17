@@ -209,7 +209,7 @@ else
             <input class="form-control" type="number" min="1" @bind="_reguaCancelamento" />
             <small class="text-muted">
                 Sugestão: 90 dias. O cancelamento sempre pede a sua
-                confirmação, mesmo no modo automático.
+                confirmação; restrito e suspenso são automáticos.
             </small>
         </div>
         <div class="form-group">
@@ -224,14 +224,12 @@ else
         </div>
         <div class="form-group">
             <label class="form-label">Aplicação dos estágios duros (restrito, suspenso, cancelado)</label>
-            <select class="form-select" @bind="_modoAplicacaoEstagios">
-                <option value="manual">Manual: só vale com a minha confirmação (sugestão)</option>
-                <option value="automatico">Automática: restrito e suspenso valem sozinhos</option>
-            </select>
             <small class="text-muted">
-                No manual, a tela de Inadimplência mostra o estágio
-                pendente e nada suspende sem o seu clique. O
-                cancelamento pede confirmação nos dois modos.
+                Restrito e suspenso entram automaticamente para
+                todos, pelo job diário depois do aviso de
+                tolerância — sem interruptor e sem confirmação.
+                O cancelamento sempre pede a sua confirmação,
+                com motivo.
             </small>
         </div>
         <div class="form-group">
@@ -340,7 +338,7 @@ else
     private int _reguaCancelamento = 90;
     private decimal _multaPercentual = 2;
     private decimal _jurosMensalPercentual = 1;
-    private string _modoAplicacaoEstagios = "manual";
+    private string _modoAplicacaoEstagios = "automatico";
     private bool _adiarEfeitoFimSemana;
     private int _antecedenciaGeracaoDias = 10;
 

@@ -172,12 +172,13 @@ public class CarteiraVencidaTests : IDisposable
         do270.DiasAtraso.Should().Be(20);
         do270.Cancelado.Should().BeFalse();
         // 20 dias: passou da carência (5), antes da
-        // suspensão (30) — estágio 3 calculado; no modo
-        // manual o aplicado espera o clique (teto 2).
+        // suspensão (30) — estágio 3 calculado; sem o job
+        // da 5.4 ter rodado, o aplicado ainda é o teto 2,
+        // sem aguardar clique (H2).
         do270.EstagioCalculado.Should().Be((int?)3);
         do270.StatusFinanceiroCalculado.Should().Be("restrita");
         do270.EstagioAplicado.Should().Be((int?)2);
-        do270.AguardandoConfirmacao.Should().BeTrue();
+        do270.AguardandoConfirmacao.Should().BeFalse();
 
         var do300 = Contrato(faixa.Contratos, contrato300);
         do300.SaldoCentavos.Should().Be(20_000);
@@ -307,11 +308,13 @@ public class CarteiraVencidaTests : IDisposable
         var estagio2 = await ContratoComTituloAsync(
             conn, vendedor, "Cliente Estagio Dois",
             valorCentavos: 20_000, diasAtraso: 3);
-        // Estágio 3: 20 dias, modo manual aguardando.
+        // Estágio 3: 20 dias, calculado sem aplicação
+        // gravada ainda.
         var estagio3 = await ContratoComTituloAsync(
             conn, vendedor, "Cliente Estagio Tres",
             valorCentavos: 30_000, diasAtraso: 20);
-        // Estágio 4: 40 dias, modo automático aplicado.
+        // Estágio 4: 40 dias, aplicação automática gravada
+        // pelo job da 5.4.
         var estagio4 = await ContratoComTituloAsync(
             conn, vendedor, "Cliente Estagio Quatro",
             valorCentavos: 40_000, diasAtraso: 40,
@@ -348,6 +351,14 @@ public class CarteiraVencidaTests : IDisposable
             "DELETE FROM configuracao_regua " +
             "WHERE contrato_id = @Id",
             new { Id = semRegua });
+        // Aplicação automática do estágio 4 já gravada
+        // pelo job da 5.4 (origem automática, H2).
+        conn.Execute(
+            @"INSERT INTO confirmacao_estagio
+                  (contrato_id, estagio, motivo, origem)
+              VALUES (@Id, 4, 'Aplicação automática (teste)',
+                      'automatica')",
+            new { Id = estagio4 });
 
         var carteira = await CarteiraAsync(vendedor.Cliente);
 
@@ -396,7 +407,7 @@ public class CarteiraVencidaTests : IDisposable
         grupo3.TotalSaldoCentavos.Should().Be(110_000);
         grupo3.Contratos.Should().HaveCount(2);
         Contrato(grupo3.Contratos, estagio3)
-            .AguardandoConfirmacao.Should().BeTrue();
+            .AguardandoConfirmacao.Should().BeFalse();
         var grupo4 = Estagio(carteira, 4);
         grupo4.TotalSaldoCentavos.Should().Be(40_000);
         var aplicado4 = Contrato(grupo4.Contratos, estagio4);

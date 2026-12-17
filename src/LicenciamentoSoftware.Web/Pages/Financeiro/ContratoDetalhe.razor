@@ -129,9 +129,8 @@ else if (_contrato is not null)
                     </div>
                 }
                 <div class="item-card-row">
-                    Estágios duros: @(_contrato.ModoAplicacaoEstagios == "manual"
-                        ? "manual, só com a sua confirmação"
-                        : "automáticos (cancelamento sempre confirma)")
+                    Estágios duros: restrito e suspenso automáticos
+                    para todos (cancelamento sempre confirma)
                     · cancelamento com @_contrato.ReguaDiasAteCancelamento dias
                     · multa @_contrato.ReguaMultaPercentual%
                     · juros @_contrato.ReguaJurosMensalPercentual% ao mês
@@ -182,9 +181,7 @@ else if (_contrato is not null)
                         restrito até @_regua.DiasAteRestrito ·
                         suspensão com @_regua.DiasAteSuspensao ·
                         prazo X @_regua.PrazoXDias ·
-                        cancelamento com @_regua.DiasAteCancelamento ·
-                        modo @(_regua.ModoAplicacaoEstagios == "manual"
-                            ? "manual com confirmação" : "automático")
+                        cancelamento com @_regua.DiasAteCancelamento
                         @if (_regua.ProximoMarcoEm is not null)
                         {
                             <span>
@@ -211,7 +208,7 @@ else if (_contrato is not null)
                 {
                     <div class="item-card-row">
                         <small class="text-muted">
-                            Estágio @_regua.EstagioConfirmado confirmado em
+                            Estágio @_regua.EstagioConfirmado aplicado em
                             @_regua.ConfirmadoEm?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
                             — motivo: @_regua.ConfirmacaoMotivo
                         </small>

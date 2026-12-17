@@ -146,6 +146,51 @@ public interface IContratoRepository
         => Task.FromResult(false);
 
     /// <summary>
+    /// Lote de contratos candidatos à aplicação automática
+    /// dos estágios 3 e 4 (Fase 5, tarefa 5.4, decisão H2):
+    /// todo contrato do módulo — assinatura ou compra única
+    /// — de vendedor com o módulo ligado (flag desligada não
+    /// entra), não cancelado/encerrado, com título aberto
+    /// vencido na data de referência. Sem flag do vendedor:
+    /// a automação é da plataforma, para todos. Ordem de id
+    /// depois do cursor. Implementação padrão vazia para
+    /// dublês de teste antigos; produção sobrescreve.
+    /// </summary>
+    Task<IReadOnlyList<ContratoAplicacaoEstagiosResult>>
+        ListarContratosAplicacaoEstagiosAsync(
+            DateTime dataReferencia, Guid? depoisDeContratoId,
+            int tamanhoLote, CancellationToken ct = default)
+        => Task.FromResult<
+            IReadOnlyList<ContratoAplicacaoEstagiosResult>>([]);
+
+    /// <summary>
+    /// Grava a aplicação automática do estágio 3 ou 4 na
+    /// transação, com ator "sistema" (tarefa 5.4, H2):
+    /// trava por contrato, confere de novo dentro da
+    /// transação se já há estágio gravado maior ou igual
+    /// (no-op idempotente, sem trilha duplicada) e se o
+    /// aviso de tolerância já foi tentado para o título que
+    /// manda — um dos marcos aceitos, qualquer resultado
+    /// (enviado, falhou ou suprimido: falha de e-mail não
+    /// adia o efeito, F7). Sem aviso, nada grava. Aplicando,
+    /// encerra a gravação anterior menor, grava a nova com
+    /// origem automática e o evento de trilha
+    /// 'estagio_aplicado_automatico' com o motivo (dias de
+    /// atraso, título e saldo), tudo na mesma transação.
+    /// Implementação padrão para dublês antigos; produção
+    /// sobrescreve.
+    /// </summary>
+    Task<AplicacaoEstagioAutomaticoRegistro>
+        RegistrarAplicacaoEstagioAutomaticoAsync(
+            IDbConnection connection, IDbTransaction transaction,
+            Guid contratoId, Guid tituloId, int estagio,
+            IReadOnlyList<string> marcosAvisoAceitos,
+            string motivo, string descricao, string dadosDepoisJson,
+            CancellationToken ct = default)
+        => Task.FromResult(
+            AplicacaoEstagioAutomaticoRegistro.JaAplicado);
+
+    /// <summary>
     /// Lote de contratos candidatos aos avisos automáticos
     /// de cobrança (Fase 3, tarefa 3.3, decisões F1/F3):
     /// todo contrato do módulo (assinatura ou compra
@@ -391,15 +436,19 @@ public interface IContratoRepository
         CancellationToken ct = default);
 
     /// <summary>
-    /// Grava a confirmação do estágio duro aplicado (tarefa 2.6,
-    /// E1/E2) na transação, com autor, motivo e a devolução
-    /// proporcional registrada quando é cancelamento (E5).
-    /// Devolve o id da confirmação.
+    /// Grava o estágio duro aplicado na transação, com autor,
+    /// motivo e a devolução proporcional registrada quando é
+    /// cancelamento (E5): origem "vendedor" na confirmação do
+    /// cancelamento (tarefa 2.6), "automatica" na aplicação
+    /// dos estágios 3/4 pelo job (tarefa 5.4, H2), com o
+    /// título que mandou quando a origem é automática.
+    /// Devolve o id da gravação.
     /// </summary>
     Task<Guid> InserirConfirmacaoEstagioAsync(
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, int estagio, Guid? confirmadoPorUsuarioId,
         string motivo, long? devolucaoProporcionalCentavos,
+        string origem = "vendedor", Guid? tituloId = null,
         CancellationToken ct = default);
 
     /// <summary>

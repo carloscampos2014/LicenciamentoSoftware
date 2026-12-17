@@ -57,7 +57,11 @@ public class ValidarInstalacaoFinanceiroTests
             .Returns(new DadosReguaValidacao(
                 "ativo", 3, 5, 6, 15, 15, 90,
                 [new TituloAbertoRegua(
-                    Guid.NewGuid(), 1, Vencimento, 27_000, "aberto")]));
+                    Guid.NewGuid(), 1, Vencimento, 27_000, "aberto")],
+                // Aplicação automática já gravada pelo job
+                // da tarefa 5.4 (H2) na data do setup.
+                EstagioConfirmado: diasAtraso >= 15 ? 4
+                    : diasAtraso > 5 ? 3 : null));
         _instalacaoRepo.BuscarRegistradaAtivaAsync(
                 IdLicenca, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new InstalacaoRegistradaResult(

@@ -448,6 +448,137 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     }
 
     /// <summary>
+    /// Lote da varredura diária da aplicação automática dos
+    /// estágios 3 (restrito) e 4 (suspenso) (Fase 5, tarefa
+    /// 5.4, decisão H2): todo contrato do módulo — assinatura
+    /// ou compra única — de vendedor com o módulo ligado
+    /// (flag desligada não entra), não cancelado/encerrado,
+    /// com título aberto vencido na data de referência. Sem
+    /// flag do vendedor: a automação é da plataforma, para
+    /// todos, nos dois modos históricos gravados no contrato.
+    /// Ordem de id depois do cursor, sem carregar a carteira
+    /// inteira. O estágio exato, o aviso de tolerância e a
+    /// idempotência são conferidos no serviço e de novo na
+    /// transação do registro; aqui é só o filtro grosso.
+    /// </summary>
+    public async Task<IReadOnlyList<ContratoAplicacaoEstagiosResult>>
+        ListarContratosAplicacaoEstagiosAsync(
+            DateTime dataReferencia, Guid? depoisDeContratoId,
+            int tamanhoLote, CancellationToken ct = default)
+    {
+        var sql = """
+            SELECT c.id_cliente AS "IdCliente",
+                   c.id         AS "ContratoId"
+            FROM contrato c
+            JOIN cliente v ON v.id = c.id_cliente
+            WHERE v.modulo_financeiro_ativo = TRUE
+              AND c.status NOT IN ('cancelado', 'encerrado')
+              AND EXISTS (
+                SELECT 1 FROM titulo t
+                WHERE t.contrato_id = c.id
+                  AND t.status = 'aberto'
+                  AND t.vencimento < @DataReferencia::date)
+            """;
+        if (depoisDeContratoId is not null)
+            sql += "\n  AND c.id > @DepoisDeContratoId";
+        sql += "\nORDER BY c.id\nLIMIT @TamanhoLote";
+
+        var parametros = new DynamicParameters();
+        parametros.Add("DataReferencia", dataReferencia.Date);
+        parametros.Add("TamanhoLote", tamanhoLote);
+        if (depoisDeContratoId is not null)
+            parametros.Add("DepoisDeContratoId", depoisDeContratoId.Value);
+
+        using var conn = _factory.CreateConnection();
+        var itens = await conn.QueryAsync<ContratoAplicacaoEstagiosResult>(
+            new CommandDefinition(sql, parametros,
+                cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    /// <summary>
+    /// Grava a aplicação automática do estágio 3 ou 4
+    /// (tarefa 5.4, H2) na transação, com ator "sistema":
+    /// trava consultiva por contrato serializa rodadas
+    /// concorrentes; dentro da trava, confere de novo se já
+    /// há estágio gravado maior ou igual (no-op idempotente,
+    /// sem trilha duplicada) e se o aviso de tolerância já
+    /// foi tentado para o título que manda — um dos marcos
+    /// aceitos, qualquer resultado (enviado/falhou/
+    /// suprimido: falha de e-mail não adia o efeito, F7, e
+    /// opt-out não vira imunidade). Sem aviso tentado, nada
+    /// grava: estágio automático nunca entra antes do aviso
+    /// de tolerância da tarefa 3.3. Aplicando, encerra a
+    /// gravação anterior menor, grava a nova com origem
+    /// automática e o título que mandou, e o evento de
+    /// trilha 'estagio_aplicado_automatico', tudo na mesma
+    /// transação.
+    /// </summary>
+    public async Task<AplicacaoEstagioAutomaticoRegistro>
+        RegistrarAplicacaoEstagioAutomaticoAsync(
+            IDbConnection connection, IDbTransaction transaction,
+            Guid contratoId, Guid tituloId, int estagio,
+            IReadOnlyList<string> marcosAvisoAceitos,
+            string motivo, string descricao, string dadosDepoisJson,
+            CancellationToken ct = default)
+    {
+        await connection.ExecuteAsync(new CommandDefinition(
+            "SELECT pg_advisory_xact_lock("
+            + "hashtextextended(@ContratoId::text, 0))",
+            new { ContratoId = contratoId },
+            transaction: transaction, cancellationToken: ct));
+
+        const string sqlAtual = """
+            SELECT estagio FROM confirmacao_estagio
+            WHERE contrato_id = @ContratoId
+              AND encerrado_em IS NULL
+            ORDER BY confirmado_em DESC
+            LIMIT 1
+            """;
+        var atual = await connection.QueryFirstOrDefaultAsync<int?>(
+            new CommandDefinition(sqlAtual,
+                new { ContratoId = contratoId },
+                transaction: transaction, cancellationToken: ct));
+        if ((atual ?? 0) >= estagio)
+            return AplicacaoEstagioAutomaticoRegistro.JaAplicado;
+
+        const string sqlAviso = """
+            SELECT EXISTS (
+                SELECT 1 FROM aviso_cobranca
+                WHERE titulo_id = @TituloId
+                  AND marco = ANY(@Marcos)
+                  AND canal = 'email')
+            """;
+        var avisado = await connection.QuerySingleAsync<bool>(
+            new CommandDefinition(sqlAviso,
+                new
+                {
+                    TituloId = tituloId,
+                    Marcos = marcosAvisoAceitos.ToArray(),
+                },
+                transaction: transaction, cancellationToken: ct));
+        if (!avisado)
+        {
+            return AplicacaoEstagioAutomaticoRegistro
+                .SemAvisoTolerancia;
+        }
+
+        await EncerrarConfirmacaoAtivaAsync(
+            connection, transaction, contratoId,
+            "substituida_por_aplicacao_automatica_maior", ct);
+        await InserirConfirmacaoEstagioAsync(
+            connection, transaction, contratoId, estagio,
+            confirmadoPorUsuarioId: null, motivo,
+            devolucaoProporcionalCentavos: null,
+            origem: "automatica", tituloId: tituloId, ct: ct);
+        await InserirEventoTrilhaTituloAsync(
+            connection, transaction, contratoId, tituloId,
+            "estagio_aplicado_automatico", descricao,
+            atorUsuarioId: null, dadosDepoisJson, "sistema", ct);
+        return AplicacaoEstagioAutomaticoRegistro.Aplicado;
+    }
+
+    /// <summary>
     /// Lote da varredura diária dos avisos automáticos de
     /// cobrança (Fase 3, tarefa 3.3, decisões F1/F3):
     /// todo contrato do módulo — assinatura ou compra
@@ -1362,15 +1493,18 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         IDbConnection connection, IDbTransaction transaction,
         Guid contratoId, int estagio, Guid? confirmadoPorUsuarioId,
         string motivo, long? devolucaoProporcionalCentavos,
+        string origem = "vendedor", Guid? tituloId = null,
         CancellationToken ct = default)
     {
         const string sql = """
             INSERT INTO confirmacao_estagio
                 (contrato_id, estagio, confirmado_por_usuario_id,
-                 motivo, devolucao_proporcional_centavos)
+                 motivo, devolucao_proporcional_centavos,
+                 origem, titulo_id)
             VALUES
                 (@ContratoId, @Estagio, @ConfirmadoPorUsuarioId,
-                 @Motivo, @DevolucaoProporcionalCentavos)
+                 @Motivo, @DevolucaoProporcionalCentavos,
+                 @Origem, @TituloId)
             RETURNING id
             """;
         return await connection.QuerySingleAsync<Guid>(
@@ -1382,6 +1516,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                     Motivo = motivo,
                     DevolucaoProporcionalCentavos =
                         devolucaoProporcionalCentavos,
+                    Origem = origem,
+                    TituloId = tituloId,
                 },
                 transaction: transaction, cancellationToken: ct));
     }

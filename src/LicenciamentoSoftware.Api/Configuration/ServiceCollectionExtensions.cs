@@ -495,6 +495,16 @@ internal static class ServiceCollectionExtensions
                 () => new UnitOfWork(
                     sp.GetRequiredService<DbConnectionFactory>()),
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DeteccaoEstagiosAutomaticosService>>()));
+        // Fase 5, tarefa 5.4: aplicação automática dos
+        // estágios 3 e 4 para todos, sem flag do vendedor
+        // (H2). Unidade de trabalho nova por contrato,
+        // igual à detecção.
+        services.AddScoped<AplicacaoEstagiosAutomaticosService>(sp =>
+            new AplicacaoEstagiosAutomaticosService(
+                sp.GetRequiredService<IContratoRepository>(),
+                () => new UnitOfWork(
+                    sp.GetRequiredService<DbConnectionFactory>()),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AplicacaoEstagiosAutomaticosService>>()));
         // Fase 3, tarefa 3.3: avisos automáticos de
         // cobrança nos marcos. Unidade de trabalho nova
         // por aviso, e-mail da plataforma (F3).
@@ -791,6 +801,11 @@ internal static class ServiceCollectionExtensions
         // transição para vencido/tolerância de todos os
         // contratos do módulo (F1/F7: sem confirmação).
         services.AddScoped<DetectarEstagiosAutomaticosJob>();
+        // Fase 5, tarefa 5.4 — job diário das 00:55 que
+        // aplica restrito/suspenso de todos os contratos do
+        // módulo (H2: sem flag, sem confirmação; cancelamento
+        // nunca automático).
+        services.AddScoped<AplicarEstagiosAutomaticosJob>();
         // Fase 3, tarefa 3.3 — job diário dos avisos
         // automáticos de cobrança nos marcos (F1/F3/F7).
         services.AddScoped<EnviarAvisosCobrancaJob>();

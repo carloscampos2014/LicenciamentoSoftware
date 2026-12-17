@@ -95,17 +95,18 @@ public class ReguaInadimplenciaTests : IDisposable
         suspensa.ProximoEstagio.Should().Be(5);
         suspensa.ProximoMarcoEm.Should().Be(Inicio.AddDays(90));
         // Prazos vigentes que produziram o cálculo, com as
-        // sugestões: cancelamento 90 (E5), modo manual para
-        // contrato novo (E2, tarefa 2.6) e adiamento de fim de
-        // semana desligado (E7). Calculado 4 sem confirmação:
-        // aplicado fica em tolerância, aguardando clique.
+        // sugestões: cancelamento 90 (E5), modo histórico
+        // manual gravado no contrato novo e adiamento de fim
+        // de semana desligado (E7). Calculado 4 antes do job
+        // da 5.4: aplicado fica em tolerância, sem aguardar
+        // clique (H2).
         suspensa.DiasCarencia.Should().Be(5);
         suspensa.DiasAteSuspensao.Should().Be(15);
         suspensa.PrazoXDias.Should().Be(15);
         suspensa.DiasAteCancelamento.Should().Be(90);
         suspensa.ModoAplicacaoEstagios.Should().Be("manual");
         suspensa.EstagioAplicado.Should().Be(2);
-        suspensa.AguardandoConfirmacao.Should().BeTrue();
+        suspensa.AguardandoConfirmacao.Should().BeFalse();
         suspensa.AdiarEfeitoFimSemana.Should().BeFalse();
 
         (await ReguaAsync(vendedor.Cliente, contrato.Id, Inicio.AddDays(89)))

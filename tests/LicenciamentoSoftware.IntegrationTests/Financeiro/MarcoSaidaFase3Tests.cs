@@ -237,13 +237,13 @@ public class MarcoSaidaFase3Tests : IDisposable
             "antes_vencimento", "vencimento");
     }
 
-    // T3.7.1 (estágio duro) — sem pagamento, as
-    // transições 1/2 e os avisos acontecem sozinhos,
-    // mas o estágio restritivo (3, modo manual da E2)
-    // só aplica com a confirmação do vendedor: é o
-    // único toque além da baixa/renegociação.
+    // T3.7.1 + H2 (estágio duro) — sem pagamento, as
+    // transições 1/2, os avisos e, desde a tarefa 5.4, o
+    // estágio restritivo (3) acontecem sozinhos: o job das
+    // 00:55 aplica depois do aviso de tolerância, mesmo
+    // no modo histórico "manual", sem confirmação.
     [Fact]
-    public async Task T371_EstagioDuroSoComConfirmacaoDoVendedor()
+    public async Task T371_EstagioDuroAutomaticoDepoisDoAviso()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -275,8 +275,10 @@ public class MarcoSaidaFase3Tests : IDisposable
         falso.Enviados.Should().AllSatisfy(email =>
             email.Anexos.Should().ContainSingle());
 
-        // 08/03: restrito calculado (3), mas o job não
-        // aplica estágio duro — aguarda o vendedor.
+        // 08/03: restrito calculado (3); antes do job da
+        // 5.4 o aplicado ainda é tolerância, sem aguardar
+        // clique. O aviso de tolerância real de 07/03 é a
+        // guarda que libera a aplicação automática.
         (await RodarDeteccaoAsync(new DateTime(2025, 3, 8)))
             .TransicoesRegistradas.Should().Be(0);
         var aguardando = await ReguaAsync(
@@ -284,9 +286,14 @@ public class MarcoSaidaFase3Tests : IDisposable
             new DateTime(2025, 3, 8));
         aguardando.Estagio.Should().Be(3);
         aguardando.EstagioAplicado.Should().Be(2);
-        aguardando.AguardandoConfirmacao.Should().BeTrue();
+        aguardando.AguardandoConfirmacao.Should().BeFalse();
 
-        // O toque do vendedor: confirmar aplica o 3.
+        (await RodarAplicacaoAsync(new DateTime(2025, 3, 8)))
+            .Aplicados.Should().Be(1);
+        EventosTrilha(conn, contrato.Id, "estagio_aplicado_automatico")
+            .Should().Be(1);
+
+        // Confirmar à mão virou no-op de compatibilidade.
         var confirmada = (await ConfirmarAsync(
                 vendedor.Cliente, contrato.Id, 3,
                 "Restringir até regularizar",
@@ -356,6 +363,17 @@ public class MarcoSaidaFase3Tests : IDisposable
             new ContratoRepository(factory),
             () => new UnitOfWork(factory),
             NullLogger<DeteccaoEstagiosAutomaticosService>.Instance);
+        return await servico.ExecutarAsync(dataReferencia);
+    }
+
+    private async Task<AplicacaoEstagiosAutomaticosResultado>
+        RodarAplicacaoAsync(DateTime dataReferencia)
+    {
+        var factory = new DbConnectionFactory(_connectionString);
+        var servico = new AplicacaoEstagiosAutomaticosService(
+            new ContratoRepository(factory),
+            () => new UnitOfWork(factory),
+            NullLogger<AplicacaoEstagiosAutomaticosService>.Instance);
         return await servico.ExecutarAsync(dataReferencia);
     }
 

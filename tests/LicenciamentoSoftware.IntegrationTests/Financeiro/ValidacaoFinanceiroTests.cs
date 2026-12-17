@@ -103,6 +103,10 @@ public class ValidacaoFinanceiroTests : IDisposable
         (await ValidarAsync(licenca, Inicio.AddDays(3)))
             .Financeiro!.Estagio.Should().Be(2);
 
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
         var restrita = await ValidarAsync(licenca, Inicio.AddDays(10));
         restrita.Financeiro!.Estagio.Should().Be(3);
         restrita.Financeiro.StatusFinanceiro.Should().Be("restrita");
@@ -111,6 +115,8 @@ public class ValidacaoFinanceiroTests : IDisposable
             .Be(Inicio.AddDays(15));
         restrita.Financeiro.Mensagem.Should().BeNull();
 
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(15));
         _clock.Agora = Inicio.AddDays(15).AddHours(15);
         var suspensa = (await HandlerLogin().HandleAsync(
                 new ValidarLoginCommand(licenca, "usuario@empresa.com")))
@@ -121,9 +127,9 @@ public class ValidacaoFinanceiroTests : IDisposable
         suspensa.Financeiro.ProximoMarcoEm.Should()
             .Be(Inicio.AddDays(90));
 
-        // Tarefa 2.6 (E2): mesmo no automático, o cancelamento
-        // pede confirmação — sem clique, devolve suspensa
-        // aguardando confirmação; confirmado, vira cancelada.
+        // Cancelamento sempre pede confirmação (H5) — sem
+        // clique, devolve suspensa aguardando confirmação;
+        // confirmado, vira cancelada.
         _clock.Agora = Inicio.AddDays(90).AddHours(15);
         var aguardando = (await HandlerLogin().HandleAsync(
                 new ValidarLoginCommand(licenca, "usuario@empresa.com")))
@@ -202,7 +208,8 @@ public class ValidacaoFinanceiroTests : IDisposable
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
         var licenca = SemearLicenca(conn, vendedor);
-        await CriarContratoMensalAsync(conn, vendedor, licenca);
+        var contrato =
+            await CriarContratoMensalAsync(conn, vendedor, licenca);
 
         var vencida = await ValidarAsync(licenca, Inicio.AddDays(1));
         vencida.Financeiro!.Estagio.Should().Be(1);
@@ -227,7 +234,10 @@ public class ValidacaoFinanceiroTests : IDisposable
         vespera.Financeiro!.Estagio.Should().Be(3);
         vespera.Financeiro.DiasAtraso.Should().Be(14);
 
-        // Em X dias: suspensa, com a mensagem-padrão.
+        // Em X dias, aplicado pelo job: suspensa, com a
+        // mensagem-padrão.
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(15));
         _clock.Agora = Inicio.AddDays(15).AddHours(15);
         var suspensa = (await HandlerLogin().HandleAsync(
                 new ValidarLoginCommand(licenca, "usuario@empresa.com")))
@@ -254,6 +264,8 @@ public class ValidacaoFinanceiroTests : IDisposable
             await CriarContratoMensalAsync(conn, vendedor, licenca);
         var usuariosAntes = ContarUsuarios(conn);
 
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(15));
         _clock.Agora = Inicio.AddDays(15).AddHours(15);
         (await HandlerLogin().HandleAsync(
                 new ValidarLoginCommand(licenca, "usuario@empresa.com")))
@@ -274,6 +286,48 @@ public class ValidacaoFinanceiroTests : IDisposable
         liberada.Financeiro.Mensagem.Should().BeNull();
 
         ContarUsuarios(conn).Should().Be(usuariosAntes);
+    }
+
+    // Job da tarefa 5.4 (H2): aviso de tolerância já
+    // tentado (tarefa 3.3) + aplicação automática dos
+    // estágios 3/4 na data de referência, sem confirmação.
+    private async Task AplicarEstagiosAsync(
+        NpgsqlConnection conn, Guid vendedor, Guid contratoId,
+        DateTime referencia)
+    {
+        var tituloId = conn.QuerySingle<Guid>(
+            @"SELECT id FROM titulo
+              WHERE contrato_id = @Contrato AND status = 'aberto'
+              ORDER BY vencimento, numero LIMIT 1",
+            new { Contrato = contratoId });
+        conn.Execute(
+            @"INSERT INTO aviso_cobranca
+                  (id_cliente, contrato_id, titulo_id, marco,
+                   canal, destinatario, resultado,
+                   valor_centavos, vencimento, data_marco,
+                   data_referencia, proximo_estagio,
+                   proximo_marco_em)
+              VALUES
+                  (@Cliente, @Contrato, @Titulo, 'tolerancia',
+                   'email', 'final@teste.local', 'enviado',
+                   27000, @Vencimento, @DataMarco, @DataMarco,
+                   3, @DataMarco)
+              ON CONFLICT (titulo_id, marco, canal) DO NOTHING",
+            new
+            {
+                Cliente = vendedor,
+                Contrato = contratoId,
+                Titulo = tituloId,
+                Vencimento = Inicio,
+                DataMarco = Inicio.AddDays(3),
+            });
+        var factory = new DbConnectionFactory(_connectionString);
+        var servico = new AplicacaoEstagiosAutomaticosService(
+            new ContratoRepository(factory),
+            () => new UnitOfWork(factory),
+            NullLogger<AplicacaoEstagiosAutomaticosService>.Instance);
+        var rodada = await servico.ExecutarAsync(referencia);
+        rodada.Falhas.Should().Be(0);
     }
 
     private static long ContarUsuarios(NpgsqlConnection conn) =>
@@ -353,8 +407,8 @@ public class ValidacaoFinanceiroTests : IDisposable
             RegraTransferencia: "transferencia_gratuita",
             PoliticaDevolucao: "proporcional",
             Regua: null,
-            // Estes testes provam o modo automático (E2): 3/4
-            // acompanham o calculado sem clique.
+            // Modo histórico gravado; desde a H2 quem aplica
+            // 3/4 é o job da tarefa 5.4, para todos.
             ModoAplicacaoEstagios: "automatico"));
         return resultado.Should()
             .BeOfType<CriarContratoResult.Sucesso>().Subject.Contrato;

@@ -124,19 +124,21 @@ antigas não quebram.
 | `diasAtraso` | Dias de atraso do título que manda (data de America/Sao_Paulo) |
 | `proximoMarcoEm` | Data em que o estágio sobe se nada for pago (`AAAA-MM-DD`); ausente no estágio final |
 | `mensagem` | Mensagem-padrão nos estágios 4 e 5 (`Licença suspensa.` / `Licença cancelada.`) |
-| `estagioCalculado` | Estágio calculado pela régua, antes de confirmação do vendedor (tarefa 2.6) |
-| `aguardandoConfirmacao` | `true` quando há estágio duro calculado sem o clique do vendedor |
+| `estagioCalculado` | Estágio calculado pela régua na leitura, antes da aplicação automática do job (tarefas 2.6/5.4) |
+| `aguardandoConfirmacao` | `true` só quando o cancelamento (5) calculado espera o clique do vendedor (H5) |
 | `efeitoAdiadoEm` | Data em que o efeito adiado por fim de semana/feriado passa a valer (`AAAA-MM-DD`), quando o vendedor ligou o adiamento |
 
 Desde a tarefa 2.6, `estagio`/`statusFinanceiro` são o estágio
-**aplicado** — o efeito que já vale. No modo manual (sugestão para
-contratos novos), estágio duro sem confirmação do vendedor não
-suspende nem cancela: a resposta traz o teto aplicado (tolerância ou
-o último estágio confirmado) com `estagioCalculado` e
-`aguardandoConfirmacao: true`. No modo automático, aplicado
-acompanha o calculado, exceto o cancelamento (5), que sempre pede
-confirmação: sem ela, devolve `suspensa` aguardando confirmação, e
-só vira `cancelada` depois do clique do administrador do vendedor.
+**aplicado** — o efeito que já vale. Desde a tarefa 5.4 (decisão
+H2), restrito (3) e suspenso (4) são automáticos para todos, sem
+flag nem confirmação do vendedor: quem aplica é o job diário das
+00:55 (America/Sao_Paulo), depois da conferência no provedor e
+nunca antes do aviso de tolerância tentado. Antes da aplicação
+gravada, a resposta traz o teto aplicado (tolerância ou o último
+estágio gravado) com `estagioCalculado` dizendo o que a régua já
+calculou. O cancelamento (5) sempre pede confirmação: sem ela,
+devolve `suspensa` com `aguardandoConfirmacao: true`, e só vira
+`cancelada` depois do clique do administrador do vendedor.
 
 Comportamento por estágio aplicado:
 

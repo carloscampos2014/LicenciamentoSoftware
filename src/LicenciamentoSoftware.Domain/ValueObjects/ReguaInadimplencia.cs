@@ -56,7 +56,8 @@ public sealed record ResultadoRegua(
 /// Estágio é sempre calculado na leitura, nunca digitado nem
 /// gravado; mudar o prazo no contrato recalcula na hora, sem
 /// editar a licença. O que se grava é só o estágio duro
-/// confirmado pelo vendedor (tarefa 2.6).
+/// aplicado — 3/4 pelo job automático (H2, tarefa 5.4), 5
+/// confirmado pelo vendedor.
 ///
 /// Leitura dos estágios sobre a tabela da 0.1 (interpretação
 /// registrada na ambiguidade A1 da spec): 0 até o vencimento;
@@ -188,18 +189,26 @@ public static class ReguaInadimplencia
 
 /// <summary>
 /// Estágio aplicado (efeito que já vale) derivado do calculado
-/// (tarefa 2.6, decisões E1/E2/E7): no modo manual, estágio duro
-/// (3/4/5) só vale com confirmação gravada do vendedor — sem ela,
-/// o aplicado fica no teto do último confirmado (ou em 2,
-/// tolerância, quando nada foi confirmado); no automático, o
-/// aplicado acompanha o calculado, exceto o cancelamento (5),
-/// que sempre pede confirmação. Com o adiamento de fim de
+/// (tarefa 2.6, decisões E1/E7; Fase 5, tarefa 5.4, decisão
+/// H2): restrito (3) e suspenso (4) são automáticos para
+/// TODOS, sem flag nem interruptor do vendedor — o modo
+/// manual/automático gravado no contrato (E2) não decide mais
+/// nada nos estágios 3 e 4. Quem aplica é o job diário das
+/// 00:55, depois do aviso de tolerância da tarefa 3.3, e a
+/// aplicação fica gravada (confirmacao_estagio com origem
+/// automática); sem aplicação gravada, o aplicado fica no teto
+/// do último estágio gravado (ou em 2, tolerância, quando nada
+/// foi gravado) — nunca entra antes do aviso nem antes do
+/// job do dia. O cancelamento (5) continua sempre pedindo
+/// confirmação do vendedor (H5, tarefa 5.5). Com o adiamento de fim de
 /// semana/feriado ligado pelo vendedor (E7, sugestão desligada),
 /// o efeito de um estágio duro que começaria em sábado, domingo
 /// ou feriado nacional só vale no próximo dia útil — o calculado
-/// e os encargos não mudam. AguardandoConfirmacao diz que há
-/// estágio duro calculado ainda sem clique; EfeitoAdiadoAte diz
-/// quando o efeito adiado passa a valer.
+/// e os encargos não mudam. AguardandoConfirmacao diz só que o
+/// cancelamento (5) calculado ainda espera o clique do
+/// vendedor; restrito/suspenso calculado sem aplicação gravada
+/// não aguarda clique nenhum, aguarda o job (e o aviso).
+/// EfeitoAdiadoAte diz quando o efeito adiado passa a valer.
 /// </summary>
 public sealed record ResultadoEstagioAplicado(
     int Estagio,
@@ -217,43 +226,65 @@ public static class EstagioAplicadoRegua
         bool adiarEfeitoFimSemana,
         DateTime dataReferencia)
     {
+        // H2 (Fase 5, tarefa 5.4): o modo gravado no contrato
+        // não é mais interruptor — o parâmetro fica só para os
+        // chamadores existentes não mudarem de assinatura, e o
+        // valor histórico continua exposto nas telas/API.
+        _ = modoAplicacaoEstagios;
         var estagioCalculado = calculado.Estagio;
         int aplicado;
         if (estagioCalculado <= 2)
         {
             aplicado = estagioCalculado;
         }
-        else if (modoAplicacaoEstagios == "manual")
-        {
-            var teto = Math.Max(2, estagioConfirmado ?? 2);
-            aplicado = Math.Min(estagioCalculado, teto);
-        }
         else
         {
-            // Automático (comportamento desde a tarefa 0.7):
-            // acompanha o calculado; só o 5 espera confirmação.
-            aplicado = estagioCalculado < 5
-                || (estagioConfirmado ?? 0) >= 5
-                ? estagioCalculado
-                : 4;
+            // 3/4 valem quando a aplicação automática está
+            // gravada (job das 00:55, depois do aviso de
+            // tolerância); 5 só com a confirmação do vendedor.
+            // Sem gravação, teto em tolerância (2) ou no último
+            // estágio gravado — pagamento que quita derruba o
+            // calculado e o aplicado volta junto na leitura (E1).
+            var teto = Math.Max(2, estagioConfirmado ?? 2);
+            aplicado = Math.Min(estagioCalculado, teto);
         }
 
         DateTime? efeitoAdiadoAte = null;
         if (adiarEfeitoFimSemana
-            && aplicado >= 3
             && calculado.VencimentoTituloQueManda is { } vencimento)
         {
-            var inicioEstagio = vencimento.Date.AddDays(
-                LimiarDoEstagio(aplicado, prazos));
-            var efetiva = ProximoDiaUtil(inicioEstagio);
-            if (dataReferencia.Date < efetiva)
+            // Só o degrau novo adia (E7): se o calculado já
+            // passou do aplicado gravado (ex.: restrito
+            // gravado, suspensão calculada no sábado), o
+            // restrito continua valendo no fim de semana e a
+            // suspensão entra no próximo dia útil — a data
+            // vai em EfeitoAdiadoAte. Se o próprio estágio
+            // aplicado é o que começaria no fim de semana,
+            // ele espera o dia útil e o aplicado fica no
+            // degrau anterior.
+            var alvo = Math.Min(estagioCalculado, 4);
+            if (alvo > aplicado && alvo >= 3)
             {
-                efeitoAdiadoAte = efetiva;
-                aplicado = Math.Max(aplicado - 1, 2);
+                var inicioAlvo = vencimento.Date.AddDays(
+                    LimiarDoEstagio(alvo, prazos));
+                var efetivaAlvo = ProximoDiaUtil(inicioAlvo);
+                if (dataReferencia.Date < efetivaAlvo)
+                    efeitoAdiadoAte = efetivaAlvo;
+            }
+            else if (aplicado >= 3)
+            {
+                var inicioEstagio = vencimento.Date.AddDays(
+                    LimiarDoEstagio(aplicado, prazos));
+                var efetiva = ProximoDiaUtil(inicioEstagio);
+                if (dataReferencia.Date < efetiva)
+                {
+                    efeitoAdiadoAte = efetiva;
+                    aplicado = Math.Max(aplicado - 1, 2);
+                }
             }
         }
 
-        var aguardando = estagioCalculado >= 3
+        var aguardando = estagioCalculado >= 5
             && aplicado < estagioCalculado
             && efeitoAdiadoAte is null;
         return new ResultadoEstagioAplicado(
