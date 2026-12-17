@@ -330,7 +330,7 @@ public sealed class AplicacaoEstagiosAutomaticosService
     /// MarcoVigente da tarefa 3.3). Qualquer resultado
     /// registrado conta: enviado, falhou ou suprimido.
     /// </summary>
-    internal static IReadOnlyList<string> MarcosAvisoAceitos(
+    internal static string[] MarcosAvisoAceitos(
         PrazosRegua prazos, DateTime vencimento)
     {
         var restritoEm = vencimento.Date.AddDays(

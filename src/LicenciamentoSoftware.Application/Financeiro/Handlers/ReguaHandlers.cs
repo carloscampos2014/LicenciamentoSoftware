@@ -237,7 +237,7 @@ public sealed class ConfirmarEstagioHandler
             await _repo.InserirConfirmacaoEstagioAsync(
                 _uow.Connection, _uow.Transaction, contratoId,
                 estagio, idUsuario, motivo.Trim(),
-                devolucaoCentavos, ct);
+                devolucaoCentavos, ct: ct);
 
             if (estagio == 5)
             {
