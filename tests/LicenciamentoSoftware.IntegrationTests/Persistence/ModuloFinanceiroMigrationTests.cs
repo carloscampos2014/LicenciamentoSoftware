@@ -303,7 +303,8 @@ public class ModuloFinanceiroMigrationTests : IDisposable
                         && !n.Contains("V029", StringComparison.Ordinal)
                         && !n.Contains("V030", StringComparison.Ordinal)
                         && !n.Contains("V031", StringComparison.Ordinal)
-                        && !n.Contains("V032", StringComparison.Ordinal)))
+                        && !n.Contains("V032", StringComparison.Ordinal)
+                        && !n.Contains("V033", StringComparison.Ordinal)))
             .ToList();
 
         scripts.Should().NotBeEmpty();

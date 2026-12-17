@@ -62,6 +62,9 @@ public class FinanceiroControllerTests
             new ObterReguaContratoHandler(_repo),
             new ListarInadimplenciaHandler(_repo),
             new ListarSugestoesCancelamentoHandler(_repo),
+            new ListarElegiveisMigracaoHandler(_repo),
+            new AplicarMigracaoPeriodicidadeHandler(_repo, _uow),
+            new CancelarMigracaoPendenteHandler(_repo, _uow),
             new ConfirmarEstagioHandler(_repo, _uow),
             new ReverterConfirmacaoHandler(_repo, _uow),
             new RenegociarTituloHandler(_repo, _uow),
@@ -437,6 +440,100 @@ public class FinanceiroControllerTests
             .Cast<AuthorizeAttribute>()
             .Should().ContainSingle().Subject;
         atributo.Policy.Should().Be("Leitor");
+    }
+
+    // Fase 5, tarefa 5.6 (H7): elegíveis à migração é
+    // consulta do Leitor atrás da flag — desligada,
+    // 404 sem nem ler os contratos; ligada, devolve a
+    // lista do vendedor. Registrar a troca é do
+    // OperadorCliente, como alterar quantidade.
+    [Fact]
+    public async Task ElegiveisMigracao_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.ElegiveisMigracao(
+            incluirInelegiveis: true, default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.DidNotReceive()
+            .ListarDadosMigracaoPeriodicidadeAsync(
+                Arg.Any<Guid>(), Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ElegiveisMigracao_FlagLigada_DevolveListaDoVendedor()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _repo.ListarDadosMigracaoPeriodicidadeAsync(
+                Vendedor, Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var resultado = await _controller.ElegiveisMigracao(
+            incluirInelegiveis: false, default);
+
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should()
+            .BeAssignableTo<
+                IReadOnlyList<ContratoElegivelMigracaoResult>>()
+            .Which.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ElegiveisMigracao_ExigeLeitor()
+    {
+        var metodo = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.ElegiveisMigracao));
+        metodo.Should().NotBeNull();
+        var atributo = metodo!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), false)
+            .Cast<AuthorizeAttribute>()
+            .Should().ContainSingle().Subject;
+        atributo.Policy.Should().Be("Leitor");
+    }
+
+    [Fact]
+    public async Task AplicarMigracao_FlagDesligada_404SemVazarDado()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller.AplicarMigracao(
+            Guid.NewGuid(),
+            new AplicarMigracaoPeriodicidadeRequest(
+                "anual", 9_000, 0m),
+            default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public void AplicarMigracao_ExigeOperadorCliente()
+    {
+        var metodo = typeof(FinanceiroController)
+            .GetMethod(nameof(FinanceiroController.AplicarMigracao));
+        metodo.Should().NotBeNull();
+        var atributo = metodo!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), false)
+            .Cast<AuthorizeAttribute>()
+            .Should().ContainSingle().Subject;
+        atributo.Policy.Should().Be("OperadorCliente");
+    }
+
+    [Fact]
+    public async Task CancelarMigracaoPendente_FlagDesligada_404()
+    {
+        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var resultado = await _controller
+            .CancelarMigracaoPendente(Guid.NewGuid(), default);
+
+        resultado.Should().BeOfType<NotFoundResult>();
     }
 
     [Fact]

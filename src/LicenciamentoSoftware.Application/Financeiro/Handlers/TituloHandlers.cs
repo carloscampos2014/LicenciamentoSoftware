@@ -212,66 +212,204 @@ public static class GeracaoTitulos
     }
 
     /// <summary>
-    /// Aplica a redução de quantidade pendente (tarefa 1.5,
-    /// decisão D6) na transação da geração do próximo título,
-    /// manual ou automática (Fase 3, F2: a automática aplica
-    /// igual à manual): quantidade vigente e limite técnico da
-    /// licença caem para a pendente, com evento "reducao" na
-    /// mesma transação e a origem registrada. Sem pendência,
-    /// não faz nada. O título em si é montado pelo chamador já
-    /// fotografado com a quantidade reduzida.
+    /// Termos do próximo título a partir do detalhe do
+    /// contrato: redução de quantidade pendente (1.5,
+    /// D6) e troca de periodicidade pendente (Fase 5,
+    /// tarefa 5.6, H7) entram juntas neste título — ele
+    /// nasce fotografado já nos termos novos, sem
+    /// recalcular período pago nem título já gerado.
+    /// Usado pelo botão manual e pelo job automático,
+    /// igual nos dois.
     /// </summary>
-    public static async Task AplicarReducaoPendenteAsync(
-        IContratoRepository repo, IUnitOfWork uow,
-        ContratoDetalheResult contrato, Guid? atorUsuarioId,
-        string origem, CancellationToken ct)
+    public static ContratoParaTitulo ParaProximoTitulo(
+        ContratoDetalheResult contrato)
     {
-        var pendente = contrato.Tipo == "assinatura"
+        var paraTitulo = ContratoParaTitulo.De(contrato);
+        if (contrato.Tipo != "assinatura")
+            return paraTitulo;
+        if (contrato.QuantidadePendente is { } quantidade)
+        {
+            paraTitulo = paraTitulo with
+            {
+                QuantidadeContratada = quantidade,
+            };
+        }
+        if (contrato.PeriodicidadePendente is not null
+            && contrato.PrecoUnitarioPendenteCentavos
+                is { } precoNovo)
+        {
+            paraTitulo = paraTitulo with
+            {
+                Periodicidade =
+                    contrato.PeriodicidadePendente,
+                PrecoUnitarioCentavos = precoNovo,
+                DescontoPercentual =
+                    contrato.DescontoPendentePercentual
+                        ?? contrato.DescontoPercentual,
+            };
+        }
+        return paraTitulo;
+    }
+
+    /// <summary>
+    /// Aplica as pendências do contrato na transação da
+    /// geração do próximo título, manual ou automática:
+    /// redução de quantidade (tarefa 1.5, decisão D6 —
+    /// quantidade vigente e limite técnico da licença
+    /// caem para a pendente) e troca de periodicidade
+    /// (tarefa 5.6, H7 — periodicidade, preço e desconto
+    /// pendentes viram vigentes, com a âncora do ciclo
+    /// novo no início do período do título que nasceu e
+    /// os termos do ciclo anterior gravados para a
+    /// projeção). Cada uma grava seu evento de trilha na
+    /// mesma transação, com a origem registrada; sem
+    /// pendência, não faz nada. O título em si é
+    /// montado pelo chamador já fotografado nos termos
+    /// novos (ParaProximoTitulo) e o valor do período
+    /// recalculado considera as duas pendências juntas.
+    /// </summary>
+    public static async Task AplicarPendenciasAsync(
+        IContratoRepository repo, IUnitOfWork uow,
+        ContratoDetalheResult contrato,
+        IReadOnlyList<Titulo> titulosGerados,
+        Guid? atorUsuarioId, string origem,
+        CancellationToken ct)
+    {
+        var assinatura = contrato.Tipo == "assinatura";
+        var quantidadePendente = assinatura
             ? contrato.QuantidadePendente
             : null;
-        if (pendente is null)
+        var trocaPendente = assinatura
+            && contrato.PeriodicidadePendente is not null
+            && contrato.PrecoUnitarioPendenteCentavos
+                is not null;
+        if (quantidadePendente is null && !trocaPendente)
             return;
 
-        var meses = CalculoFinanceiro.MesesPorPeriodicidade(
-            contrato.Periodicidade);
-        var valorPeriodo = CalculoFinanceiro.ValorPeriodoCentavos(
-            pendente.Value, contrato.PrecoUnitarioCentavos ?? 0,
-            meses, contrato.DescontoPercentual);
-        await repo.AtualizarQuantidadeContratoAsync(
-            uow.Connection, uow.Transaction, contrato.Id,
-            pendente.Value, valorPeriodo, null, ct);
-        if (contrato.TipoContagem is "usuario" or "instalacao")
+        var quantidadeEfetiva = quantidadePendente
+            ?? contrato.QuantidadeContratada;
+        var periodicidadeEfetiva = trocaPendente
+            ? contrato.PeriodicidadePendente
+            : contrato.Periodicidade;
+        var precoEfetivo = trocaPendente
+            ? contrato.PrecoUnitarioPendenteCentavos!.Value
+            : contrato.PrecoUnitarioCentavos ?? 0;
+        var descontoEfetivo = trocaPendente
+            ? contrato.DescontoPendentePercentual
+                ?? contrato.DescontoPercentual
+            : contrato.DescontoPercentual;
+        var valorPeriodo = CalculoFinanceiro
+            .ValorPeriodoCentavos(
+                quantidadeEfetiva, precoEfetivo,
+                CalculoFinanceiro.MesesPorPeriodicidade(
+                    periodicidadeEfetiva),
+                descontoEfetivo);
+
+        if (quantidadePendente is not null)
         {
-            await repo.AtualizarQuantidadeLicencaAsync(
-                uow.Connection, uow.Transaction,
-                contrato.LicencaId, contrato.TipoContagem,
-                pendente.Value, ct);
+            await repo.AtualizarQuantidadeContratoAsync(
+                uow.Connection, uow.Transaction, contrato.Id,
+                quantidadePendente.Value, valorPeriodo, null,
+                ct);
+            if (contrato.TipoContagem
+                    is "usuario" or "instalacao")
+            {
+                await repo.AtualizarQuantidadeLicencaAsync(
+                    uow.Connection, uow.Transaction,
+                    contrato.LicencaId, contrato.TipoContagem,
+                    quantidadePendente.Value, ct);
+            }
+            var dadosReducao = JsonSerializer.Serialize(new
+            {
+                QuantidadeAntes = contrato.QuantidadeContratada,
+                QuantidadeDepois = quantidadePendente.Value,
+                QuantidadePendenteAntes =
+                    quantidadePendente.Value,
+                QuantidadePendenteDepois = (int?)null,
+                Efeito = "pendente_aplicada",
+                Origem = origem,
+            });
+            var descricaoReducao =
+                "Redução pendente aplicada: quantidade de " +
+                $"{contrato.QuantidadeContratada} para " +
+                $"{quantidadePendente.Value} " +
+                "a partir deste título.";
+            await InserirEventoAsync(
+                repo, uow, contrato.Id, "reducao",
+                descricaoReducao, atorUsuarioId, dadosReducao,
+                origem, ct);
         }
-        var dadosDepois = JsonSerializer.Serialize(new
+
+        if (trocaPendente)
         {
-            QuantidadeAntes = contrato.QuantidadeContratada,
-            QuantidadeDepois = pendente.Value,
-            QuantidadePendenteAntes = pendente.Value,
-            QuantidadePendenteDepois = (int?)null,
-            Efeito = "pendente_aplicada",
-            Origem = origem,
-        });
-        var descricao =
-            $"Redução pendente aplicada: quantidade de " +
-            $"{contrato.QuantidadeContratada} para {pendente.Value} " +
-            "a partir deste título.";
+            var tituloPeriodo = titulosGerados.FirstOrDefault(
+                t => t.Tipo == "periodo"
+                     && t.PeriodoInicio is not null);
+            var inicioCiclo = tituloPeriodo?.PeriodoInicio
+                ?? contrato.DataInicio
+                ?? DateTime.MinValue;
+            await repo.AplicarMigracaoPeriodicidadeAsync(
+                uow.Connection, uow.Transaction, contrato.Id,
+                contrato.PeriodicidadePendente!,
+                precoEfetivo, descontoEfetivo, valorPeriodo,
+                inicioCiclo,
+                contrato.Periodicidade ?? "mensal",
+                contrato.ValorPeriodoCentavos,
+                contrato.InicioCicloAtual, ct);
+            var dadosTroca = JsonSerializer.Serialize(new
+            {
+                PeriodicidadeAntes = contrato.Periodicidade,
+                PrecoUnitarioAntesCentavos =
+                    contrato.PrecoUnitarioCentavos,
+                DescontoAntesPercentual =
+                    contrato.DescontoPercentual,
+                ValorPeriodoAntesCentavos =
+                    contrato.ValorPeriodoCentavos,
+                PeriodicidadeDepois =
+                    contrato.PeriodicidadePendente,
+                PrecoUnitarioDepoisCentavos = precoEfetivo,
+                DescontoDepoisPercentual = descontoEfetivo,
+                ValorPeriodoDepoisCentavos = valorPeriodo,
+                Motivo = "migração de periodicidade",
+                Efeito = "pendente_aplicada",
+                Origem = origem,
+            });
+            var descricaoTroca =
+                "Migração de periodicidade aplicada: de " +
+                $"{contrato.Periodicidade} (" +
+                $"{RecalculoVigencia.FormatarReais(contrato.ValorPeriodoCentavos)} " +
+                $"por período) para " +
+                $"{contrato.PeriodicidadePendente} (" +
+                $"{RecalculoVigencia.FormatarReais(valorPeriodo)} " +
+                "por período) a partir deste título; " +
+                "título já gerado não mudou. " +
+                "Motivo: migração de periodicidade.";
+            await InserirEventoAsync(
+                repo, uow, contrato.Id,
+                "migracao_periodicidade", descricaoTroca,
+                atorUsuarioId, dadosTroca, origem, ct);
+        }
+    }
+
+    private static async Task InserirEventoAsync(
+        IContratoRepository repo, IUnitOfWork uow,
+        Guid contratoId, string tipoEvento, string descricao,
+        Guid? atorUsuarioId, string dadosDepois,
+        string origem, CancellationToken ct)
+    {
         if (origem == "automática")
         {
             await repo.InserirEventoTrilhaAsync(
-                uow.Connection, uow.Transaction, contrato.Id,
-                "reducao", descricao, atorUsuarioId, dadosDepois,
-                "sistema", ct);
+                uow.Connection, uow.Transaction, contratoId,
+                tipoEvento, descricao, atorUsuarioId,
+                dadosDepois, "sistema", ct);
         }
         else
         {
             await repo.InserirEventoTrilhaAsync(
-                uow.Connection, uow.Transaction, contrato.Id,
-                "reducao", descricao, atorUsuarioId, dadosDepois, ct);
+                uow.Connection, uow.Transaction, contratoId,
+                tipoEvento, descricao, atorUsuarioId,
+                dadosDepois, ct);
         }
     }
 }
@@ -310,17 +448,14 @@ public sealed class GerarProximoTituloHandler
         var existentes = await _repo.ListarTitulosDoContratoAsync(
             command.IdCliente, command.ContratoId, ct);
 
-        // Redução pendente (tarefa 1.5, decisão D6): vale do
-        // período seguinte — é neste título que ela entra, no
-        // uso e na cobrança. O título nasce fotografado com a
-        // quantidade reduzida; período pago e título já gerado
-        // não são recalculados.
-        var pendente = contrato.Tipo == "assinatura"
-            ? contrato.QuantidadePendente
-            : null;
-        var paraTitulo = ContratoParaTitulo.De(contrato);
-        if (pendente is not null)
-            paraTitulo = paraTitulo with { QuantidadeContratada = pendente.Value };
+        // Pendências (redução de quantidade, tarefa 1.5/D6,
+        // e troca de periodicidade, tarefa 5.6/H7): valem
+        // do período seguinte — é neste título que elas
+        // entram, no uso e na cobrança. O título nasce
+        // fotografado já nos termos novos; período pago e
+        // título já gerado não são recalculados.
+        var paraTitulo = GeracaoTitulos
+            .ParaProximoTitulo(contrato);
 
         var (titulos, erro) = GeracaoTitulos.MontarProximos(
             paraTitulo, existentes, command.Vencimento);
@@ -330,8 +465,9 @@ public sealed class GerarProximoTituloHandler
         await _uow.BeginAsync(cancellationToken: ct);
         try
         {
-            await GeracaoTitulos.AplicarReducaoPendenteAsync(
-                _repo, _uow, contrato, command.IdUsuario, "manual", ct);
+            await GeracaoTitulos.AplicarPendenciasAsync(
+                _repo, _uow, contrato, titulos,
+                command.IdUsuario, "manual", ct);
 
             await GeracaoTitulos.InserirComTrilhaAsync(
                 _repo, _uow, titulos, command.IdUsuario, "manual", ct);

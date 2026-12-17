@@ -678,6 +678,82 @@ public interface IContratoRepository
         CancellationToken ct = default);
 
     // -----------------------------------------------------------------
+    // Migração de periodicidade (Fase 5, tarefa 5.6, decisão
+    // H7, leituras A5/A6). A plataforma lista os elegíveis dos
+    // dados reais e registra a troca como pendente; ela entra
+    // quando o próximo título é gerado, sem mudar título já
+    // gerado. Desconto e comunicação da oferta são do
+    // vendedor — nenhum envio de campanha na plataforma.
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Dados crus dos contratos mensais ativos do
+    /// vendedor para a lista de migração (tarefa 5.6):
+    /// termos vigentes e pendentes, cobertura de
+    /// títulos já gerados, períodos pagos e título
+    /// vencido com saldo na referência. A elegibilidade
+    /// (A5: em dia, pelo menos um período pago, fora do
+    /// teste) é cálculo puro do handler.
+    /// Tenant-scoped pelo idCliente; referencia é o
+    /// "hoje" da régua (E7). Implementação padrão vazia
+    /// para dublês de teste antigos; produção
+    /// sobrescreve.
+    /// </summary>
+    Task<IReadOnlyList<DadosContratoMigracaoResult>>
+        ListarDadosMigracaoPeriodicidadeAsync(
+            Guid idCliente, DateTime referencia,
+            CancellationToken ct = default)
+        => Task.FromResult<
+            IReadOnlyList<DadosContratoMigracaoResult>>([]);
+
+    /// <summary>
+    /// Registra (ou substitui) a troca de periodicidade
+    /// pendente do contrato, na transação: nova
+    /// periodicidade, novo preço unitário mensal e
+    /// desconto que o acompanha — o desconto do
+    /// vendedor vira o novo preço no próprio contrato
+    /// (A6), sem tabela de campanha. Periodicidade
+    /// nula cancela a troca pendente. Nada muda no
+    /// período corrente nem em título já gerado: a
+    /// troca só entra na geração do próximo título.
+    /// Implementação padrão vazia para dublês antigos;
+    /// produção sobrescreve.
+    /// </summary>
+    Task AtualizarMigracaoPendenteAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string? periodicidadePendente,
+        long? precoUnitarioPendenteCentavos,
+        decimal? descontoPendentePercentual,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
+
+    /// <summary>
+    /// Aplica a troca pendente na geração do próximo
+    /// título, na mesma transação (tarefa 5.6): a
+    /// periodicidade, o preço unitário e o desconto
+    /// pendentes viram os vigentes, o valor do período
+    /// é o recalculado dos termos novos, a pendência
+    /// limpa, a âncora do ciclo novo é o início do
+    /// período do título que nasceu e os termos do
+    /// ciclo anterior ficam gravados para a projeção
+    /// não reescrever os meses antes da virada.
+    /// Implementação padrão vazia para dublês antigos;
+    /// produção sobrescreve.
+    /// </summary>
+    Task AplicarMigracaoPeriodicidadeAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string periodicidadeNova,
+        long precoUnitarioNovoCentavos,
+        decimal descontoNovoPercentual,
+        long valorPeriodoNovoCentavos,
+        DateTime inicioCicloAtual,
+        string periodicidadeAnterior,
+        long valorPeriodoAnteriorCentavos,
+        DateTime? inicioCicloAnterior,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
+
+    // -----------------------------------------------------------------
     // Faturas (Fase 3, tarefa 3.4, decisões F4/F5). A fatura
     // nasce junto com o título, na mesma transação; título
     // anterior à Fase 3 ganha a dele sob demanda, uma a uma.

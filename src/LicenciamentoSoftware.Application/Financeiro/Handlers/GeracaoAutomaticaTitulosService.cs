@@ -170,13 +170,12 @@ public sealed class GeracaoAutomaticaTitulosService
         if (!temCobertura)
             return false;
 
-        // Redução pendente (1.5/D6) entra neste título, igual
-        // ao botão manual: monta já fotografado com a
-        // quantidade reduzida.
-        var pendente = contrato.QuantidadePendente;
-        var paraTitulo = ContratoParaTitulo.De(contrato);
-        if (pendente is not null)
-            paraTitulo = paraTitulo with { QuantidadeContratada = pendente.Value };
+        // Pendências (redução de quantidade, 1.5/D6, e
+        // troca de periodicidade, 5.6/H7) entram neste
+        // título, igual ao botão manual: monta já
+        // fotografado nos termos novos.
+        var paraTitulo = GeracaoTitulos
+            .ParaProximoTitulo(contrato);
 
         var (titulos, erro) = GeracaoTitulos.MontarProximos(
             paraTitulo, existentes, vencimentoEscolhido: null);
@@ -199,9 +198,9 @@ public sealed class GeracaoAutomaticaTitulosService
         await uow.BeginAsync(cancellationToken: ct);
         try
         {
-            await GeracaoTitulos.AplicarReducaoPendenteAsync(
-                _repo, uow, contrato, atorUsuarioId: null,
-                "automática", ct);
+            await GeracaoTitulos.AplicarPendenciasAsync(
+                _repo, uow, contrato, titulos,
+                atorUsuarioId: null, "automática", ct);
             await GeracaoTitulos.InserirComTrilhaAsync(
                 _repo, uow, titulos, atorUsuarioId: null,
                 "automática", ct);

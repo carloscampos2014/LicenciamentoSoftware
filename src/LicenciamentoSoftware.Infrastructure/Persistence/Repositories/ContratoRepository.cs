@@ -1332,7 +1332,14 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                     WHERE ce.contrato_id = c.id AND ce.estagio = 5
                     ORDER BY ce.confirmado_em DESC
                     LIMIT 1)                   AS "DevolucaoProporcionalCentavos",
-                   c.antecedencia_geracao_dias AS "AntecedenciaGeracaoDias"
+                   c.antecedencia_geracao_dias AS "AntecedenciaGeracaoDias",
+                   c.periodicidade_pendente    AS "PeriodicidadePendente",
+                   c.preco_unitario_pendente_centavos
+                                               AS "PrecoUnitarioPendenteCentavos",
+                   c.desconto_pendente_percentual
+                                               AS "DescontoPendentePercentual",
+                   c.inicio_ciclo_atual::timestamp
+                                               AS "InicioCicloAtual"
             FROM contrato c
             LEFT JOIN licenca l        ON l.id = c.licenca_id
             LEFT JOIN aplicacao a      ON a.id = l.id_aplicativo
@@ -1939,7 +1946,31 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    cr.prazo_x_dias         AS "PrazoXDias",
                    cr.dias_ate_cancelamento
                                            AS "DiasAteCancelamento",
-                   ce.estagio              AS "EstagioConfirmado"
+                   ce.estagio              AS "EstagioConfirmado",
+                   c.quantidade_contratada AS "QuantidadeContratada",
+                   c.quantidade_pendente   AS "QuantidadePendente",
+                   c.periodicidade_pendente
+                                           AS "PeriodicidadePendente",
+                   c.preco_unitario_pendente_centavos
+                                           AS "PrecoUnitarioPendenteCentavos",
+                   c.desconto_pendente_percentual
+                                           AS "DescontoPendentePercentual",
+                   (SELECT MAX(t.periodo_fim)::timestamp
+                    FROM titulo t
+                    WHERE t.contrato_id = c.id
+                      AND (t.tipo = 'periodo'
+                           OR (t.tipo = 'renegociacao'
+                               AND t.status <> 'cancelado'))
+                      AND t.periodo_fim IS NOT NULL)
+                                           AS "CoberturaFim",
+                   c.inicio_ciclo_atual::timestamp
+                                           AS "InicioCicloAtual",
+                   c.periodicidade_anterior
+                                           AS "PeriodicidadeAnterior",
+                   c.valor_periodo_anterior_centavos
+                                           AS "ValorPeriodoAnteriorCentavos",
+                   c.inicio_ciclo_anterior::timestamp
+                                           AS "InicioCicloAnterior"
             FROM contrato c
             LEFT JOIN LATERAL (
                 SELECT dias_carencia, dias_ate_restrito,
@@ -1985,8 +2016,23 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             """;
         const string sqlFaturados = """
             SELECT t.vencimento::timestamp AS "Vencimento",
-                   COALESCE(c.periodicidade, 'compra_unica')
-                                           AS "Periodicidade",
+                   -- A quebra do faturado é a periodicidade
+                   -- fotografada no título (meses), não a
+                   -- vigente do contrato: depois de uma
+                   -- troca aplicada (5.6), título mensal
+                   -- antigo continua mensal na quebra.
+                   CASE WHEN c.tipo = 'compra_unica'
+                             THEN 'compra_unica'
+                        WHEN t.meses_fotografados = 3
+                             THEN 'trimestral'
+                        WHEN t.meses_fotografados = 4
+                             THEN 'quadrimestral'
+                        WHEN t.meses_fotografados = 6
+                             THEN 'semestral'
+                        WHEN t.meses_fotografados = 12
+                             THEN 'anual'
+                        ELSE 'mensal'
+                   END                     AS "Periodicidade",
                    c.tipo_contagem         AS "TipoContagem",
                    t.valor_centavos        AS "ValorCentavos"
             FROM titulo t
@@ -2064,7 +2110,17 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 abertosPorContrato.TryGetValue(
                     linha.ContratoId, out var titulos)
                     ? titulos
-                    : []))
+                    : [],
+                linha.QuantidadeContratada,
+                linha.QuantidadePendente,
+                linha.PeriodicidadePendente,
+                linha.PrecoUnitarioPendenteCentavos,
+                linha.DescontoPendentePercentual,
+                linha.CoberturaFim,
+                linha.InicioCicloAtual,
+                linha.PeriodicidadeAnterior,
+                linha.ValorPeriodoAnteriorCentavos,
+                linha.InicioCicloAnterior))
             .ToList();
 
         return new DadosReceitaPrevistaResult(
@@ -2091,7 +2147,17 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         int? DiasAteSuspensao,
         int? PrazoXDias,
         int? DiasAteCancelamento,
-        int? EstagioConfirmado);
+        int? EstagioConfirmado,
+        int QuantidadeContratada,
+        int? QuantidadePendente,
+        string? PeriodicidadePendente,
+        long? PrecoUnitarioPendenteCentavos,
+        decimal? DescontoPendentePercentual,
+        DateTime? CoberturaFim,
+        DateTime? InicioCicloAtual,
+        string? PeriodicidadeAnterior,
+        long? ValorPeriodoAnteriorCentavos,
+        DateTime? InicioCicloAnterior);
 
     public sealed record LinhaTituloAbertoReceita(
         Guid ContratoId,
@@ -2319,7 +2385,25 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    cr.prazo_x_dias         AS "PrazoXDias",
                    cr.dias_ate_cancelamento
                                            AS "DiasAteCancelamento",
-                   ce.estagio              AS "EstagioConfirmado"
+                   ce.estagio              AS "EstagioConfirmado",
+                   c.quantidade_contratada AS "QuantidadeContratada",
+                   c.quantidade_pendente   AS "QuantidadePendente",
+                   c.periodicidade_pendente
+                                           AS "PeriodicidadePendente",
+                   c.preco_unitario_pendente_centavos
+                                           AS "PrecoUnitarioPendenteCentavos",
+                   c.desconto_pendente_percentual
+                                           AS "DescontoPendentePercentual",
+                   (SELECT MAX(t.periodo_fim)::timestamp
+                    FROM titulo t
+                    WHERE t.contrato_id = c.id
+                      AND (t.tipo = 'periodo'
+                           OR (t.tipo = 'renegociacao'
+                               AND t.status <> 'cancelado'))
+                      AND t.periodo_fim IS NOT NULL)
+                                           AS "CoberturaFim",
+                   c.inicio_ciclo_atual::timestamp
+                                           AS "InicioCicloAtual"
             FROM contrato c
             LEFT JOIN licenca l   ON l.id = c.licenca_id
             LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
@@ -2434,7 +2518,14 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 abertosPorContrato.TryGetValue(
                     linha.ContratoId, out var titulosAbertos)
                     ? titulosAbertos
-                    : []))
+                    : [],
+                linha.QuantidadeContratada,
+                linha.QuantidadePendente,
+                linha.PeriodicidadePendente,
+                linha.PrecoUnitarioPendenteCentavos,
+                linha.DescontoPendentePercentual,
+                linha.CoberturaFim,
+                linha.InicioCicloAtual))
             .ToList();
 
         return new DadosTaxaRecuperacaoResult(titulos, contratos);
@@ -2468,7 +2559,14 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
         int? DiasAteSuspensao,
         int? PrazoXDias,
         int? DiasAteCancelamento,
-        int? EstagioConfirmado);
+        int? EstagioConfirmado,
+        int QuantidadeContratada,
+        int? QuantidadePendente,
+        string? PeriodicidadePendente,
+        long? PrecoUnitarioPendenteCentavos,
+        decimal? DescontoPendentePercentual,
+        DateTime? CoberturaFim,
+        DateTime? InicioCicloAtual);
 
     public async Task InserirTituloAsync(
         IDbConnection connection, IDbTransaction transaction,
@@ -2970,6 +3068,188 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
               """;
         await connection.ExecuteAsync(new CommandDefinition(sql,
             new { LicencaId = licencaId, Quantidade = quantidade },
+            transaction: transaction, cancellationToken: ct));
+    }
+
+    // -----------------------------------------------------------------
+    // Migração de periodicidade (Fase 5, tarefa 5.6, decisão
+    // H7, leituras A5/A6): lista dos dados reais, troca
+    // pendente no contrato e aplicação na geração do próximo
+    // título, sem mudar título já gerado e sem tabela de
+    // campanha.
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Contratos mensais ativos do vendedor com os
+    /// dados crus da elegibilidade (A5): cobertura de
+    /// títulos já gerados, períodos pagos (título de
+    /// período ou acordo baixado) e título vencido com
+    /// saldo de principal na referência — a mesma conta
+    /// de saldo da carteira vencida. Tenant-scoped.
+    /// </summary>
+    public async Task<IReadOnlyList<DadosContratoMigracaoResult>>
+        ListarDadosMigracaoPeriodicidadeAsync(
+            Guid idCliente, DateTime referencia,
+            CancellationToken ct = default)
+    {
+        var sql = """
+            SELECT c.id                    AS "ContratoId",
+                   c.cliente_nome          AS "ClienteNome",
+                   a.titulo                AS "AplicativoTitulo",
+                   c.tipo_contagem         AS "TipoContagem",
+                   c.quantidade_contratada AS "QuantidadeContratada",
+                   c.quantidade_pendente   AS "QuantidadePendente",
+                   c.periodicidade         AS "PeriodicidadeAtual",
+                   c.preco_unitario_centavos
+                                           AS "PrecoUnitarioAtualCentavos",
+                   c.desconto_percentual   AS "DescontoAtualPercentual",
+                   c.valor_periodo_centavos
+                                           AS "ValorPeriodoAtualCentavos",
+                   c.data_inicio::timestamp AS "DataInicio",
+                   c.periodo_teste_dias    AS "PeriodoTesteDias",
+                   (SELECT MAX(t.periodo_fim)::timestamp
+                    FROM titulo t
+                    WHERE t.contrato_id = c.id
+                      AND (t.tipo = 'periodo'
+                           OR (t.tipo = 'renegociacao'
+                               AND t.status <> 'cancelado'))
+                      AND t.periodo_fim IS NOT NULL)
+                                           AS "CoberturaFim",
+                   (SELECT COUNT(*)::integer FROM titulo t
+                    WHERE t.contrato_id = c.id
+                      AND t.tipo IN ('periodo', 'renegociacao')
+                      AND t.status = 'baixado')
+                                           AS "PeriodosPagos",
+                   EXISTS (SELECT 1 FROM titulo t
+                           WHERE t.contrato_id = c.id
+                             AND t.status = 'aberto'
+                             AND t.vencimento
+                                 < @Referencia::date
+                             AND t.valor_centavos -
+            """ + "\n" + SqlPrincipalAbatido + "\n" + """
+                                 > 0)
+                                           AS "TemTituloVencido",
+                   c.periodicidade_pendente
+                                           AS "PeriodicidadePendente",
+                   c.preco_unitario_pendente_centavos
+                                           AS "PrecoUnitarioPendenteCentavos",
+                   c.desconto_pendente_percentual
+                                           AS "DescontoPendentePercentual"
+            FROM contrato c
+            LEFT JOIN licenca l   ON l.id = c.licenca_id
+            LEFT JOIN aplicacao a ON a.id = l.id_aplicativo
+            WHERE c.id_cliente = @IdCliente
+              AND c.tipo = 'assinatura'
+              AND c.periodicidade = 'mensal'
+              AND c.status = 'ativo'
+              AND c.preco_unitario_centavos IS NOT NULL
+              AND c.data_inicio IS NOT NULL
+            ORDER BY c.cliente_nome, c.criado_em, c.id
+            """;
+        using var conn = _factory.CreateConnection();
+        var itens = await conn
+            .QueryAsync<DadosContratoMigracaoResult>(
+                new CommandDefinition(sql,
+                    new
+                    {
+                        IdCliente = idCliente,
+                        Referencia = referencia,
+                    },
+                    cancellationToken: ct));
+        return itens.AsList();
+    }
+
+    /// <summary>
+    /// Registra, substitui ou cancela (periodicidade
+    /// nula) a troca pendente, na transação. O período
+    /// corrente e o título já gerado não mudam: a troca
+    /// só entra na geração do próximo título.
+    /// </summary>
+    public async Task AtualizarMigracaoPendenteAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string? periodicidadePendente,
+        long? precoUnitarioPendenteCentavos,
+        decimal? descontoPendentePercentual,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            UPDATE contrato
+            SET periodicidade_pendente = @PeriodicidadePendente,
+                preco_unitario_pendente_centavos =
+                    @PrecoUnitarioPendenteCentavos,
+                desconto_pendente_percentual =
+                    @DescontoPendentePercentual
+            WHERE id = @ContratoId
+            """;
+        await connection.ExecuteAsync(new CommandDefinition(sql,
+            new
+            {
+                ContratoId = contratoId,
+                PeriodicidadePendente = periodicidadePendente,
+                PrecoUnitarioPendenteCentavos =
+                    precoUnitarioPendenteCentavos,
+                DescontoPendentePercentual =
+                    descontoPendentePercentual,
+            },
+            transaction: transaction, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// Aplica a troca pendente na geração do próximo
+    /// título, na mesma transação: termos novos viram
+    /// vigentes, pendência limpa, âncora do ciclo novo
+    /// é o início do período do título que nasceu e os
+    /// termos do ciclo anterior ficam para a projeção
+    /// dos meses antes da virada.
+    /// </summary>
+    public async Task AplicarMigracaoPeriodicidadeAsync(
+        IDbConnection connection, IDbTransaction transaction,
+        Guid contratoId, string periodicidadeNova,
+        long precoUnitarioNovoCentavos,
+        decimal descontoNovoPercentual,
+        long valorPeriodoNovoCentavos,
+        DateTime inicioCicloAtual,
+        string periodicidadeAnterior,
+        long valorPeriodoAnteriorCentavos,
+        DateTime? inicioCicloAnterior,
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            UPDATE contrato
+            SET periodicidade = @PeriodicidadeNova,
+                preco_unitario_centavos =
+                    @PrecoUnitarioNovoCentavos,
+                desconto_percentual = @DescontoNovoPercentual,
+                valor_periodo_centavos =
+                    @ValorPeriodoNovoCentavos,
+                periodicidade_pendente = NULL,
+                preco_unitario_pendente_centavos = NULL,
+                desconto_pendente_percentual = NULL,
+                inicio_ciclo_atual = @InicioCicloAtual::date,
+                periodicidade_anterior =
+                    @PeriodicidadeAnterior,
+                valor_periodo_anterior_centavos =
+                    @ValorPeriodoAnteriorCentavos,
+                inicio_ciclo_anterior =
+                    @InicioCicloAnterior::date
+            WHERE id = @ContratoId
+            """;
+        await connection.ExecuteAsync(new CommandDefinition(sql,
+            new
+            {
+                ContratoId = contratoId,
+                PeriodicidadeNova = periodicidadeNova,
+                PrecoUnitarioNovoCentavos =
+                    precoUnitarioNovoCentavos,
+                DescontoNovoPercentual = descontoNovoPercentual,
+                ValorPeriodoNovoCentavos =
+                    valorPeriodoNovoCentavos,
+                InicioCicloAtual = inicioCicloAtual.Date,
+                PeriodicidadeAnterior = periodicidadeAnterior,
+                ValorPeriodoAnteriorCentavos =
+                    valorPeriodoAnteriorCentavos,
+                InicioCicloAnterior = inicioCicloAnterior?.Date,
+            },
             transaction: transaction, cancellationToken: ct));
     }
 

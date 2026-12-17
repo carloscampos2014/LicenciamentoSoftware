@@ -341,6 +341,114 @@ public sealed class FinanceiroApiService(HttpClient http)
     }
 
     /// <summary>
+    /// Elegíveis à migração de periodicidade (Fase 5,
+    /// tarefa 5.6, decisão H7): mensais ativos, em
+    /// dia, com período pago e fora do teste, dos
+    /// dados reais; incluirInelegiveis mostra também
+    /// quem não é elegível, com os motivos. Null com
+    /// a flag desligada — a tela mostra o módulo
+    /// inativo (D7). Nenhum envio de campanha.
+    /// </summary>
+    public async Task<
+        IReadOnlyList<ContratoElegivelMigracaoResult>?>
+        ElegiveisMigracaoAsync(
+            bool incluirInelegiveis,
+            CancellationToken ct = default)
+    {
+        var response = await http.GetAsync(
+            "financeiro/migracao-periodicidade/elegiveis" +
+            $"?incluirInelegiveis={incluirInelegiveis}",
+            ct);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content
+            .ReadFromJsonAsync<
+                List<ContratoElegivelMigracaoResult>>(ct);
+    }
+
+    /// <summary>
+    /// Registra a troca de periodicidade valendo só do
+    /// período seguinte (tarefa 5.6, H7).
+    /// Operador/Administrador; Leitor recebe o erro de
+    /// papel.
+    /// </summary>
+    public async Task<(
+        bool Sucesso,
+        MigracaoPeriodicidadeRegistradaResult? Resultado,
+        string? Erro)>
+        AplicarMigracaoPeriodicidadeAsync(
+            Guid contratoId,
+            AplicarMigracaoPeriodicidadeRequest request,
+            CancellationToken ct = default)
+    {
+        var response = await http.PostAsJsonAsync(
+            $"financeiro/contratos/{contratoId}" +
+            "/migracao-periodicidade",
+            request, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var resultado = await response.Content
+                .ReadFromJsonAsync<
+                    MigracaoPeriodicidadeRegistradaResult>(ct);
+            return (true, resultado, null);
+        }
+        if (response.StatusCode
+                == System.Net.HttpStatusCode
+                    .UnprocessableEntity)
+        {
+            var body = await response.Content
+                .ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false, null,
+                body?.Erros is { Count: > 0 }
+                    ? string.Join(" ", body.Erros)
+                    : "Dados inválidos.");
+        }
+        if (response.StatusCode
+                == System.Net.HttpStatusCode.Forbidden)
+            return (false, null,
+                "Seu papel não permite aplicar a troca " +
+                "de periodicidade.");
+        return (false, null,
+            "Módulo financeiro indisponível ou contrato " +
+            "não encontrado.");
+    }
+
+    /// <summary>
+    /// Cancela a troca ainda pendente (tarefa 5.6),
+    /// antes do próximo título nascer.
+    /// </summary>
+    public async Task<(bool Sucesso, string? Erro)>
+        CancelarMigracaoPendenteAsync(
+            Guid contratoId,
+            CancellationToken ct = default)
+    {
+        var response = await http.PostAsync(
+            $"financeiro/contratos/{contratoId}" +
+            "/migracao-periodicidade/cancelar-pendente",
+            null, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+        if (response.StatusCode
+                == System.Net.HttpStatusCode
+                    .UnprocessableEntity)
+        {
+            var body = await response.Content
+                .ReadFromJsonAsync<ErrosResponse>(ct);
+            return (false,
+                body?.Erros is { Count: > 0 }
+                    ? string.Join(" ", body.Erros)
+                    : "Dados inválidos.");
+        }
+        if (response.StatusCode
+                == System.Net.HttpStatusCode.Forbidden)
+            return (false,
+                "Seu papel não permite cancelar a troca " +
+                "pendente.");
+        return (false,
+            "Módulo financeiro indisponível ou contrato " +
+            "não encontrado.");
+    }
+
+    /// <summary>
     /// Corrige o e-mail de cobrança e/ou o opt-out do
     /// cliente final do contrato (tarefa 3.3, decisão F3).
     /// Operador/Administrador; Leitor recebe o erro de papel.

@@ -94,7 +94,11 @@ public sealed record ContratoDetalheResult(
     decimal? ReguaMultaPercentual = null,
     decimal? ReguaJurosMensalPercentual = null,
     long? DevolucaoProporcionalCentavos = null,
-    int AntecedenciaGeracaoDias = 10);
+    int AntecedenciaGeracaoDias = 10,
+    string? PeriodicidadePendente = null,
+    long? PrecoUnitarioPendenteCentavos = null,
+    decimal? DescontoPendentePercentual = null,
+    DateTime? InicioCicloAtual = null);
 
 public sealed record EventoTrilhaResult(
     Guid Id,
@@ -568,6 +572,62 @@ public sealed record SugestaoCancelamentoResult(
     long SaldoTotalAbertoCentavos,
     long TotalDevidoCentavos,
     int QuantidadeTitulosAbertos);
+
+/// <summary>
+/// Contrato mensal na lista de migração de
+/// periodicidade (Fase 5, tarefa 5.6, decisão H7,
+/// leitura A5): elegível é o mensal ativo, em dia,
+/// com pelo menos um período pago e fora do teste;
+/// inelegível só aparece quando o vendedor pede,
+/// com os motivos. Valores da troca abertos e, com
+/// troca já registrada, os termos pendentes e o
+/// valor do período seguinte. A plataforma não envia
+/// campanha — quem comunica a oferta é o vendedor.
+/// </summary>
+public sealed record ContratoElegivelMigracaoResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string? TipoContagem,
+    int QuantidadeContratada,
+    int? QuantidadePendente,
+    string PeriodicidadeAtual,
+    long PrecoUnitarioAtualCentavos,
+    decimal DescontoAtualPercentual,
+    long ValorPeriodoAtualCentavos,
+    long EquivalenteMensalAtualCentavos,
+    DateTime DataInicio,
+    DateTime? ProximoPeriodoInicio,
+    int PeriodosPagos,
+    bool Elegivel,
+    IReadOnlyList<string> MotivosInelegibilidade,
+    string? PeriodicidadePendente,
+    long? PrecoUnitarioPendenteCentavos,
+    decimal? DescontoPendentePercentual,
+    long? ValorPeriodoSeguinteCentavos);
+
+/// <summary>
+/// Troca de periodicidade registrada (tarefa 5.6,
+/// H7): vale só do período seguinte, título já
+/// gerado não muda.
+/// </summary>
+public sealed record MigracaoPeriodicidadeRegistradaResult(
+    Guid ContratoId,
+    string PeriodicidadeAtual,
+    string PeriodicidadeNova,
+    long ValorPeriodoAtualCentavos,
+    long ValorPeriodoSeguinteCentavos,
+    DateTime? ProximoPeriodoInicio);
+
+/// <summary>
+/// Registro da troca (tarefa 5.6): periodicidade
+/// destino, novo preço unitário mensal em centavos e
+/// desconto percentual, definidos pelo vendedor.
+/// </summary>
+public sealed record AplicarMigracaoPeriodicidadeRequest(
+    string? PeriodicidadeDestino,
+    long PrecoUnitarioNovoCentavos,
+    decimal DescontoNovoPercentual = 0);
 
 /// <summary>
 /// Renegociação (tarefa 2.7, decisão E4): forma (reagendar,

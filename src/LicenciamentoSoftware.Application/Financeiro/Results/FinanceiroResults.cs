@@ -129,7 +129,19 @@ public sealed record ContratoDetalheResult(
     long? DevolucaoProporcionalCentavos = null,
     // Antecedência da geração automática do próximo título
     // (Fase 3, decisão F2): 10 ou 5 dias, gravada no contrato.
-    int AntecedenciaGeracaoDias = 10);
+    int AntecedenciaGeracaoDias = 10,
+    // Troca de periodicidade registrada e ainda não
+    // vigente (Fase 5, tarefa 5.6, decisão H7): entra
+    // quando o próximo título é gerado, sem mudar
+    // título já gerado — mesmo desenho da redução de
+    // quantidade pendente (D6). Nulos = nenhuma troca
+    // pendente. InicioCicloAtual é a âncora dos ciclos
+    // depois de uma troca já aplicada; nulo = ciclos
+    // andam da data de início.
+    string? PeriodicidadePendente = null,
+    long? PrecoUnitarioPendenteCentavos = null,
+    decimal? DescontoPendentePercentual = null,
+    DateTime? InicioCicloAtual = null);
 
 /// <summary>
 /// Contrato candidato à geração automática do próximo título
@@ -857,7 +869,24 @@ public sealed record DadosContratoReceitaResult(
     int? PrazoXDias,
     int? DiasAteCancelamento,
     int? EstagioConfirmado,
-    IReadOnlyList<TituloAbertoRegua> TitulosAbertos);
+    IReadOnlyList<TituloAbertoRegua> TitulosAbertos,
+    // Troca de periodicidade (tarefa 5.6, H7): termos
+    // pendentes que valem do próximo período, cobertura
+    // de títulos já gerados (a virada é o dia seguinte
+    // ao fim da cobertura) e, depois de aplicada, a
+    // âncora do ciclo novo com os termos do ciclo
+    // anterior — a projeção anda em duas fases e nunca
+    // reescreve o mês do título já gerado.
+    int QuantidadeContratada = 1,
+    int? QuantidadePendente = null,
+    string? PeriodicidadePendente = null,
+    long? PrecoUnitarioPendenteCentavos = null,
+    decimal? DescontoPendentePercentual = null,
+    DateTime? CoberturaFim = null,
+    DateTime? InicioCicloAtual = null,
+    string? PeriodicidadeAnterior = null,
+    long? ValorPeriodoAnteriorCentavos = null,
+    DateTime? InicioCicloAnterior = null);
 
 /// <summary>
 /// Título real que compõe a coluna já faturado
@@ -1180,7 +1209,19 @@ public sealed record DadosContratoRenovacaoResult(
     int? PrazoXDias,
     int? DiasAteCancelamento,
     int? EstagioConfirmado,
-    IReadOnlyList<TituloAbertoRegua> TitulosAbertos);
+    IReadOnlyList<TituloAbertoRegua> TitulosAbertos,
+    // Troca de periodicidade (tarefa 5.6, H7): com
+    // troca pendente, a próxima renovação é a virada
+    // (dia seguinte ao fim da cobertura de títulos já
+    // gerados) já nos termos novos; aplicada, os
+    // ciclos andam da âncora do ciclo vigente.
+    int QuantidadeContratada = 1,
+    int? QuantidadePendente = null,
+    string? PeriodicidadePendente = null,
+    long? PrecoUnitarioPendenteCentavos = null,
+    decimal? DescontoPendentePercentual = null,
+    DateTime? CoberturaFim = null,
+    DateTime? InicioCicloAtual = null);
 
 /// <summary>
 /// Leitura completa da taxa de recuperação e
@@ -1192,3 +1233,90 @@ public sealed record DadosContratoRenovacaoResult(
 public sealed record DadosTaxaRecuperacaoResult(
     IReadOnlyList<TituloCoorteTaxaResult> Titulos,
     IReadOnlyList<DadosContratoRenovacaoResult> Contratos);
+
+/// <summary>
+/// Contrato mensal do vendedor na lista de migração de
+/// periodicidade (Fase 5, tarefa 5.6, decisão H7 e
+/// leitura A5): elegível é o mensal ativo, em dia (sem
+/// título vencido com saldo) e com pelo menos um
+/// período pago, fora do período de teste — campanha é
+/// para cliente bom. Quem não é elegível só aparece
+/// quando o vendedor pede para incluir os inelegíveis,
+/// com os motivos ao lado, e ele inclui ou exclui
+/// contratos da seleção antes de aplicar; a plataforma
+/// não envia campanha nenhuma. Os valores da troca
+/// vão abertos: preço unitário mensal atual, desconto
+/// atual, valor do período atual e equivalente mensal;
+/// com troca já registrada, os termos pendentes e o
+/// valor do período seguinte calculado no servidor
+/// (D4). ProximoPeriodoInicio é o dia seguinte ao fim
+/// da cobertura de títulos já gerados — é nele que a
+/// troca entra, nunca sobre título já gerado.
+/// </summary>
+public sealed record ContratoElegivelMigracaoResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string? TipoContagem,
+    int QuantidadeContratada,
+    int? QuantidadePendente,
+    string PeriodicidadeAtual,
+    long PrecoUnitarioAtualCentavos,
+    decimal DescontoAtualPercentual,
+    long ValorPeriodoAtualCentavos,
+    long EquivalenteMensalAtualCentavos,
+    DateTime DataInicio,
+    DateTime? ProximoPeriodoInicio,
+    int PeriodosPagos,
+    bool Elegivel,
+    IReadOnlyList<string> MotivosInelegibilidade,
+    string? PeriodicidadePendente,
+    long? PrecoUnitarioPendenteCentavos,
+    decimal? DescontoPendentePercentual,
+    long? ValorPeriodoSeguinteCentavos);
+
+/// <summary>
+/// Dados crus de um contrato mensal para a lista de
+/// migração (tarefa 5.6): termos vigentes e pendentes,
+/// cobertura de títulos já gerados, períodos pagos,
+/// título vencido com saldo e fim do teste — a
+/// elegibilidade da leitura A5 é cálculo puro do
+/// handler sobre estes dados, sem número digitado.
+/// </summary>
+public sealed record DadosContratoMigracaoResult(
+    Guid ContratoId,
+    string ClienteNome,
+    string? AplicativoTitulo,
+    string? TipoContagem,
+    int QuantidadeContratada,
+    int? QuantidadePendente,
+    string PeriodicidadeAtual,
+    long PrecoUnitarioAtualCentavos,
+    decimal DescontoAtualPercentual,
+    long ValorPeriodoAtualCentavos,
+    DateTime DataInicio,
+    int PeriodoTesteDias,
+    DateTime? CoberturaFim,
+    int PeriodosPagos,
+    bool TemTituloVencido,
+    string? PeriodicidadePendente,
+    long? PrecoUnitarioPendenteCentavos,
+    decimal? DescontoPendentePercentual);
+
+/// <summary>
+/// Troca de periodicidade registrada pelo vendedor
+/// (tarefa 5.6, H7): vale só do período seguinte —
+/// o título já gerado continua como nasceu e a troca
+/// entra quando o próximo título é gerado, com o novo
+/// preço no próprio contrato e trilha do valor antigo,
+/// do novo e do motivo "migração de periodicidade"
+/// (leitura A6). ProximoPeriodoInicio é a virada
+/// prevista pela cobertura atual de títulos.
+/// </summary>
+public sealed record MigracaoPeriodicidadeRegistradaResult(
+    Guid ContratoId,
+    string PeriodicidadeAtual,
+    string PeriodicidadeNova,
+    long ValorPeriodoAtualCentavos,
+    long ValorPeriodoSeguinteCentavos,
+    DateTime? ProximoPeriodoInicio);
