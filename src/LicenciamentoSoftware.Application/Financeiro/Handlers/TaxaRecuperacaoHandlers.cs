@@ -212,11 +212,54 @@ public sealed class ObterTaxaRecuperacaoHandler
                 || contrato.DataInicio.Date > hoje)
                 continue;
 
-            var meses = CalculoFinanceiro.MesesPorPeriodicidade(
-                contrato.Periodicidade);
-            var renovacao = contrato.DataInicio.Date.AddMonths(meses);
-            while (renovacao < hoje)
-                renovacao = renovacao.AddMonths(meses);
+            // Troca de periodicidade (tarefa 5.6, H7):
+            // com troca pendente, a próxima renovação é
+            // a virada (dia seguinte ao fim da cobertura
+            // de títulos já gerados) já nos termos novos;
+            // aplicada, os ciclos andam da âncora do
+            // ciclo vigente — título do ciclo novo já
+            // gerado adiantado faz a virada ser a
+            // renovação mostrada, não a do ano seguinte.
+            string periodicidade;
+            long valorPeriodo;
+            DateTime renovacao;
+            if (contrato.PeriodicidadePendente is not null
+                && contrato.PrecoUnitarioPendenteCentavos
+                    is { } precoNovo
+                && contrato.CoberturaFim is { } coberturaFim)
+            {
+                periodicidade =
+                    contrato.PeriodicidadePendente;
+                valorPeriodo = CalculoFinanceiro
+                    .ValorPeriodoCentavos(
+                        contrato.QuantidadePendente
+                            ?? contrato.QuantidadeContratada,
+                        precoNovo,
+                        CalculoFinanceiro
+                            .MesesPorPeriodicidade(
+                                periodicidade),
+                        contrato.DescontoPendentePercentual
+                            ?? 0m);
+                renovacao = coberturaFim.Date.AddDays(1);
+                var mesesNovos = CalculoFinanceiro
+                    .MesesPorPeriodicidade(periodicidade);
+                while (renovacao < hoje)
+                    renovacao = renovacao.AddMonths(mesesNovos);
+            }
+            else
+            {
+                periodicidade = contrato.Periodicidade;
+                valorPeriodo = contrato.ValorPeriodoCentavos;
+                var meses = CalculoFinanceiro
+                    .MesesPorPeriodicidade(periodicidade);
+                var ancora = contrato.InicioCicloAtual?.Date
+                    ?? contrato.DataInicio.Date;
+                renovacao = ancora > hoje
+                    ? ancora
+                    : ancora.AddMonths(meses);
+                while (renovacao < hoje)
+                    renovacao = renovacao.AddMonths(meses);
+            }
 
             var dias = (renovacao - hoje).Days;
             if (dias > DiasJanelaRenovacao)
@@ -226,12 +269,12 @@ public sealed class ObterTaxaRecuperacaoHandler
                 contrato.ContratoId,
                 contrato.ClienteNome,
                 contrato.AplicativoTitulo,
-                contrato.Periodicidade,
+                periodicidade,
                 renovacao,
                 dias,
-                contrato.ValorPeriodoCentavos,
+                valorPeriodo,
                 contrato.Status,
-                contrato.Periodicidade == "anual",
+                periodicidade == "anual",
                 Suspenso(contrato, hoje)));
         }
 

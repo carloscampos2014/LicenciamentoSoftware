@@ -39,7 +39,19 @@ else if (_contrato is not null)
                         <small class="text-muted">até a última parcela ser quitada</small>
                     </div>
                 }
-                <div class="item-card-row">Ciclo: @_contrato.CicloPorExtenso</div>
+                <div class="item-card-row">
+                    Ciclo: @_contrato.CicloPorExtenso
+                    @if (_contrato.PeriodicidadePendente is not null)
+                    {
+                        <span class="badge bg-warning text-dark">
+                            troca para @_contrato.PeriodicidadePendente pendente
+                        </span>
+                        <small class="text-muted">
+                            vale do próximo título, no uso e na cobrança;
+                            título já gerado não muda
+                        </small>
+                    }
+                </div>
                 <div class="item-card-row">
                     Quantidade: @_contrato.QuantidadeContratada
                     @(_contrato.TipoContagem == "instalacao" ? "instalações" : "usuários")

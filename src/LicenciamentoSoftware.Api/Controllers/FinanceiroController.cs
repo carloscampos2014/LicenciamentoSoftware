@@ -71,6 +71,14 @@ namespace LicenciamentoSoftware.Api.Controllers;
 /// decisão do vendedor; nenhum job cancela — cancelar
 /// continua exigindo clique e motivo do
 /// AdministradorCliente no endpoint de confirmação.
+/// Migração de periodicidade (Fase 5, tarefa 5.6, H7):
+/// Leitor lista os mensais elegíveis dos dados reais
+/// (com os inelegíveis e motivos, se pedir);
+/// OperadorCliente registra a troca — periodicidade
+/// destino e novo preço definidos pelo vendedor, que
+/// comunica a oferta fora da plataforma — valendo só
+/// do período seguinte, e cancela a pendência antes
+/// do próximo título. Nenhum envio de campanha.
 /// IdCliente/IdUsuario sempre do JWT.
 /// </summary>
 [ApiController]
@@ -101,6 +109,9 @@ public sealed class FinanceiroController : ControllerBase
     private readonly ObterReguaContratoHandler _reguaHandler;
     private readonly ListarInadimplenciaHandler _inadimplenciaHandler;
     private readonly ListarSugestoesCancelamentoHandler _sugestoesCancelamentoHandler;
+    private readonly ListarElegiveisMigracaoHandler _elegiveisMigracaoHandler;
+    private readonly AplicarMigracaoPeriodicidadeHandler _aplicarMigracaoHandler;
+    private readonly CancelarMigracaoPendenteHandler _cancelarMigracaoHandler;
     private readonly ConfirmarEstagioHandler _confirmarEstagioHandler;
     private readonly ReverterConfirmacaoHandler _reverterConfirmacaoHandler;
     private readonly RenegociarTituloHandler _renegociarTituloHandler;
@@ -142,6 +153,9 @@ public sealed class FinanceiroController : ControllerBase
         ObterReguaContratoHandler reguaHandler,
         ListarInadimplenciaHandler inadimplenciaHandler,
         ListarSugestoesCancelamentoHandler sugestoesCancelamentoHandler,
+        ListarElegiveisMigracaoHandler elegiveisMigracaoHandler,
+        AplicarMigracaoPeriodicidadeHandler aplicarMigracaoHandler,
+        CancelarMigracaoPendenteHandler cancelarMigracaoHandler,
         ConfirmarEstagioHandler confirmarEstagioHandler,
         ReverterConfirmacaoHandler reverterConfirmacaoHandler,
         RenegociarTituloHandler renegociarTituloHandler,
@@ -182,6 +196,9 @@ public sealed class FinanceiroController : ControllerBase
         _reguaHandler = reguaHandler;
         _inadimplenciaHandler = inadimplenciaHandler;
         _sugestoesCancelamentoHandler = sugestoesCancelamentoHandler;
+        _elegiveisMigracaoHandler = elegiveisMigracaoHandler;
+        _aplicarMigracaoHandler = aplicarMigracaoHandler;
+        _cancelarMigracaoHandler = cancelarMigracaoHandler;
         _confirmarEstagioHandler = confirmarEstagioHandler;
         _reverterConfirmacaoHandler = reverterConfirmacaoHandler;
         _renegociarTituloHandler = renegociarTituloHandler;
@@ -383,6 +400,99 @@ public sealed class FinanceiroController : ControllerBase
             ListarSugestoesCancelamentoResult.Sucesso s =>
                 Ok(s.Itens),
             _ => NotFound(), // ModuloInativo, sem vazar dado
+        };
+    }
+
+    /// <summary>
+    /// Elegíveis à migração de periodicidade (Fase 5,
+    /// tarefa 5.6, decisão H7, leitura A5): mensais
+    /// ativos, em dia, com pelo menos um período pago
+    /// e fora do teste, dos dados reais da carteira,
+    /// com os valores que a troca envolveria.
+    /// incluirInelegiveis mostra também quem não é
+    /// elegível, com os motivos, para o vendedor
+    /// incluir ou excluir contratos da seleção antes
+    /// de aplicar. Leitor consulta (D7); flag
+    /// desligada: 404, sem vazar dado. A plataforma
+    /// não envia campanha — quem comunica a oferta é
+    /// o vendedor.
+    /// </summary>
+    [HttpGet("migracao-periodicidade/elegiveis")]
+    [Authorize(Policy = "Leitor")]
+    public async Task<IActionResult> ElegiveisMigracao(
+        [FromQuery] bool incluirInelegiveis,
+        CancellationToken ct)
+    {
+        var resultado = await _elegiveisMigracaoHandler
+            .HandleAsync(
+                _currentUser.IdCliente, incluirInelegiveis,
+                null, ct);
+        return resultado switch
+        {
+            ListarElegiveisMigracaoResult.Sucesso s =>
+                Ok(s.Itens),
+            _ => NotFound(), // ModuloInativo, sem vazar dado
+        };
+    }
+
+    /// <summary>
+    /// Registra a troca de periodicidade do contrato
+    /// (tarefa 5.6, H7): periodicidade destino, novo
+    /// preço unitário mensal e desconto definidos pelo
+    /// vendedor — o desconto vira o novo preço no
+    /// próprio contrato, com trilha (A6). Vale só do
+    /// período seguinte: título já gerado não muda e a
+    /// troca entra quando o próximo título é gerado.
+    /// OperadorCliente, como alterar quantidade; flag
+    /// desligada ou contrato de outro vendedor: 404.
+    /// </summary>
+    [HttpPost("contratos/{id:guid}/migracao-periodicidade")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> AplicarMigracao(
+        Guid id,
+        [FromBody] AplicarMigracaoPeriodicidadeRequest request,
+        CancellationToken ct)
+    {
+        var resultado = await _aplicarMigracaoHandler
+            .HandleAsync(
+                _currentUser.IdCliente, _currentUser.Id, id,
+                request.PeriodicidadeDestino,
+                request.PrecoUnitarioNovoCentavos,
+                request.DescontoNovoPercentual, null, ct);
+        return resultado switch
+        {
+            AplicarMigracaoPeriodicidadeResult.Sucesso s =>
+                Ok(s.Resultado),
+            AplicarMigracaoPeriodicidadeResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>
+    /// Cancela a troca de periodicidade ainda pendente
+    /// (tarefa 5.6): antes do próximo título nascer,
+    /// desfaz o registro sem tocar no contrato
+    /// vigente. OperadorCliente; flag desligada ou
+    /// contrato de outro vendedor: 404.
+    /// </summary>
+    [HttpPost(
+        "contratos/{id:guid}/migracao-periodicidade/cancelar-pendente")]
+    [Authorize(Policy = "OperadorCliente")]
+    public async Task<IActionResult> CancelarMigracaoPendente(
+        Guid id, CancellationToken ct)
+    {
+        var resultado = await _cancelarMigracaoHandler
+            .HandleAsync(
+                _currentUser.IdCliente, _currentUser.Id, id,
+                ct);
+        return resultado switch
+        {
+            CancelarMigracaoPendenteResult.Sucesso =>
+                Ok(new { ContratoId = id }),
+            CancelarMigracaoPendenteResult.Invalido i =>
+                UnprocessableEntity(new { Erros = i.Erros }),
+            _ => NotFound(),
         };
     }
 
@@ -1338,6 +1448,19 @@ public sealed record RenegociarTituloRequest(
     int? NumeroParcelas = null,
     long ValorPerdoadoCentavos = 0,
     string? MotivoPerdao = null);
+
+/// <summary>
+/// Troca de periodicidade (Fase 5, tarefa 5.6, H7):
+/// periodicidade destino, novo preço unitário mensal
+/// em centavos e desconto percentual que o acompanha,
+/// definidos pelo vendedor. Vale só do período
+/// seguinte; o valor do período seguinte é calculado
+/// no servidor (D4).
+/// </summary>
+public sealed record AplicarMigracaoPeriodicidadeRequest(
+    string? PeriodicidadeDestino,
+    long PrecoUnitarioNovoCentavos,
+    decimal DescontoNovoPercentual = 0);
 
 /// <summary>Estorno de baixa: motivo obrigatório (decisão D5).</summary>
 public sealed record EstornarBaixaRequest(string Motivo);

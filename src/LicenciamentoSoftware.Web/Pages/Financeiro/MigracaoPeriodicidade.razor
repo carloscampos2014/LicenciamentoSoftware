@@ -1,0 +1,356 @@
+@page "/financeiro/migracao-periodicidade"
+@attribute [Authorize]
+@inject FinanceiroApiService Service
+@inject NavigationManager Nav
+
+<PageTitle>Migração de periodicidade — Financeiro</PageTitle>
+
+<div class="page-header-row">
+    <div class="page-header">
+        <h1>Migração de periodicidade</h1>
+        <p>
+            Contratos mensais ativos, em dia e com período
+            pago, prontos para uma oferta de troca de
+            periodicidade (ex.: mensal para anual com
+            desconto). Quem define o desconto e comunica a
+            oferta é você — a plataforma não envia campanha
+            nenhuma. Quando o cliente aceitar, registre a
+            troca aqui: ela vale só do período seguinte e o
+            título já gerado continua como nasceu.
+        </p>
+    </div>
+</div>
+
+@if (_carregando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (_erro is not null)
+{
+    <ApiError Erro="@_erro" />
+}
+else
+{
+    <div class="item-card">
+        <div class="item-card-body">
+            <label>
+                <input type="checkbox"
+                       @bind="_incluirInelegiveis"
+                       @bind:after="Recarregar" />
+                Mostrar também quem não é elegível (com os
+                motivos), para incluir de propósito
+            </label>
+        </div>
+    </div>
+
+    @if (_itens.Count == 0)
+    {
+        <div class="empty-state">
+            <p>
+                Nenhum contrato mensal elegível à migração
+                no momento.
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="item-card">
+            <div class="item-card-body">
+                @foreach (var item in _itens)
+                {
+                    <div class="item-card-row">
+                        <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                            <input type="checkbox"
+                                   @bind="_selecionados[item.ContratoId]" />
+                        </AuthorizeView>
+                        <strong>@item.ClienteNome</strong>
+                        @if (item.Elegivel)
+                        {
+                            <span class="badge bg-success">
+                                elegível
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark">
+                                não elegível:
+                                @string.Join(", ", item.MotivosInelegibilidade)
+                            </span>
+                        }
+                        @if (item.PeriodicidadePendente is not null)
+                        {
+                            <span class="badge bg-info text-dark">
+                                troca para @item.PeriodicidadePendente
+                                registrada
+                                (@FormatarReais(item.ValorPeriodoSeguinteCentavos ?? 0)
+                                por período)
+                            </span>
+                        }
+                        <br />
+                        <small class="text-muted">
+                            @item.AplicativoTitulo ·
+                            @item.QuantidadeContratada
+                            @(item.TipoContagem == "instalacao" ? "instalações" : "usuários") ·
+                            mensal de
+                            @FormatarReais(item.ValorPeriodoAtualCentavos)
+                            (unitário
+                            @FormatarReais(item.PrecoUnitarioAtualCentavos),
+                            desconto @item.DescontoAtualPercentual%) ·
+                            @item.PeriodosPagos período(s) pago(s) ·
+                            próximo período
+                            @(item.ProximoPeriodoInicio?.ToString("dd/MM/yyyy") ?? "—")
+                        </small>
+                        <br />
+                        <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+                            <span style="display:inline-flex;gap:.5rem;flex-wrap:wrap;align-items:end;margin-top:.25rem">
+                                <label>
+                                    Nova periodicidade
+                                    <select class="form-control"
+                                            @bind="_destinos[item.ContratoId]">
+                                        <option value="trimestral">trimestral</option>
+                                        <option value="quadrimestral">quadrimestral</option>
+                                        <option value="semestral">semestral</option>
+                                        <option value="anual">anual</option>
+                                    </select>
+                                </label>
+                                <label>
+                                    Novo unitário mensal (R$)
+                                    <input type="number" step="0.01" min="0"
+                                           class="form-control"
+                                           @bind="_precosNovos[item.ContratoId]" />
+                                </label>
+                                <label>
+                                    Desconto (%)
+                                    <input type="number" step="0.01" min="0" max="100"
+                                           class="form-control"
+                                           @bind="_descontosNovos[item.ContratoId]" />
+                                </label>
+                                <small class="text-muted">
+                                    período seguinte:
+                                    <strong>@FormatarReais(ValorSeguinte(item))</strong>
+                                </small>
+                                @if (item.PeriodicidadePendente is not null)
+                                {
+                                    <button class="btn btn-outline-danger btn-sm"
+                                            @onclick="() => CancelarPendente(item)"
+                                            disabled="@_aplicando">
+                                        Cancelar troca pendente
+                                    </button>
+                                }
+                            </span>
+                        </AuthorizeView>
+                        <button class="btn btn-outline-secondary btn-sm mt-1"
+                                @onclick="() => AbrirContrato(item.ContratoId)">
+                            Abrir contrato
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <AuthorizeView Roles="AdministradorCliente,OperadorCliente">
+            <button class="btn btn-primary mt-2"
+                    @onclick="AplicarSelecionados"
+                    disabled="@_aplicando">
+                Registrar troca dos selecionados
+            </button>
+            <small class="text-muted">
+                Vale só do período seguinte; título já
+                gerado não muda. O preço sugerido (10% abaixo
+                do unitário atual) é só sugestão editável — o
+                desconto é decisão sua.
+            </small>
+        </AuthorizeView>
+    }
+
+    @if (_erroAcao is not null)
+    {
+        <div class="alert alert-danger mt-2">@_erroAcao</div>
+    }
+    @if (_sucessoAcao is not null)
+    {
+        <div class="alert alert-success mt-2">@_sucessoAcao</div>
+    }
+}
+
+@code {
+    private bool _carregando = true;
+    private string? _erro;
+    private List<ContratoElegivelMigracaoResult> _itens = [];
+    private bool _incluirInelegiveis;
+    private readonly Dictionary<Guid, bool> _selecionados = [];
+    private readonly Dictionary<Guid, string> _destinos = [];
+    private readonly Dictionary<Guid, decimal> _precosNovos = [];
+    private readonly Dictionary<Guid, decimal> _descontosNovos = [];
+    private bool _aplicando;
+    private string? _erroAcao;
+    private string? _sucessoAcao;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var status = await Service.StatusAsync();
+            if (status?.ModuloAtivo != true)
+            {
+                _erro = "Módulo financeiro indisponível.";
+                return;
+            }
+            await Recarregar();
+        }
+        catch { _erro = "Erro ao conectar com o servidor."; }
+        finally { _carregando = false; }
+    }
+
+    private async Task Recarregar()
+    {
+        var itens = await Service.ElegiveisMigracaoAsync(
+            _incluirInelegiveis);
+        if (itens is null)
+        {
+            _erro = "Módulo financeiro indisponível.";
+            return;
+        }
+        _itens = itens.ToList();
+        foreach (var item in _itens)
+        {
+            _selecionados.TryAdd(item.ContratoId, item.Elegivel);
+            _destinos.TryAdd(
+                item.ContratoId,
+                item.PeriodicidadePendente ?? "anual");
+            _precosNovos.TryAdd(
+                item.ContratoId,
+                (item.PrecoUnitarioPendenteCentavos
+                    ?? (long)Math.Round(
+                        item.PrecoUnitarioAtualCentavos * 0.9m,
+                        0, MidpointRounding.AwayFromZero))
+                    / 100m);
+            _descontosNovos.TryAdd(
+                item.ContratoId,
+                item.DescontoPendentePercentual
+                    ?? item.DescontoAtualPercentual);
+        }
+    }
+
+    private void AbrirContrato(Guid contratoId) =>
+        Nav.NavigateTo($"/financeiro/contratos/{contratoId}");
+
+    private long ValorSeguinte(
+        ContratoElegivelMigracaoResult item)
+    {
+        var meses = _destinos.GetValueOrDefault(
+                item.ContratoId, "anual") switch
+        {
+            "trimestral" => 3,
+            "quadrimestral" => 4,
+            "semestral" => 6,
+            _ => 12,
+        };
+        var quantidade = item.QuantidadePendente
+            ?? item.QuantidadeContratada;
+        var precoCentavos = (long)Math.Round(
+            _precosNovos.GetValueOrDefault(item.ContratoId)
+                * 100m,
+            0, MidpointRounding.AwayFromZero);
+        var desconto = _descontosNovos.GetValueOrDefault(
+            item.ContratoId);
+        var bruto = (decimal)quantidade * precoCentavos * meses;
+        return (long)Math.Round(
+            bruto * (1m - desconto / 100m),
+            0, MidpointRounding.AwayFromZero);
+    }
+
+    private async Task AplicarSelecionados()
+    {
+        _erroAcao = null;
+        _sucessoAcao = null;
+        var selecionados = _itens
+            .Where(i => _selecionados.GetValueOrDefault(
+                i.ContratoId))
+            .ToList();
+        if (selecionados.Count == 0)
+        {
+            _erroAcao =
+                "Selecione ao menos um contrato para " +
+                "registrar a troca.";
+            return;
+        }
+
+        _aplicando = true;
+        try
+        {
+            var registrados = 0;
+            var erros = new List<string>();
+            foreach (var item in selecionados)
+            {
+                var request =
+                    new AplicarMigracaoPeriodicidadeRequest(
+                        _destinos.GetValueOrDefault(
+                            item.ContratoId, "anual"),
+                        (long)Math.Round(
+                            _precosNovos.GetValueOrDefault(
+                                item.ContratoId) * 100m,
+                            0, MidpointRounding.AwayFromZero),
+                        _descontosNovos.GetValueOrDefault(
+                            item.ContratoId));
+                var (sucesso, resultado, erro) = await Service
+                    .AplicarMigracaoPeriodicidadeAsync(
+                        item.ContratoId, request);
+                if (sucesso && resultado is not null)
+                    registrados++;
+                else
+                    erros.Add(
+                        $"{item.ClienteNome}: " +
+                        (erro ?? "não foi possível registrar."));
+            }
+            if (registrados > 0)
+            {
+                _sucessoAcao =
+                    $"Troca registrada para {registrados} " +
+                    "contrato(s), valendo do próximo " +
+                    "período; título já gerado não muda.";
+            }
+            if (erros.Count > 0)
+                _erroAcao = string.Join(" ", erros);
+            await Recarregar();
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _aplicando = false; }
+    }
+
+    private async Task CancelarPendente(
+        ContratoElegivelMigracaoResult item)
+    {
+        _erroAcao = null;
+        _sucessoAcao = null;
+        _aplicando = true;
+        try
+        {
+            var (sucesso, erro) = await Service
+                .CancelarMigracaoPendenteAsync(item.ContratoId);
+            if (!sucesso)
+            {
+                _erroAcao = erro
+                    ?? "Não foi possível cancelar a troca.";
+                return;
+            }
+            _sucessoAcao =
+                "Troca pendente cancelada; contrato segue " +
+                "mensal como estava.";
+            await Recarregar();
+        }
+        catch { _erroAcao = "Erro ao conectar com o servidor."; }
+        finally { _aplicando = false; }
+    }
+
+    private static string FormatarReais(long centavos)
+    {
+        var sinal = centavos < 0 ? "-" : string.Empty;
+        var abs = Math.Abs(centavos);
+        var reais = (abs / 100).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+            .Replace(",", ".");
+        return $"{sinal}R$ {reais},{abs % 100:00}";
+    }
+}

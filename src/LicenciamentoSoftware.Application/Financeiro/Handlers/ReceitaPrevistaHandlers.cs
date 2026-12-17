@@ -19,7 +19,13 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// ou cancelado fica fora; restrito (estágio 3)
 /// continua projetando, porque ainda é cliente
 /// pagante em atraso. Crédito pendente aparece
-/// separado, fora do previsto (leitura A3). Com a
+/// separado, fora do previsto (leitura A3). Troca de
+/// periodicidade (tarefa 5.6, H7): com troca pendente,
+/// os ciclos antes da virada projetam nos termos
+/// atuais e os seguintes já na periodicidade e no
+/// preço novos; aplicada, os meses antes da virada
+/// projetam nos termos do ciclo anterior — a projeção
+/// nunca reescreve o mês do título já gerado. Com a
 /// flag desligada, módulo inativo sem vazar dado
 /// (decisão D7). Leitor consulta.
 /// </summary>
@@ -66,29 +72,8 @@ public sealed class ObterReceitaPrevistaHandler
             if (!Projeta(contrato, hoje))
                 continue;
 
-            var meses = CalculoFinanceiro.MesesPorPeriodicidade(
-                contrato.Periodicidade);
-            var periodoInicio = contrato.DataInicio.Date;
-            // Primeira renovação dentro do horizonte: os
-            // períodos andam em ciclos da periodicidade a
-            // partir do início do contrato, igual à
-            // geração do próximo título (tarefa 1.3). O
-            // mês da renovação é o mês do vencimento
-            // projetado, o mesmo critério do faturado.
-            while (periodoInicio < inicio)
-                periodoInicio = periodoInicio.AddMonths(meses);
-
-            while (periodoInicio < fimExclusivo)
-            {
-                var indice = IndiceMes(inicio, periodoInicio);
-                var acumulador = ObterAcumulador(
-                    quebras, indice,
-                    contrato.Periodicidade!, contrato.TipoContagem);
-                acumulador.PrevistoCentavos
-                    += contrato.ValorPeriodoCentavos;
-                acumulador.QuantidadeRenovacoes++;
-                periodoInicio = periodoInicio.AddMonths(meses);
-            }
+            ProjetarContrato(
+                quebras, contrato, inicio, fimExclusivo);
         }
 
         foreach (var titulo in dados.TitulosFaturados)
@@ -128,6 +113,121 @@ public sealed class ObterReceitaPrevistaHandler
         return new ObterReceitaPrevistaResult.Sucesso(
             new ReceitaPrevistaResult(
                 hoje, mesesPainel, dados.CreditoPendenteCentavos));
+    }
+
+    // Projeção em fases (tarefa 5.6, H7): sem troca, os
+    // ciclos andam da âncora do ciclo vigente (início
+    // do contrato, ou início do ciclo depois de uma
+    // troca aplicada) nos termos vigentes. Com troca
+    // pendente, os ciclos antes da virada (dia seguinte
+    // ao fim da cobertura de títulos já gerados)
+    // projetam nos termos atuais e os seguintes já nos
+    // termos novos. Com troca aplicada, os ciclos
+    // antes da virada projetam nos termos do ciclo
+    // anterior gravados no contrato. Em nenhum caso o
+    // mês do título já gerado é reescrito.
+    private static void ProjetarContrato(
+        Dictionary<
+            (int Mes, string Periodicidade, string TipoContagem),
+            AcumuladorQuebra> quebras,
+        DadosContratoReceitaResult contrato,
+        DateTime inicio, DateTime fimExclusivo)
+    {
+        var ancoraAtual = contrato.InicioCicloAtual?.Date
+            ?? contrato.DataInicio.Date;
+
+        if (contrato.PeriodicidadePendente is not null
+            && contrato.PrecoUnitarioPendenteCentavos
+                is { } precoNovo)
+        {
+            var virada = contrato.CoberturaFim?.Date
+                    .AddDays(1)
+                ?? contrato.DataInicio.Date;
+            ProjetarCiclos(
+                quebras, contrato, inicio, fimExclusivo,
+                ancoraAtual,
+                CalculoFinanceiro.MesesPorPeriodicidade(
+                    contrato.Periodicidade),
+                contrato.ValorPeriodoCentavos,
+                contrato.Periodicidade!,
+                limiteExclusivo: virada);
+            var valorNovo = CalculoFinanceiro
+                .ValorPeriodoCentavos(
+                    contrato.QuantidadePendente
+                        ?? contrato.QuantidadeContratada,
+                    precoNovo,
+                    CalculoFinanceiro.MesesPorPeriodicidade(
+                        contrato.PeriodicidadePendente),
+                    contrato.DescontoPendentePercentual
+                        ?? 0m);
+            ProjetarCiclos(
+                quebras, contrato, inicio, fimExclusivo,
+                virada,
+                CalculoFinanceiro.MesesPorPeriodicidade(
+                    contrato.PeriodicidadePendente),
+                valorNovo,
+                contrato.PeriodicidadePendente,
+                limiteExclusivo: null);
+            return;
+        }
+
+        if (contrato.InicioCicloAtual is { } inicioCiclo
+            && contrato.PeriodicidadeAnterior is not null
+            && contrato.ValorPeriodoAnteriorCentavos
+                is { } valorAnterior)
+        {
+            ProjetarCiclos(
+                quebras, contrato, inicio, fimExclusivo,
+                contrato.InicioCicloAnterior?.Date
+                    ?? contrato.DataInicio.Date,
+                CalculoFinanceiro.MesesPorPeriodicidade(
+                    contrato.PeriodicidadeAnterior),
+                valorAnterior,
+                contrato.PeriodicidadeAnterior,
+                limiteExclusivo: inicioCiclo.Date);
+        }
+
+        ProjetarCiclos(
+            quebras, contrato, inicio, fimExclusivo,
+            ancoraAtual,
+            CalculoFinanceiro.MesesPorPeriodicidade(
+                contrato.Periodicidade),
+            contrato.ValorPeriodoCentavos,
+            contrato.Periodicidade!,
+            limiteExclusivo: null);
+    }
+
+    // Uma renovação por ciclo a partir da âncora, no
+    // mês do início do ciclo — o mesmo critério do
+    // faturado. Ciclo antes do horizonte só avança a
+    // âncora; ciclo a partir do limite (a virada da
+    // troca) pertence à fase seguinte.
+    private static void ProjetarCiclos(
+        Dictionary<
+            (int Mes, string Periodicidade, string TipoContagem),
+            AcumuladorQuebra> quebras,
+        DadosContratoReceitaResult contrato,
+        DateTime inicio, DateTime fimExclusivo,
+        DateTime ancora, int meses, long valorPeriodoCentavos,
+        string periodicidade, DateTime? limiteExclusivo)
+    {
+        if (meses < 1)
+            return;
+        var ciclo = ancora.Date;
+        while (ciclo < inicio)
+            ciclo = ciclo.AddMonths(meses);
+        while (ciclo < fimExclusivo
+               && (limiteExclusivo is null
+                   || ciclo < limiteExclusivo.Value.Date))
+        {
+            var acumulador = ObterAcumulador(
+                quebras, IndiceMes(inicio, ciclo),
+                periodicidade, contrato.TipoContagem);
+            acumulador.PrevistoCentavos
+                += valorPeriodoCentavos;
+            acumulador.QuantidadeRenovacoes++;
+            ciclo = ciclo.AddMonths(meses);
+        }
     }
 
     // Leitura A2: projeta só contrato ativo e pagante.
