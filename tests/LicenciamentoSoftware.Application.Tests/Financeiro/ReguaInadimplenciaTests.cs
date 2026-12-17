@@ -158,18 +158,24 @@ public class ReguaInadimplenciaTests
             .Should().Be(new DateTime(2026, 12, 12));
     }
 
-    // T2.6.1/T2.6.2 — matriz do estágio aplicado: manual sem
-    // confirmação fica em tolerância; confirmado 3 com calculado
-    // 4 aplica 3 aguardando; automático acompanha 3/4 e segura
-    // o 5 em suspenso até confirmar.
+    // T2.6.1/T2.6.2 + T5.4.1 — matriz do estágio aplicado
+    // depois da H2 (Fase 5, tarefa 5.4): o modo histórico
+    // gravado não decide mais nada — 3/4 só valem com a
+    // aplicação automática gravada pelo job (sem gravação,
+    // teto em tolerância nos dois modos, sem aguardar
+    // clique); o 5 continua segurando em suspenso até o
+    // vendedor confirmar, e aguardando confirmação é só
+    // dele.
     [Theory]
-    [InlineData("manual", 4, null, 2, true)]
-    [InlineData("manual", 4, 3, 3, true)]
+    [InlineData("manual", 4, null, 2, false)]
+    [InlineData("manual", 4, 3, 3, false)]
     [InlineData("manual", 4, 4, 4, false)]
-    [InlineData("manual", 3, null, 2, true)]
-    [InlineData("automatico", 3, null, 3, false)]
-    [InlineData("automatico", 4, null, 4, false)]
-    [InlineData("automatico", 5, null, 4, true)]
+    [InlineData("manual", 3, null, 2, false)]
+    [InlineData("automatico", 3, null, 2, false)]
+    [InlineData("automatico", 3, 3, 3, false)]
+    [InlineData("automatico", 4, null, 2, false)]
+    [InlineData("automatico", 4, 4, 4, false)]
+    [InlineData("automatico", 5, 4, 4, true)]
     [InlineData("automatico", 5, 5, 5, false)]
     [InlineData("manual", 5, null, 2, true)]
     public void T26_EstagioAplicado_MatrizManualAutomatico(
@@ -210,14 +216,26 @@ public class ReguaInadimplenciaTests
             new DateTime(2026, 12, 26));
         calculado.Estagio.Should().Be(4);
 
+        // Aplicação do 4 já gravada pelo job (H2): o
+        // adiamento E7 segura o efeito até o dia útil.
         var adiado = EstagioAplicadoRegua.Calcular(
-            calculado, prazos, "automatico", null,
+            calculado, prazos, "automatico", 4,
             adiarEfeitoFimSemana: true, new DateTime(2026, 12, 26));
         adiado.Estagio.Should().Be(3);
         adiado.EfeitoAdiadoAte.Should().Be(new DateTime(2026, 12, 28));
 
+        // Restrito já gravado e suspensão calculada no
+        // sábado: o restrito continua valendo e o efeito
+        // adiado anuncia a segunda (H2/E7).
+        var restritoGravado = EstagioAplicadoRegua.Calcular(
+            calculado, prazos, "manual", 3,
+            adiarEfeitoFimSemana: true, new DateTime(2026, 12, 26));
+        restritoGravado.Estagio.Should().Be(3);
+        restritoGravado.EfeitoAdiadoAte
+            .Should().Be(new DateTime(2026, 12, 28));
+
         var semAdiamento = EstagioAplicadoRegua.Calcular(
-            calculado, prazos, "automatico", null,
+            calculado, prazos, "automatico", 4,
             adiarEfeitoFimSemana: false, new DateTime(2026, 12, 26));
         semAdiamento.Estagio.Should().Be(4);
 
@@ -226,7 +244,7 @@ public class ReguaInadimplenciaTests
             "ativo", [Titulo(vencimentoFeriado)], prazos,
             new DateTime(2026, 12, 25));
         var adiadoFeriado = EstagioAplicadoRegua.Calcular(
-            calculadoFeriado, prazos, "automatico", null,
+            calculadoFeriado, prazos, "automatico", 4,
             adiarEfeitoFimSemana: true, new DateTime(2026, 12, 25));
         adiadoFeriado.Estagio.Should().Be(3);
         adiadoFeriado.EfeitoAdiadoAte.Should()

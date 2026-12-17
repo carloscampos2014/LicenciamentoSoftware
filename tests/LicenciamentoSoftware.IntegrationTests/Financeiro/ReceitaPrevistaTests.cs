@@ -304,9 +304,9 @@ public class ReceitaPrevistaTests : IDisposable
             periodoTesteDias: 7,
             regua: regua);
         // Suspenso: título de 10/10 aberto, 67 dias de
-        // atraso em 16/12, modo automático — estágio 4
-        // aplicado. R$ 300/mês não projeta.
-        await CriarContratoAsync(conn, vendedor,
+        // atraso em 16/12, aplicação automática do estágio
+        // 4 gravada pelo job da 5.4. R$ 300/mês não projeta.
+        var suspenso = await CriarContratoAsync(conn, vendedor,
             periodicidade: "mensal",
             tipoContagem: "usuario",
             quantidade: 1,
@@ -315,6 +315,12 @@ public class ReceitaPrevistaTests : IDisposable
             gerarPrimeiroTitulo: true,
             regua: regua,
             modoAplicacaoEstagios: "automatico");
+        conn.Execute(
+            @"INSERT INTO confirmacao_estagio
+                  (contrato_id, estagio, motivo, origem)
+              VALUES (@Id, 4, 'Aplicação automática (teste)',
+                      'automatica')",
+            new { Id = suspenso });
         // Cancelado: R$ 400/mês não projeta.
         var cancelado = await CriarContratoAsync(conn, vendedor,
             periodicidade: "mensal",
@@ -328,7 +334,7 @@ public class ReceitaPrevistaTests : IDisposable
             "WHERE id = @Id",
             new { Id = cancelado });
         // Restrito: título de 20/11 aberto, 26 dias de
-        // atraso — estágio 3 aplicado, ainda pagante.
+        // atraso — estágio 3 calculado, ainda pagante.
         // R$ 500/mês projeta.
         await CriarContratoAsync(conn, vendedor,
             periodicidade: "mensal",

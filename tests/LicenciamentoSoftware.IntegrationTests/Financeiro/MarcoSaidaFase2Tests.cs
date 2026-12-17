@@ -73,8 +73,9 @@ public class MarcoSaidaFase2Tests : IDisposable
 
     // Mensal (carência 5, suspensão/X 15, cancelamento 90):
     // a mesma licença atravessa 0 -> 5 na régua e na validação
-    // — 0 a 3 autorizam com aviso, 4 suspende, 5 só cancela
-    // depois da confirmação do vendedor (E2/E5).
+    // — 0 a 3 autorizam com aviso, 4 suspende pelo job da
+    // tarefa 5.4 (H2), 5 só cancela depois da confirmação do
+    // vendedor (H5/E5).
     [Fact]
     public async Task T281_Mensal_PercorreZeroACincoNosPrazos()
     {
@@ -107,10 +108,14 @@ public class MarcoSaidaFase2Tests : IDisposable
             .Financeiro!.Estagio.Should().Be(1);
         (await ValidarAsync(licenca, Inicio.AddDays(3)))
             .Financeiro!.Estagio.Should().Be(2);
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
         var restrita = await ValidarAsync(licenca, Inicio.AddDays(10));
         restrita.Financeiro!.Estagio.Should().Be(3);
         restrita.Financeiro.PrazoXDias.Should().Be(15);
 
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(15));
         _clock.Agora = Inicio.AddDays(15).AddHours(15);
         var suspensa = (await HandlerLogin().HandleAsync(
                 new ValidarLoginCommand(licenca, "usuario@empresa.com")))
@@ -167,10 +172,14 @@ public class MarcoSaidaFase2Tests : IDisposable
             regua.DiasAteCancelamento.Should().Be(90);
         }
 
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(30));
         var restrita = await ValidarAsync(licenca, Inicio.AddDays(30));
         restrita.Financeiro!.Estagio.Should().Be(3);
         restrita.Financeiro.PrazoXDias.Should().Be(60);
 
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(60));
         _clock.Agora = Inicio.AddDays(60).AddHours(15);
         var suspensa = (await HandlerLogin().HandleAsync(
                 new ValidarLoginCommand(licenca, "usuario@empresa.com")))
@@ -233,6 +242,8 @@ public class MarcoSaidaFase2Tests : IDisposable
         var contrato = await CriarContratoAsync(
             conn, vendedor, licenca, "assinatura", "mensal",
             modo: "automatico");
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(15));
         _clock.Agora = Inicio.AddDays(15).AddHours(15);
         (await HandlerLogin().HandleAsync(
                 new ValidarLoginCommand(licenca, "usuario@empresa.com")))
@@ -274,6 +285,48 @@ public class MarcoSaidaFase2Tests : IDisposable
         regua2.Estagio.Should().Be(0);
         regua2.EstagioAplicado.Should().Be(0);
         regua2.AguardandoConfirmacao.Should().BeFalse();
+    }
+
+    // Job da tarefa 5.4 (H2): aviso de tolerância já
+    // tentado (tarefa 3.3) + aplicação automática dos
+    // estágios 3/4 na data de referência, sem confirmação.
+    private async Task AplicarEstagiosAsync(
+        NpgsqlConnection conn, Guid vendedor, Guid contratoId,
+        DateTime referencia)
+    {
+        var tituloId = conn.QuerySingle<Guid>(
+            @"SELECT id FROM titulo
+              WHERE contrato_id = @Contrato AND status = 'aberto'
+              ORDER BY vencimento, numero LIMIT 1",
+            new { Contrato = contratoId });
+        conn.Execute(
+            @"INSERT INTO aviso_cobranca
+                  (id_cliente, contrato_id, titulo_id, marco,
+                   canal, destinatario, resultado,
+                   valor_centavos, vencimento, data_marco,
+                   data_referencia, proximo_estagio,
+                   proximo_marco_em)
+              VALUES
+                  (@Cliente, @Contrato, @Titulo, 'tolerancia',
+                   'email', 'final@teste.local', 'enviado',
+                   27000, @Vencimento, @DataMarco, @DataMarco,
+                   3, @DataMarco)
+              ON CONFLICT (titulo_id, marco, canal) DO NOTHING",
+            new
+            {
+                Cliente = vendedor,
+                Contrato = contratoId,
+                Titulo = tituloId,
+                Vencimento = Inicio,
+                DataMarco = Inicio.AddDays(3),
+            });
+        var factory = new DbConnectionFactory(_connectionString);
+        var servico = new AplicacaoEstagiosAutomaticosService(
+            new ContratoRepository(factory),
+            () => new UnitOfWork(factory),
+            NullLogger<AplicacaoEstagiosAutomaticosService>.Instance);
+        var rodada = await servico.ExecutarAsync(referencia);
+        rodada.Falhas.Should().Be(0);
     }
 
     private async Task<ReguaContratoResult> ReguaAsync(

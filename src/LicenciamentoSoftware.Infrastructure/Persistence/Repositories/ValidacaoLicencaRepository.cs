@@ -34,45 +34,26 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
                 lu.tempo_limite_sessao_horas  AS "TempoLimiteSessaoHoras",
                 -- Por Instalação
                 li.quantidade_maxima          AS "QuantidadeMaximaInstalacoes",
-                -- Módulo financeiro (Fase 0, tarefa 0.7): flag do vendedor
-                -- e suspensão pela régua do contrato ativo da licença.
-                -- Com a flag desligada, a suspensão é sempre false e a
-                -- validação é idêntica à anterior ao módulo (T0.7.2).
-                -- Saldo em aberto é o de PRINCIPAL (tarefa 2.2,
-                -- decisão E3): pagar só encargos não quita o título
-                -- nem reverte a suspensão.
+                -- Módulo financeiro: flag do vendedor e
+                -- suspensão aplicada do contrato da licença.
+                -- Desde a tarefa 5.4 (decisão H2), suspenso é
+                -- o estágio 4 (ou 5) gravado — aplicado pelo
+                -- job das 00:55 depois do aviso de tolerância,
+                -- para todos, sem flag do vendedor; calculado
+                -- sem aplicação gravada não suspende, e baixa
+                -- que quita encerra a gravação e reverte.
+                -- Com a flag desligada, a suspensão é sempre
+                -- false e a validação é idêntica à anterior
+                -- ao módulo (T0.7.2).
                 c.modulo_financeiro_ativo     AS "ModuloFinanceiroAtivo",
                 (c.modulo_financeiro_ativo AND EXISTS (
                     SELECT 1
                     FROM contrato ct
-                    JOIN titulo t ON t.contrato_id = ct.id
+                    JOIN confirmacao_estagio ce
+                      ON ce.contrato_id = ct.id
+                     AND ce.encerrado_em IS NULL
+                     AND ce.estagio >= 4
                     WHERE ct.licenca_id = l.id
-                      AND ct.status = 'ativo'
-                      AND ct.modo_aplicacao_estagios = 'automatico'
-                      AND t.status IN ('aberto', 'vencido')
-                      AND (SELECT COALESCE(SUM(COALESCE(
-                               CASE WHEN b.tipo = 'estorno'
-                                    THEN -b.valor_principal_centavos
-                                    ELSE b.valor_principal_centavos END,
-                               b.valor_centavos)), 0)
-                           FROM baixa b WHERE b.titulo_id = t.id) < t.valor_centavos
-                      AND CURRENT_DATE - t.vencimento >= COALESCE((
-                            SELECT cr.dias_ate_suspensao
-                            FROM configuracao_regua cr
-                            WHERE cr.vigencia_inicio <= CURRENT_DATE
-                              AND (cr.vigencia_fim IS NULL OR cr.vigencia_fim >= CURRENT_DATE)
-                              AND (cr.contrato_id = ct.id
-                                OR (cr.contrato_id IS NULL
-                                    AND cr.id_cliente = ct.id_cliente
-                                    AND cr.periodicidade = ct.periodicidade)
-                                OR (cr.contrato_id IS NULL
-                                    AND cr.id_cliente IS NULL
-                                    AND cr.periodicidade = ct.periodicidade))
-                            ORDER BY (cr.contrato_id IS NOT NULL) DESC,
-                                     (cr.id_cliente IS NOT NULL) DESC,
-                                     cr.vigencia_inicio DESC,
-                                     cr.criado_em DESC
-                            LIMIT 1), 2147483647)
                 ))                            AS "LicencaSuspensaFinanceiro"
             FROM licenca l
             JOIN cliente c ON c.id = l.id_cliente

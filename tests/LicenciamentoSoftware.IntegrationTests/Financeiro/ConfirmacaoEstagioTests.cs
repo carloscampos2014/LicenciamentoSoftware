@@ -5,18 +5,22 @@ using LicenciamentoSoftware.Application.Financeiro.Handlers;
 using LicenciamentoSoftware.Application.Financeiro.Results;
 using LicenciamentoSoftware.Infrastructure.Persistence;
 using LicenciamentoSoftware.Infrastructure.Persistence.Repositories;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 
 /// <summary>
 /// Confirmação do vendedor nos estágios duros (spec Fase 2,
-/// tarefa 2.6, testes T2.6.1 a T2.6.3, decisões E1/E2/E5/E7):
-/// modo manual não suspende sem clique; confirmar grava
-/// aplicado + trilha com motivo na mesma transação; automático
-/// acompanha o calculado, mas o cancelamento sempre confirma;
-/// reverter exige motivo e o calculado continua exibido.
-/// Datas fixas no passado, referência injetada nos handlers.
+/// tarefa 2.6, testes T2.6.1 a T2.6.3, decisões E1/E5/E7;
+/// Fase 5, tarefa 5.4, decisão H2): restrito e suspenso são
+/// automáticos para todos — quem aplica é o job das 00:55
+/// depois do aviso de tolerância, nos dois modos históricos
+/// gravados, e confirmar 3/4 virou no-op de compatibilidade;
+/// o cancelamento sempre confirma, com aplicado + trilha na
+/// mesma transação; reverter exige motivo e o calculado
+/// continua exibido. Datas fixas no passado, referência
+/// injetada nos handlers e no serviço do job.
 ///
 /// Pré-requisito: PostgreSQL acessível via variável de ambiente
 ///   ConnectionStrings__DefaultConnection.
@@ -62,9 +66,11 @@ public class ConfirmacaoEstagioTests : IDisposable
         }
     }
 
-    // T2.6.1 — manual: calculado 4 sem confirmação não suspende;
-    // confirmar suspende e grava trilha com motivo; baixa que
-    // quita encerra a confirmação com trilha própria.
+    // T2.6.1 + H2 — calculado 4 antes do job ainda não
+    // suspende (aplicado em tolerância, sem aguardar
+    // clique); o job aplica depois do aviso de tolerância
+    // e grava trilha com motivo; confirmar 4 à mão é no-op;
+    // baixa que quita encerra a aplicação com trilha própria.
     [Fact]
     public async Task T261_ManualSemConfirmacaoNaoSuspende_ConfirmarSuspende()
     {
@@ -79,19 +85,29 @@ public class ConfirmacaoEstagioTests : IDisposable
         antes.Estagio.Should().Be(4);
         antes.EstagioAplicado.Should().Be(2);
         antes.StatusFinanceiroAplicado.Should().Be("tolerancia");
-        antes.AguardandoConfirmacao.Should().BeTrue();
+        antes.AguardandoConfirmacao.Should().BeFalse();
 
         var lista = await InadimplenciaAsync(vendedor.Cliente, referencia);
         var item = lista.Should().ContainSingle().Subject;
         item.EstagioCalculado.Should().Be(4);
         item.EstagioAplicado.Should().Be(2);
-        item.AguardandoConfirmacao.Should().BeTrue();
+        item.AguardandoConfirmacao.Should().BeFalse();
         item.TotalDevidoCentavos.Should().BeGreaterThan(27_000);
 
         // Motivo é obrigatório.
         (await ConfirmarAsync(
                 vendedor.Cliente, contrato.Id, 4, "  ", referencia))
             .Should().BeOfType<ConfirmarEstagioResult.Invalido>();
+
+        // Aviso de tolerância tentado e job do dia: o
+        // suspenso entra sozinho, sem clique (H2).
+        var tituloAntes = (await TitulosAsync(
+                vendedor.Cliente, contrato.Id))
+            .Should().ContainSingle().Subject;
+        SemearAvisoTolerancia(
+            conn, vendedor, contrato.Id, tituloAntes.Id);
+        (await RodarAplicacaoAsync(referencia))
+            .Aplicados.Should().Be(1);
 
         var confirmada = (await ConfirmarAsync(
                 vendedor.Cliente, contrato.Id, 4,
@@ -102,12 +118,12 @@ public class ConfirmacaoEstagioTests : IDisposable
         confirmada.AguardandoConfirmacao.Should().BeFalse();
         confirmada.EstagioConfirmado.Should().Be(4);
         confirmada.ConfirmacaoMotivo.Should()
-            .Be("Cliente não respondeu às cobranças");
+            .Contain("Aplicação automática do estágio 4");
 
         var trilha = await TrilhaAsync(vendedor.Cliente, contrato.Id);
         trilha.Should().Contain(e =>
-            e.TipoEvento == "estagio_confirmado"
-            && e.Descricao!.Contains("Cliente não respondeu"));
+            e.TipoEvento == "estagio_aplicado_automatico"
+            && e.Descricao!.Contains("sem confirmação do vendedor"));
 
         // Quitação (R$ 270 + multa R$ 5,40 + juros de 15 dias
         // R$ 1,35) encerra a confirmação na mesma transação.
@@ -125,9 +141,10 @@ public class ConfirmacaoEstagioTests : IDisposable
             .Should().Contain(e => e.TipoEvento == "estagio_revertido_baixa");
     }
 
-    // T2.6.2 — automático: 3/4 acompanham o calculado sem clique;
-    // o 5 continua pedindo confirmação e, confirmado, cancela o
-    // contrato sem reativação por baixa nem reversão.
+    // T2.6.2 + H2 — 3/4 entram pelo job sem clique, depois
+    // do aviso de tolerância; o 5 continua pedindo
+    // confirmação e, confirmado, cancela o contrato sem
+    // reativação por baixa nem reversão.
     [Fact]
     public async Task T262_AutomaticoAcompanha_CancelamentoSempreConfirma()
     {
@@ -136,20 +153,30 @@ public class ConfirmacaoEstagioTests : IDisposable
         var contrato = await CriarContratoMensalAsync(
             conn, vendedor, modo: "automatico");
 
+        var titulo262 = (await TitulosAsync(
+                vendedor.Cliente, contrato.Id))
+            .Should().ContainSingle().Subject;
+        SemearAvisoTolerancia(
+            conn, vendedor, contrato.Id, titulo262.Id);
+        (await RodarAplicacaoAsync(Inicio.AddDays(10)))
+            .Aplicados.Should().Be(1);
         var restrita = await ReguaAsync(
             vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
         restrita.EstagioAplicado.Should().Be(3);
         restrita.AguardandoConfirmacao.Should().BeFalse();
 
+        (await RodarAplicacaoAsync(Inicio.AddDays(15)))
+            .Aplicados.Should().Be(1);
         var suspensa = await ReguaAsync(
             vendedor.Cliente, contrato.Id, Inicio.AddDays(15));
         suspensa.EstagioAplicado.Should().Be(4);
 
-        // Confirmar 4 no automático é recusado: já vale sozinho.
+        // Confirmar 4 à mão é no-op de compatibilidade (H2):
+        // já vale pelo job, nada novo é gravado.
         (await ConfirmarAsync(
                 vendedor.Cliente, contrato.Id, 4, "motivo",
                 Inicio.AddDays(15)))
-            .Should().BeOfType<ConfirmarEstagioResult.Invalido>();
+            .Should().BeOfType<ConfirmarEstagioResult.Sucesso>();
 
         var aguardando = await ReguaAsync(
             vendedor.Cliente, contrato.Id, Inicio.AddDays(90));
@@ -179,9 +206,10 @@ public class ConfirmacaoEstagioTests : IDisposable
                 e.TipoEvento == "cancelamento_inadimplencia");
     }
 
-    // T2.6.3 — reverter confirmação exige motivo (o papel
-    // Administrador é do endpoint, provado no teste de
-    // controller); o calculado continua exibido aguardando.
+    // T2.6.3 + H2 — reverter a aplicação automática exige
+    // motivo (o papel Administrador é do endpoint, provado
+    // no teste de controller); o calculado continua
+    // exibido e o próximo job reaplica.
     [Fact]
     public async Task T263_ReverterExigeMotivo_CalculadoContinuaExibido()
     {
@@ -191,10 +219,13 @@ public class ConfirmacaoEstagioTests : IDisposable
             conn, vendedor, modo: null);
         var referencia = Inicio.AddDays(10);
 
-        (await ConfirmarAsync(
-                vendedor.Cliente, contrato.Id, 3,
-                "Restringir até regularizar", referencia))
-            .Should().BeOfType<ConfirmarEstagioResult.Sucesso>();
+        var titulo263 = (await TitulosAsync(
+                vendedor.Cliente, contrato.Id))
+            .Should().ContainSingle().Subject;
+        SemearAvisoTolerancia(
+            conn, vendedor, contrato.Id, titulo263.Id);
+        (await RodarAplicacaoAsync(referencia))
+            .Aplicados.Should().Be(1);
 
         (await ReverterAsync(
                 vendedor.Cliente, contrato.Id, "", referencia))
@@ -206,8 +237,15 @@ public class ConfirmacaoEstagioTests : IDisposable
             .Should().BeOfType<ConfirmarEstagioResult.Sucesso>().Subject.Regua;
         revertida.Estagio.Should().Be(3);
         revertida.EstagioAplicado.Should().Be(2);
-        revertida.AguardandoConfirmacao.Should().BeTrue();
+        revertida.AguardandoConfirmacao.Should().BeFalse();
         revertida.EstagioConfirmado.Should().BeNull();
+
+        // Reverter não é interruptor: a próxima rodada do
+        // job reaplica o restrito (H2).
+        (await RodarAplicacaoAsync(referencia))
+            .Aplicados.Should().Be(1);
+        (await ReguaAsync(vendedor.Cliente, contrato.Id, referencia))
+            .EstagioAplicado.Should().Be(3);
 
         (await TrilhaAsync(vendedor.Cliente, contrato.Id))
             .Should().Contain(e =>
@@ -362,12 +400,29 @@ public class ConfirmacaoEstagioTests : IDisposable
             ModoAplicacaoEstagios: "automatico",
             AdiarEfeitoFimSemana: true));
 
+        // Restrito aplicado pelo job em 03/12 (depois do
+        // aviso de tolerância de 02/12); a suspensão de
+        // sábado 12/12 espera a segunda 14/12 (E7/H2).
+        var tituloAdiamento = (await TitulosAsync(
+                vendedor.Cliente, contrato.Id))
+            .Should().ContainSingle().Subject;
+        SemearAvisoTolerancia(
+            conn, vendedor, contrato.Id, tituloAdiamento.Id,
+            vencimento: new DateTime(2026, 11, 27),
+            dataMarco: new DateTime(2026, 12, 2));
+        (await RodarAplicacaoAsync(new DateTime(2026, 12, 3)))
+            .Aplicados.Should().Be(1);
+        (await RodarAplicacaoAsync(new DateTime(2026, 12, 12)))
+            .AdiadosDiaUtil.Should().Be(1);
+
         var sabado = await ReguaAsync(
             vendedor.Cliente, contrato.Id, new DateTime(2026, 12, 12));
         sabado.Estagio.Should().Be(4);
         sabado.EstagioAplicado.Should().Be(3);
         sabado.EfeitoAdiadoAte.Should().Be(new DateTime(2026, 12, 14));
 
+        (await RodarAplicacaoAsync(new DateTime(2026, 12, 14)))
+            .Aplicados.Should().Be(1);
         var segunda = await ReguaAsync(
             vendedor.Cliente, contrato.Id, new DateTime(2026, 12, 14));
         segunda.EstagioAplicado.Should().Be(4);
@@ -425,6 +480,47 @@ public class ConfirmacaoEstagioTests : IDisposable
             s.DiasAteCancelamento == 90
             && s.MultaPercentual == 2m
             && s.JurosMensalPercentual == 1m);
+    }
+
+    private async Task<AplicacaoEstagiosAutomaticosResultado>
+        RodarAplicacaoAsync(DateTime referencia)
+    {
+        var factory = new DbConnectionFactory(_connectionString);
+        var servico = new AplicacaoEstagiosAutomaticosService(
+            new ContratoRepository(factory),
+            () => new UnitOfWork(factory),
+            NullLogger<AplicacaoEstagiosAutomaticosService>.Instance);
+        return await servico.ExecutarAsync(referencia);
+    }
+
+    // Aviso de tolerância já tentado pela tarefa 3.3
+    // (marco "tolerancia", enviado) para o título que
+    // manda — a guarda da H2 antes de o job aplicar 3/4.
+    private static void SemearAvisoTolerancia(
+        NpgsqlConnection conn, VendedorSemeado vendedor,
+        Guid contratoId, Guid tituloId,
+        DateTime? vencimento = null, DateTime? dataMarco = null)
+    {
+        conn.Execute(
+            @"INSERT INTO aviso_cobranca
+                  (id_cliente, contrato_id, titulo_id, marco,
+                   canal, destinatario, resultado,
+                   valor_centavos, vencimento, data_marco,
+                   data_referencia, proximo_estagio,
+                   proximo_marco_em)
+              VALUES
+                  (@Cliente, @Contrato, @Titulo, 'tolerancia',
+                   'email', 'final@teste.local', 'enviado',
+                   27000, @Vencimento, @DataMarco, @DataMarco,
+                   3, @DataMarco)",
+            new
+            {
+                Cliente = vendedor.Cliente,
+                Contrato = contratoId,
+                Titulo = tituloId,
+                Vencimento = vencimento ?? Inicio,
+                DataMarco = dataMarco ?? Inicio.AddDays(3),
+            });
     }
 
     private async Task<ReguaContratoResult> ReguaAsync(

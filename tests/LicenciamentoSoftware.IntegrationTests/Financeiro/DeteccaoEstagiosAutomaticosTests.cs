@@ -16,9 +16,9 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 /// real (Fase 3, tarefa 3.2, issue #291; decisões F1/F7).
 /// Cobre T3.2.1 da spec: transição para vencido (1) e
 /// tolerância (2) registrada na trilha com origem automática
-/// e marco de aviso para a 3.3, sem confirmação nos dois
-/// modos da E2; estágios 3 a 5 seguem a E2 intactos (manual
-/// aguarda, automático aplica 3/4, cancelamento confirma).
+/// e marco de aviso para a 3.3, sem confirmação; estágios
+/// 3 e 4 são aplicados pelo job da tarefa 5.4 para todos
+/// (H2, sem flag) e o cancelamento confirma (H5).
 /// Nenhum e-mail é enviado nesta tarefa — "avisada" aqui é o
 /// marco registrado que a 3.3 consome.
 ///
@@ -76,11 +76,12 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
         }
     }
 
-    // T3.2.1 (manual) — 0 -> 1 -> 2 registrados sem clique,
-    // uma vez cada, com marco e aviso prévio em dia útil;
-    // rodar de novo é no-op. Ao chegar no restrito (3), o
-    // job não registra nada e o manual continua aguardando
-    // a confirmação do vendedor (E2 intacta).
+    // T3.2.1 (manual histórico) — 0 -> 1 -> 2 registrados
+    // sem clique, uma vez cada, com marco e aviso prévio
+    // em dia útil; rodar de novo é no-op. Ao chegar no
+    // restrito (3), a detecção não registra transição dura
+    // — quem aplica é o job da tarefa 5.4, depois do aviso
+    // de tolerância, sem confirmação (H2).
     [Fact]
     public async Task T321_Manual_Transicoes1E2RegistradasSemConfirmacao()
     {
@@ -158,8 +159,10 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
         regua2.EstagioAplicado.Should().Be(2);
         regua2.AguardandoConfirmacao.Should().BeFalse();
 
-        // 08/03/2025: restrito calculado (3). O job não
-        // registra transição dura e o manual aguarda clique.
+        // 08/03/2025: restrito calculado (3). A detecção
+        // não registra transição dura e, antes do job da
+        // 5.4, o aplicado ainda é tolerância — sem aguardar
+        // clique nenhum (H2).
         (await RodarJobAsync(new DateTime(2025, 3, 8)))
             .TransicoesRegistradas.Should().Be(0);
         Transicoes(conn, contrato.Id).Should().HaveCount(2);
@@ -167,9 +170,14 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
             vendedor.Cliente, contrato.Id, new DateTime(2025, 3, 8));
         regua3.Estagio.Should().Be(3);
         regua3.EstagioAplicado.Should().Be(2);
-        regua3.AguardandoConfirmacao.Should().BeTrue();
+        regua3.AguardandoConfirmacao.Should().BeFalse();
 
-        // Confirmar continua sendo o clique do vendedor (2.6).
+        // Aviso de tolerância tentado + job da 5.4: o
+        // restrito entra sozinho, mesmo no modo histórico
+        // "manual"; confirmar à mão é no-op.
+        SemearAvisoTolerancia(conn, vendedor, contrato.Id, titulo.Id);
+        (await RodarAplicacaoAsync(new DateTime(2025, 3, 8)))
+            .Aplicados.Should().Be(1);
         var confirmada = (await ConfirmarAsync(
                 vendedor.Cliente, contrato.Id, 3,
                 "Restringir até regularizar", new DateTime(2025, 3, 8)))
@@ -179,9 +187,10 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
         Confirmacoes(conn, contrato.Id).Should().Be(1);
     }
 
-    // T3.2.1 (automático) — 3/4 aplicam sozinhos como desde
-    // a Fase 2, o job não registra transição dura, e o
-    // cancelamento (5) continua pedindo confirmação sempre.
+    // T3.2.1 (automático histórico) — 3/4 entram pelo job
+    // da 5.4 depois do aviso de tolerância, a detecção não
+    // registra transição dura, e o cancelamento (5)
+    // continua pedindo confirmação sempre (H5).
     [Fact]
     public async Task T321_Automatico_3E4Aplicam_CancelamentoConfirma()
     {
@@ -197,10 +206,18 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
             .TransicoesRegistradas.Should().Be(1);
         Confirmacoes(conn, contrato.Id).Should().Be(0);
 
-        // Restrito e suspenso: aplicado acompanha, job não
-        // registra nada novo.
+        // Restrito e suspenso: detecção não registra nada
+        // novo; quem aplica é o job da 5.4, depois do aviso
+        // de tolerância tentado.
+        var tituloAuto = (await TitulosAsync(
+                vendedor.Cliente, contrato.Id))
+            .Should().ContainSingle().Subject;
+        SemearAvisoTolerancia(
+            conn, vendedor, contrato.Id, tituloAuto.Id);
         (await RodarJobAsync(new DateTime(2025, 3, 8)))
             .TransicoesRegistradas.Should().Be(0);
+        (await RodarAplicacaoAsync(new DateTime(2025, 3, 8)))
+            .Aplicados.Should().Be(1);
         var restrita = await ReguaAsync(
             vendedor.Cliente, contrato.Id, new DateTime(2025, 3, 8));
         restrita.EstagioAplicado.Should().Be(3);
@@ -208,6 +225,8 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
 
         (await RodarJobAsync(new DateTime(2025, 3, 17)))
             .TransicoesRegistradas.Should().Be(0);
+        (await RodarAplicacaoAsync(new DateTime(2025, 3, 17)))
+            .Aplicados.Should().Be(1);
         var suspensa = await ReguaAsync(
             vendedor.Cliente, contrato.Id, new DateTime(2025, 3, 17));
         suspensa.Estagio.Should().Be(4);
@@ -215,7 +234,7 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
         Transicoes(conn, contrato.Id).Should().HaveCount(2);
 
         // 31/05/2025, 90 dias: calculado 5, aplicado fica 4
-        // aguardando — cancelamento sempre confirma (E2/E5).
+        // aguardando — cancelamento sempre confirma (H5/E5).
         (await RodarJobAsync(new DateTime(2025, 5, 31)))
             .TransicoesRegistradas.Should().Be(0);
         var aguardando = await ReguaAsync(
@@ -266,7 +285,10 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
         var regua = await ReguaAsync(
             vendedor.Cliente, nasceuDuro.Id, new DateTime(2025, 3, 10));
         regua.Estagio.Should().Be(3);
-        regua.AguardandoConfirmacao.Should().BeTrue();
+        // Sem aviso de tolerância tentado, o job da 5.4
+        // ainda não aplicou — e não aguarda clique (H2).
+        regua.EstagioAplicado.Should().Be(2);
+        regua.AguardandoConfirmacao.Should().BeFalse();
         Transicoes(conn, pulouPara3.Id).Should().ContainSingle();
     }
 
@@ -446,6 +468,43 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
             NullLogger<DeteccaoEstagiosAutomaticosService>.Instance,
             tamanhoLote);
         return await servico.ExecutarAsync(dataReferencia);
+    }
+
+    private async Task<AplicacaoEstagiosAutomaticosResultado>
+        RodarAplicacaoAsync(DateTime dataReferencia)
+    {
+        var factory = new DbConnectionFactory(_connectionString);
+        var servico = new AplicacaoEstagiosAutomaticosService(
+            new ContratoRepository(factory),
+            () => new UnitOfWork(factory),
+            NullLogger<AplicacaoEstagiosAutomaticosService>.Instance);
+        return await servico.ExecutarAsync(dataReferencia);
+    }
+
+    private static void SemearAvisoTolerancia(
+        NpgsqlConnection conn, VendedorSemeado vendedor,
+        Guid contratoId, Guid tituloId)
+    {
+        conn.Execute(
+            @"INSERT INTO aviso_cobranca
+                  (id_cliente, contrato_id, titulo_id, marco,
+                   canal, destinatario, resultado,
+                   valor_centavos, vencimento, data_marco,
+                   data_referencia, proximo_estagio,
+                   proximo_marco_em)
+              VALUES
+                  (@Cliente, @Contrato, @Titulo, 'tolerancia',
+                   'email', 'final@teste.local', 'enviado',
+                   27000, @Vencimento, @DataMarco, @DataMarco,
+                   3, @DataMarco)",
+            new
+            {
+                Cliente = vendedor.Cliente,
+                Contrato = contratoId,
+                Titulo = tituloId,
+                Vencimento = Inicio,
+                DataMarco = new DateTime(2025, 3, 7),
+            });
     }
 
     private async Task<ReguaContratoResult> ReguaAsync(

@@ -266,8 +266,9 @@ public class TaxaRecuperacaoTests : IDisposable
         var vendedor = SemearVendedor(conn);
 
         // Suspenso: mensal desde 20/11/2026 renova em
-        // 20/12 (4 dias); título vencido há 40 dias no
-        // modo automático é estágio 4 aplicado.
+        // 20/12 (4 dias); título vencido há 40 dias com a
+        // aplicação automática do estágio 4 gravada pelo
+        // job da tarefa 5.4 (H2).
         var suspenso = await CriarContratoAsync(
             conn, vendedor, "Cliente Suspenso",
             precoUnitarioCentavos: 10_000,
@@ -277,6 +278,12 @@ public class TaxaRecuperacaoTests : IDisposable
             numero: 1, tipo: "periodo", valorCentavos: 10_000,
             vencimento: Referencia.AddDays(-40),
             status: "aberto");
+        conn.Execute(
+            @"INSERT INTO confirmacao_estagio
+                  (contrato_id, estagio, motivo, origem)
+              VALUES (@Id, 4, 'Aplicação automática (teste)',
+                      'automatica')",
+            new { Id = suspenso });
 
         // Anual de R$ 3.000 (R$ 250 x 12) desde
         // 30/01/2026 renova em 30/01/2027 (45 dias).

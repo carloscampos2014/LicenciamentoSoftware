@@ -240,6 +240,26 @@ internal static class WebApplicationExtensions
                     "America/Sao_Paulo"),
             });
 
+        // Fase 5, tarefa 5.4: aplicação automática dos
+        // estágios 3 (restrito) e 4 (suspenso) para todos,
+        // sem flag do vendedor (H2), diária às 00:55 em
+        // America/Sao_Paulo — depois da conferência no
+        // provedor (00:50), para pagamento que o webhook
+        // perdeu baixar antes de qualquer suspensão, e
+        // antes dos avisos (01:00), para o aviso do dia já
+        // contar o estágio aplicado. Nunca antes do aviso
+        // de tolerância tentado (tarefa 3.3) e nunca
+        // cancela contrato (H5).
+        RecurringJob.AddOrUpdate(
+            "aplicar-estagios-automaticos",
+            (AplicarEstagiosAutomaticosJob job) => job.ExecuteAsync(CancellationToken.None),
+            cfg["HangfireSettings:CronAplicacaoEstagios"] ?? "55 0 * * *",
+            new RecurringJobOptions
+            {
+                TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+                    "America/Sao_Paulo"),
+            });
+
         // Fase 3, tarefa 3.3: avisos automáticos de
         // cobrança nos marcos, diária de madrugada em
         // America/Sao_Paulo, depois da geração de títulos

@@ -92,7 +92,7 @@ public class InstalacaoFinanceiroTests : IDisposable
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn);
         var licenca = SemearLicenca(conn, vendedor);
-        await CriarContratoAsync(conn, vendedor, licenca);
+        var contrato = await CriarContratoAsync(conn, vendedor, licenca);
 
         var maquinaA = await RegistrarAsync(licenca, "MAQ-A", Inicio);
         maquinaA.Financeiro!.Estagio.Should().Be(0);
@@ -110,7 +110,9 @@ public class InstalacaoFinanceiroTests : IDisposable
         (await RegistrarAsync(licenca, "MAQ-A", Inicio.AddDays(3)))
             .Financeiro!.Estagio.Should().Be(2);
 
-        // Restrito (10 dias): idem.
+        // Restrito (10 dias, aplicado pelo job da 5.4): idem.
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(10));
         (await ValidarAsync(licenca, "MAQ-B", Inicio.AddDays(10)))
             .Should().BeOfType<
                 ValidarInstalacaoResult.InstalacaoNovaRecusadaFinanceiro>()
@@ -151,6 +153,8 @@ public class InstalacaoFinanceiroTests : IDisposable
         var contrato = await CriarContratoAsync(conn, vendedor, licenca);
         await RegistrarAsync(licenca, "MAQ-A", Inicio);
 
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(15));
         var suspensa = (await ValidarAsync(
                 licenca, "MAQ-A", Inicio.AddDays(15)))
             .Should().BeOfType<ValidarInstalacaoResult.LicencaSuspensa>()
@@ -223,6 +227,48 @@ public class InstalacaoFinanceiroTests : IDisposable
         var novaFlagDesligada = await RegistrarAsync(
             comContrato, "MAQ-Y", Inicio.AddDays(10));
         novaFlagDesligada.Financeiro.Should().BeNull();
+    }
+
+    // Job da tarefa 5.4 (H2): aviso de tolerância já
+    // tentado (tarefa 3.3) + aplicação automática dos
+    // estágios 3/4 na data de referência, sem confirmação.
+    private async Task AplicarEstagiosAsync(
+        NpgsqlConnection conn, Guid vendedor, Guid contratoId,
+        DateTime referencia)
+    {
+        var tituloId = conn.QuerySingle<Guid>(
+            @"SELECT id FROM titulo
+              WHERE contrato_id = @Contrato AND status = 'aberto'
+              ORDER BY vencimento, numero LIMIT 1",
+            new { Contrato = contratoId });
+        conn.Execute(
+            @"INSERT INTO aviso_cobranca
+                  (id_cliente, contrato_id, titulo_id, marco,
+                   canal, destinatario, resultado,
+                   valor_centavos, vencimento, data_marco,
+                   data_referencia, proximo_estagio,
+                   proximo_marco_em)
+              VALUES
+                  (@Cliente, @Contrato, @Titulo, 'tolerancia',
+                   'email', 'final@teste.local', 'enviado',
+                   27000, @Vencimento, @DataMarco, @DataMarco,
+                   3, @DataMarco)
+              ON CONFLICT (titulo_id, marco, canal) DO NOTHING",
+            new
+            {
+                Cliente = vendedor,
+                Contrato = contratoId,
+                Titulo = tituloId,
+                Vencimento = Inicio,
+                DataMarco = Inicio.AddDays(3),
+            });
+        var factory = new DbConnectionFactory(_connectionString);
+        var servico = new AplicacaoEstagiosAutomaticosService(
+            new ContratoRepository(factory),
+            () => new UnitOfWork(factory),
+            NullLogger<AplicacaoEstagiosAutomaticosService>.Instance);
+        var rodada = await servico.ExecutarAsync(referencia);
+        rodada.Falhas.Should().Be(0);
     }
 
     private async Task<ValidarInstalacaoResult> ValidarAsync(

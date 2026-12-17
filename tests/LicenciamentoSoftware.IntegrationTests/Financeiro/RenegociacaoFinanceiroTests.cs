@@ -350,8 +350,9 @@ public class RenegociacaoFinanceiroTests : IDisposable
         baixa.VigenciaFim.Should().Be(new DateTime(2026, 10, 8));
     }
 
-    // Confirmação manual suspensa + renegociação: confirmação
-    // encerrada na mesma transação, aplicado normal, trilha.
+    // Suspenso aplicado automaticamente (H2) +
+    // renegociação: aplicação encerrada na mesma
+    // transação, aplicado normal, trilha.
     [Fact]
     public async Task ConfirmadoSuspenso_RenegociarEncerraConfirmacao()
     {
@@ -361,10 +362,12 @@ public class RenegociacaoFinanceiroTests : IDisposable
         var titulo = (await TitulosAsync(vendedor.Cliente, contrato.Id))
             .Should().ContainSingle().Subject;
 
-        (await ConfirmarAsync(
-                vendedor.Cliente, contrato.Id, 4,
-                "Sem resposta do cliente", Inicio.AddDays(15)))
-            .Should().BeOfType<ConfirmarEstagioResult.Sucesso>();
+        conn.Execute(
+            @"INSERT INTO confirmacao_estagio
+                  (contrato_id, estagio, motivo, origem, titulo_id)
+              VALUES (@Id, 4, 'Aplicação automática (teste)',
+                      'automatica', @Titulo)",
+            new { Id = contrato.Id, Titulo = titulo.Id });
         (await ReguaAsync(vendedor.Cliente, contrato.Id, Registro))
             .EstagioAplicado.Should().Be(4);
 

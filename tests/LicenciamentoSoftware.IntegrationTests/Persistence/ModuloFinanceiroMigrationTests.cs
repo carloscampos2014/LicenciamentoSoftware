@@ -176,6 +176,16 @@ public class ModuloFinanceiroMigrationTests : IDisposable
         var vendedorB = SemearVendedorComLicenca(conn, TipoPermanente, moduloFinanceiroAtivo: false);
         SemearContratoComTituloVencido(conn, vendedorA);
         SemearContratoComTituloVencido(conn, vendedorB);
+        // Suspensão aplicada pelo job da tarefa 5.4 (H2):
+        // desde a H2, calculado sem aplicação gravada não
+        // suspende a validação.
+        conn.Execute(
+            @"INSERT INTO confirmacao_estagio
+                  (contrato_id, estagio, motivo, origem)
+              SELECT id, 4, 'Aplicação automática (teste)',
+                     'automatica'
+              FROM contrato WHERE id_cliente = @Id",
+            new { Id = vendedorA.Cliente });
 
         var handler = CriarHandlerLogin();
 
@@ -292,7 +302,8 @@ public class ModuloFinanceiroMigrationTests : IDisposable
                         && !n.Contains("V028", StringComparison.Ordinal)
                         && !n.Contains("V029", StringComparison.Ordinal)
                         && !n.Contains("V030", StringComparison.Ordinal)
-                        && !n.Contains("V031", StringComparison.Ordinal)))
+                        && !n.Contains("V031", StringComparison.Ordinal)
+                        && !n.Contains("V032", StringComparison.Ordinal)))
             .ToList();
 
         scripts.Should().NotBeEmpty();

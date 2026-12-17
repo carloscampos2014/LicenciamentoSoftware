@@ -154,6 +154,33 @@ public sealed record ContratoDeteccaoEstagiosResult(
     Guid ContratoId);
 
 /// <summary>
+/// Contrato candidato à aplicação automática dos estágios
+/// 3 (restrito) e 4 (suspenso) (Fase 5, tarefa 5.4,
+/// decisão H2): só os ids, para o job das 00:55 varrer em
+/// lotes sem carregar a carteira inteira. A régua de cada
+/// um é lida por contrato, tenant-scoped, na hora de
+/// aplicar — sem flag do vendedor, para todos.
+/// </summary>
+public sealed record ContratoAplicacaoEstagiosResult(
+    Guid IdCliente,
+    Guid ContratoId);
+
+/// <summary>
+/// Desfecho do registro transacional de uma aplicação
+/// automática de estágio (tarefa 5.4): aplicada agora, já
+/// estava aplicada (rodar o job de novo é no-op, sem
+/// trilha duplicada) ou barrada porque o aviso de
+/// tolerância da tarefa 3.3 ainda não foi tentado para o
+/// título que manda (H2: nunca antes do aviso).
+/// </summary>
+public enum AplicacaoEstagioAutomaticoRegistro
+{
+    Aplicado,
+    JaAplicado,
+    SemAvisoTolerancia,
+}
+
+/// <summary>
 /// Última transição de estágio registrada na trilha pela
 /// detecção automática (Fase 3, tarefa 3.2): estágio 1/2
 /// enquanto o contrato está no episódio de atraso, 0 quando

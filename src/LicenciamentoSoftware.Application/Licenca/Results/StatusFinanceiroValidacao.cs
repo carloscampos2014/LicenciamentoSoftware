@@ -10,14 +10,15 @@ namespace LicenciamentoSoftware.Application.Licenca.Results;
 /// a flag do vendedor ligada. Licença sem contrato valida
 /// exatamente como antes do módulo — mesmo corpo, mesmo HTTP.
 ///
-/// O estágio devolvido é o APLICADO (tarefa 2.6, decisões
-/// E1/E2): no modo manual, estágio duro sem confirmação do
-/// vendedor não suspende nem cancela — devolve o teto aplicado
-/// (tolerância ou último confirmado) com EstagioCalculado e
-/// AguardandoConfirmacao dizendo o que falta clicar; no
-/// automático, aplicado acompanha o calculado, exceto o
-/// cancelamento (5), que sempre pede confirmação e, sem ela,
-/// devolve suspensa aguardando confirmação. Data de
+/// O estágio devolvido é o APLICADO (tarefa 2.6, decisão
+/// E1; Fase 5, tarefa 5.4, decisão H2): restrito (3) e
+/// suspenso (4) são automáticos para todos, aplicados pelo
+/// job das 00:55 depois do aviso de tolerância — sem
+/// aplicação gravada, devolve o teto aplicado (tolerância
+/// ou último estágio gravado) com EstagioCalculado dizendo
+/// o que a régua já calculou; o cancelamento (5) sempre
+/// pede confirmação do vendedor e, sem ela, devolve
+/// suspensa com AguardandoConfirmacao. Data de
 /// referência em America/Sao_Paulo (decisão E7). A plataforma devolve
 /// estágio, vencimento, quantidade contratada, prazo X e a
 /// mensagem-padrão; quem bloqueia o login, entra em somente

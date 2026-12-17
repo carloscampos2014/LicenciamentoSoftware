@@ -102,7 +102,13 @@ public class ValidarLoginFinanceiroTests
                 "ativo", 3, 5, 6, 15, 15, 90,
                 [new TituloAbertoRegua(
                     Guid.NewGuid(), 1, Vencimento, 27_000, "aberto")],
-                EstagioConfirmado: estagioConfirmado));
+                // Desde a H2 (tarefa 5.4), 3/4 só valem com a
+                // aplicação automática gravada pelo job: o
+                // setup grava o estágio que o job já aplicou
+                // na data, salvo confirmação explícita (5).
+                EstagioConfirmado: estagioConfirmado
+                    ?? (diasAtraso >= 15 ? 4
+                        : diasAtraso > 5 ? 3 : null)));
     }
 
     // T2.3.1/T2.3.2 — estágio 3 (restrito): autoriza com aviso
@@ -152,8 +158,9 @@ public class ValidarLoginFinanceiroTests
             .Be(Vencimento.AddDays(90));
     }
 
-    // T2.6.2 — estágio 5 calculado sem confirmação: mesmo no
-    // automático, devolve suspensa aguardando confirmação.
+    // T2.6.2/H5 — estágio 5 calculado sem confirmação:
+    // devolve suspensa (aplicada pelo job) aguardando a
+    // confirmação do cancelamento.
     [Fact]
     public async Task Handle_CancelamentoSemConfirmacao_SuspensaAguardando()
     {

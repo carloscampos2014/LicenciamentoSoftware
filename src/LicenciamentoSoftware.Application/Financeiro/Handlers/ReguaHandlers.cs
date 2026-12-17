@@ -9,12 +9,14 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 
 /// <summary>
 /// Régua de inadimplência do contrato (tarefas 2.1 e 2.6,
-/// decisões E1/E2/E7): o estágio calculado é função pura na
-/// leitura; o aplicado é o efeito que já vale — no modo manual,
-/// estágio duro só com confirmação gravada do vendedor; no
-/// automático, acompanha o calculado, exceto o cancelamento,
-/// que sempre pede confirmação. Com a flag desligada, módulo
-/// inativo sem vazar dado algum (decisão D7). Leitor consulta.
+/// decisões E1/E7; Fase 5, tarefa 5.4, decisão H2): o estágio
+/// calculado é função pura na leitura; o aplicado é o efeito
+/// que já vale — restrito (3) e suspenso (4) automáticos para
+/// todos, aplicados pelo job das 00:55 depois do aviso de
+/// tolerância, sem flag nem confirmação do vendedor; o
+/// cancelamento (5) sempre pede confirmação. Com a flag
+/// desligada, módulo inativo sem vazar dado algum (decisão
+/// D7). Leitor consulta.
 /// </summary>
 public sealed class ObterReguaContratoHandler
 {
@@ -59,7 +61,8 @@ public abstract record ObterReguaResult
 /// Lista de inadimplência do vendedor (tarefa 2.6): contratos em
 /// estágio calculado maior ou igual a 1, do mais grave ao mais
 /// leve, com calculado/aplicado, devido com encargos abertos e
-/// o selo de aguardando confirmação. Desde a tarefa 3.3 a
+/// o selo de aguardando confirmação (só o cancelamento, desde
+/// a tarefa 5.4/H2). Desde a tarefa 3.3 a
 /// lista também mostra o último aviso automático de cada
 /// contrato — falha/supressão visíveis (decisão F7).
 /// </summary>
@@ -129,15 +132,21 @@ public abstract record ListarInadimplenciaResult
 
 /// <summary>
 /// Confirmação do vendedor nos estágios duros (tarefa 2.6,
-/// decisões E1/E2/E5): grava o estágio aplicado com autor, data
-/// e motivo obrigatório na mesma transação do evento de trilha.
-/// No modo manual, confirmar é o que faz o efeito valer; no
-/// automático, 3/4 já valem sozinhos e só o cancelamento (5)
-/// pede clique — sempre, em qualquer modo, porque não tem
-/// reativação simples. Confirmar o 5 encerra o contrato como
-/// cancelado, registra a devolução proporcional a acertar fora
-/// da plataforma (E5) e mantém os títulos abertos devidos e
-/// visíveis; baixa em contrato cancelado é recusada.
+/// decisões E1/E5; Fase 5, tarefa 5.4, decisão H2): desde a
+/// H2, restrito (3) e suspenso (4) são automáticos para
+/// todos, aplicados pelo job das 00:55 depois do aviso de
+/// tolerância — confirmar 3/4 não é mais a porta de entrada
+/// do estágio e vira no-op de compatibilidade: devolve a
+/// régua atual sem gravar nada (já aplicado pelo job, ou
+/// aguardando o job/aviso), para tela e API antigas não
+/// quebrarem. Só o cancelamento (5) pede clique — sempre,
+/// porque não tem reativação simples (H5): grava o estágio
+/// aplicado com autor, data e motivo obrigatório na mesma
+/// transação do evento de trilha, encerra o contrato como
+/// cancelado, registra a devolução proporcional a acertar
+/// fora da plataforma (E5) e mantém os títulos abertos
+/// devidos e visíveis; baixa em contrato cancelado é
+/// recusada.
 /// </summary>
 public sealed class ConfirmarEstagioHandler
 {
@@ -183,10 +192,21 @@ public sealed class ConfirmarEstagioHandler
                 [$"Estágio calculado atual é {calculado.Estagio} " +
                  $"({calculado.StatusFinanceiro}); recarregue a tela " +
                  "antes de confirmar."]);
-        if (dados.ModoAplicacaoEstagios != "manual" && estagio < 5)
-            return new ConfirmarEstagioResult.Invalido(
-                ["Contrato em modo automático: restrito e suspenso " +
-                 "já valem sem clique; só o cancelamento pede confirmação."]);
+        if (estagio < 5)
+        {
+            // H2: restrito/suspenso são automáticos para
+            // todos. Confirmar 3/4 é no-op de compatibilidade
+            // — devolve a régua como está, sem gravar
+            // confirmação nem trilha: quem aplica é o job
+            // das 00:55, depois do aviso de tolerância, e o
+            // clique não antecipa nem segura o estágio.
+            var atual = await new ObterReguaContratoHandler(_repo)
+                .HandleAsync(idCliente, contratoId, referencia, ct);
+            return atual is ObterReguaResult.Sucesso sucessoAtual
+                ? new ConfirmarEstagioResult.Sucesso(
+                    sucessoAtual.Regua)
+                : new ConfirmarEstagioResult.NaoEncontrado();
+        }
         if ((dados.EstagioConfirmado ?? 0) >= estagio)
             return new ConfirmarEstagioResult.Invalido(
                 ["Este estágio já está confirmado e aplicado."]);
@@ -217,7 +237,7 @@ public sealed class ConfirmarEstagioHandler
             await _repo.InserirConfirmacaoEstagioAsync(
                 _uow.Connection, _uow.Transaction, contratoId,
                 estagio, idUsuario, motivo.Trim(),
-                devolucaoCentavos, ct);
+                devolucaoCentavos, ct: ct);
 
             if (estagio == 5)
             {
@@ -299,8 +319,10 @@ public abstract record ConfirmarEstagioResult
 /// <summary>
 /// Reversão de confirmação sem baixa (tarefa 2.6, teste
 /// T2.6.3): só AdministradorCliente (papel no endpoint), com
-/// motivo obrigatório. O estágio calculado continua exibido e
-/// aguardando nova confirmação; o efeito duro deixa de valer.
+/// motivo obrigatório. O estágio calculado continua exibido;
+/// o efeito duro deixa de valer até a próxima rodada do job
+/// das 00:55 reaplicar o 3/4 (H2 — reverter não é
+/// interruptor, é uma pausa registrada com motivo).
 /// Cancelamento confirmado não reverte: contrato cancelado não
 /// reativa por clique nem por baixa — cliente que volta ganha
 /// licença e contrato novos (decisões D1/E5).

@@ -342,6 +342,15 @@ public class BaixaFinanceiroTests : IDisposable
         var titulo = (await TitulosDoContratoAsync(
                 vendedor.Cliente, contrato.Id))
             .Should().ContainSingle().Subject;
+        // Suspensão aplicada pelo job da tarefa 5.4 (H2),
+        // depois do aviso de tolerância: é a gravação que
+        // suspende a validação, não o cálculo sozinho.
+        conn.Execute(
+            @"INSERT INTO confirmacao_estagio
+                  (contrato_id, estagio, motivo, origem, titulo_id)
+              VALUES (@Id, 4, 'Aplicação automática (teste)',
+                      'automatica', @Titulo)",
+            new { Id = contrato.Id, Titulo = titulo.Id });
 
         var validacao = new ValidacaoLicencaRepository(
             new DbConnectionFactory(_connectionString));
