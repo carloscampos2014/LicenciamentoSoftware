@@ -18,7 +18,9 @@ public sealed record RedefinirSenhaCommand(
 /// <summary>
 /// Redefine a senha do usuário usando o token recebido por e-mail.
 /// Valida: token existe, não expirou, não foi usado.
-/// Após sucesso: marca o token como usado e revoga todos os refresh tokens.
+/// O token é reivindicado de forma atômica (reuso concorrente do mesmo link
+/// não troca a senha duas vezes) e, após o sucesso, os demais links
+/// pendentes do usuário são invalidados e os refresh tokens revogados.
 /// </summary>
 public sealed class RedefinirSenhaHandler
 {
@@ -71,9 +73,19 @@ public sealed class RedefinirSenhaHandler
         await _uow.BeginAsync(cancellationToken: ct);
         try
         {
-            await _recuperacaoRepo.MarcarComoUsadoAsync(tokenRecord.Id, ct);
+            // Reivindicação atômica do token: se outra requisição já usou o
+            // mesmo link, não troca a senha.
+            var reivindicado = await _recuperacaoRepo.MarcarComoUsadoAsync(tokenRecord.Id, ct);
+            if (!reivindicado)
+            {
+                await _uow.RollbackAsync(ct);
+                return new RedefinirSenhaResult.TokenInvalidoOuExpirado();
+            }
+
             await _usuarioRepository.DefinirSenhaAsync(tokenRecord.IdUsuario, novoHash, ct);
             await _usuarioRepository.RevogarTodosRefreshTokensAsync(tokenRecord.IdUsuario, ct);
+            // Nenhum outro link pendente continua válido após a redefinição.
+            await _recuperacaoRepo.InvalidarPendentesAsync(tokenRecord.IdUsuario, ct);
             await _uow.CommitAsync(ct);
         }
         catch
