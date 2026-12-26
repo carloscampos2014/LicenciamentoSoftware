@@ -11,12 +11,13 @@ public class AlterarSenhaHandlerTests
 {
     private readonly IUsuarioRepository _usuarioRepo = Substitute.For<IUsuarioRepository>();
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
+    private readonly IRecuperacaoSenhaRepository _recuperacaoRepo = Substitute.For<IRecuperacaoSenhaRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
     private readonly AlterarSenhaHandler _handler;
 
     public AlterarSenhaHandlerTests()
     {
-        _handler = new AlterarSenhaHandler(_usuarioRepo, _hasher, _uow);
+        _handler = new AlterarSenhaHandler(_usuarioRepo, _hasher, _recuperacaoRepo, _uow);
     }
 
     [Fact]
@@ -33,6 +34,8 @@ public class AlterarSenhaHandlerTests
         result.Should().BeOfType<AlterarSenhaResult.Sucesso>();
         await _usuarioRepo.Received(1).DefinirSenhaAsync(usuario.Id, "$2a$12$novo", default);
         await _usuarioRepo.Received(1).RevogarTodosRefreshTokensAsync(usuario.Id, default);
+        // Links de recuperação pendentes não sobrevivem à troca de senha.
+        await _recuperacaoRepo.Received(1).InvalidarPendentesAsync(usuario.Id, default);
     }
 
     [Fact]

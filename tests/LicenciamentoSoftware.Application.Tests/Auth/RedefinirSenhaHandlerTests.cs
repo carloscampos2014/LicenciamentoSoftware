@@ -37,6 +37,7 @@ public class RedefinirSenhaHandlerTests
         var idUsuario = Guid.NewGuid();
         var token = TokenValido(idUsuario);
         _recuperacaoRepo.BuscarPorHashAsync(HashToken("token-bruto"), default).Returns(token);
+        _recuperacaoRepo.MarcarComoUsadoAsync(token.Id, default).Returns(true);
         _hasher.Hash("NovaSenha1!").Returns("$2a$12$novo");
 
         var cmd = new RedefinirSenhaCommand("token-bruto", "NovaSenha1!", "NovaSenha1!");
@@ -46,6 +47,31 @@ public class RedefinirSenhaHandlerTests
         await _recuperacaoRepo.Received(1).MarcarComoUsadoAsync(token.Id, default);
         await _usuarioRepo.Received(1).DefinirSenhaAsync(idUsuario, "$2a$12$novo", default);
         await _usuarioRepo.Received(1).RevogarTodosRefreshTokensAsync(idUsuario, default);
+        // Demais links pendentes do usuário são invalidados na redefinição.
+        await _recuperacaoRepo.Received(1).InvalidarPendentesAsync(idUsuario, default);
+    }
+
+    [Fact]
+    public async Task HandleAsync_TokenJaReivindicado_NaoTrocaSenhaERetornaTokenInvalido()
+    {
+        // Reuso concorrente do mesmo link: a reivindicação atômica falha
+        // porque outra requisição já usou o token.
+        var idUsuario = Guid.NewGuid();
+        var token = TokenValido(idUsuario);
+        _recuperacaoRepo.BuscarPorHashAsync(HashToken("token-bruto"), default).Returns(token);
+        _recuperacaoRepo.MarcarComoUsadoAsync(token.Id, default).Returns(false);
+        _hasher.Hash("NovaSenha1!").Returns("$2a$12$novo");
+
+        var cmd = new RedefinirSenhaCommand("token-bruto", "NovaSenha1!", "NovaSenha1!");
+        var result = await _handler.HandleAsync(cmd);
+
+        result.Should().BeOfType<RedefinirSenhaResult.TokenInvalidoOuExpirado>();
+        await _usuarioRepo.DidNotReceive()
+            .DefinirSenhaAsync(Arg.Any<Guid>(), Arg.Any<string>(), default);
+        await _usuarioRepo.DidNotReceive()
+            .RevogarTodosRefreshTokensAsync(Arg.Any<Guid>(), default);
+        await _recuperacaoRepo.DidNotReceive()
+            .InvalidarPendentesAsync(Arg.Any<Guid>(), default);
     }
 
     [Fact]

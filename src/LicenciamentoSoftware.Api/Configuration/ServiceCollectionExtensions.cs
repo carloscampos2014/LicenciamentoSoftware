@@ -273,6 +273,7 @@ internal static class ServiceCollectionExtensions
                 sp.GetRequiredService<IEmailService>(),
                 sp.GetRequiredService<IEmailTemplateRenderer>(),
                 sp.GetRequiredService<IClock>(),
+                sp.GetRequiredService<IUnitOfWork>(),
                 portalUrl);
         });
         services.AddScoped<RedefinirSenhaHandler>();

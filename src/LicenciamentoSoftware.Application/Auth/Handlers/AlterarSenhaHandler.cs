@@ -19,22 +19,26 @@ public sealed record AlterarSenhaCommand(
 
 /// <summary>
 /// Altera a senha do usuário autenticado.
-/// Valida a senha atual com BCrypt, define a nova senha e revoga todos os refresh tokens
-/// para forçar re-login em todos os dispositivos.
+/// Valida a senha atual com BCrypt, define a nova senha, revoga todos os refresh tokens
+/// para forçar re-login em todos os dispositivos e invalida qualquer link de
+/// recuperação de senha pendente.
 /// </summary>
 public sealed class AlterarSenhaHandler
 {
     private readonly IUsuarioRepository _usuarioRepository;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly IRecuperacaoSenhaRepository _recuperacaoRepo;
     private readonly IUnitOfWork _uow;
 
     public AlterarSenhaHandler(
         IUsuarioRepository usuarioRepository,
         IPasswordHasher passwordHasher,
+        IRecuperacaoSenhaRepository recuperacaoRepo,
         IUnitOfWork uow)
     {
         _usuarioRepository = usuarioRepository;
         _passwordHasher    = passwordHasher;
+        _recuperacaoRepo   = recuperacaoRepo;
         _uow               = uow;
     }
 
@@ -70,6 +74,8 @@ public sealed class AlterarSenhaHandler
             await _usuarioRepository.DefinirSenhaAsync(command.IdUsuario, novoHash, cancellationToken);
             // Revoga todos os refresh tokens — força re-login em todos os dispositivos
             await _usuarioRepository.RevogarTodosRefreshTokensAsync(command.IdUsuario, cancellationToken);
+            // Links de recuperação pendentes não sobrevivem à troca de senha
+            await _recuperacaoRepo.InvalidarPendentesAsync(command.IdUsuario, cancellationToken);
             await _uow.CommitAsync(cancellationToken);
         }
         catch
