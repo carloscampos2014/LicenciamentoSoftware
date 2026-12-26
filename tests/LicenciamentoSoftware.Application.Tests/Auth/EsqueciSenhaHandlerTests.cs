@@ -101,6 +101,25 @@ public class EsqueciSenhaHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_NomeComHtml_EnviaNomeCodificadoParaTemplate()
+    {
+        var usuario = DomainUsuario.Criar(
+            Guid.NewGuid(), "<a href=\"https://exemplo.invalid\">Carlos</a>",
+            "$2a$12$hash", "carlos@email.com");
+        _usuarioRepo.BuscarPorEmailAsync("carlos@email.com", default).Returns(usuario);
+
+        string? nomeCapturado = null;
+        _renderer.Renderizar(Arg.Any<string>(),
+                Arg.Do<Dictionary<string, string>>(d => nomeCapturado = d["NomeUsuario"]))
+            .Returns("<html>link</html>");
+
+        await _handler.HandleAsync("carlos@email.com");
+
+        nomeCapturado.Should().Be(
+            "&lt;a href=&quot;https://exemplo.invalid&quot;&gt;Carlos&lt;/a&gt;");
+    }
+
+    [Fact]
     public async Task HandleAsync_TokenExpiracaoEm1Hora()
     {
         var usuario = DomainUsuario.Criar(Guid.NewGuid(), "Carlos", "$2a$12$hash", "carlos@email.com");

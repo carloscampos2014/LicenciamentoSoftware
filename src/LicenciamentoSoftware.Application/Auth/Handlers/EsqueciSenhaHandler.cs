@@ -82,7 +82,10 @@ public sealed class EsqueciSenhaHandler
         var link = $"{_portalUrl}/redefinir-senha?token={tokenBruto}";
         var variaveis = new Dictionary<string, string>
         {
-            ["NomeUsuario"] = usuario.Nome,
+            // TemplateRenderer faz Replace puro, sem HTML-encoding: o nome
+            // (controlado pelo usuário no cadastro) vai codificado para não
+            // injetar HTML/link no corpo do e-mail.
+            ["NomeUsuario"] = System.Net.WebUtility.HtmlEncode(usuario.Nome),
             ["Link"]        = link,
             ["Expiracao"]   = "1 hora",
             ["AnoAtual"]    = _clock.UtcNow.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
