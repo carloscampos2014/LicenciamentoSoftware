@@ -52,17 +52,21 @@ public class MenuFinanceiroPadraoTests
             "src", "LicenciamentoSoftware.Web",
             "Layout", "NavMenu.razor");
 
-        var inicioAuthorize = navMenu.LastIndexOf(
-            "AuthorizeView Roles=\"AdministradorCliente\"",
-            StringComparison.Ordinal);
         var provedorPix = navMenu.IndexOf(
             "/financeiro/provedor-pix",
             StringComparison.Ordinal);
+        var inicioAuthorize = navMenu.LastIndexOf(
+            "AuthorizeView Roles=\"AdministradorCliente\"",
+            provedorPix, StringComparison.Ordinal);
+        var fimAuthorize = navMenu.IndexOf(
+            "</AuthorizeView>", provedorPix,
+            StringComparison.Ordinal);
 
-        inicioAuthorize.Should().BeGreaterThan(-1);
-        provedorPix.Should().BeGreaterThan(inicioAuthorize,
+        provedorPix.Should().BeGreaterThan(-1);
+        inicioAuthorize.Should().BeGreaterThan(-1,
             "só o item Provedor Pix fica restrito ao " +
             "AdministradorCliente, como antes");
+        fimAuthorize.Should().BeGreaterThan(provedorPix);
     }
 
     [Fact]
