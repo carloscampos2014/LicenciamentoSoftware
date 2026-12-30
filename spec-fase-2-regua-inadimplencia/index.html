@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2075,6 +2075,14 @@
 
 
 <h1 id="spec-da-fase-2-regua-de-inadimplencia">Spec da Fase 2 — Régua de Inadimplência<a class="headerlink" href="#spec-da-fase-2-regua-de-inadimplencia" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>Supersessão registrada em 30/12/2026:</strong> o controle pela flag
+<code>cliente.modulo_financeiro_ativo</code> foi removido por decisão de
+Carlos — o financeiro é sempre disponível para toda conta, sem
+liga/desliga. A coluna permanece no banco, sem uso no código.
+As afirmações desta spec sobre flag desligada, módulo inativo e
+D7 como controle de acesso valem só como histórico.</p>
+</blockquote>
 <p><strong>LicenseManager · Módulo Financeiro de Licenças · Spec-Driven Development</strong></p>
 <p>O atraso passa a ter consequência calculada, progressiva e reversível: estágios 0 a 5, encargos abertos, efeito na validação e confirmação do vendedor nos estágios duros. Os estágios duros pedem confirmação do vendedor por padrão, sem mudar o comportamento automático que já está no ar desde a Fase 0 para quem já usa — decisão E2, fechada em 12/12/2026.</p>
 <table>
