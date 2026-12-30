@@ -269,12 +269,6 @@ else
     {
         try
         {
-            var status = await Service.StatusAsync();
-            if (status?.ModuloAtivo != true)
-            {
-                _erro = "Módulo financeiro indisponível.";
-                return;
-            }
             await Recarregar();
         }
         catch { _erro = "Erro ao conectar com o servidor."; }
@@ -300,7 +294,7 @@ else
             var itens = await Service.ListarConciliacaoAsync(_estado);
             if (itens is null)
             {
-                _erro = "Módulo financeiro indisponível.";
+                _erro = "Não foi possível carregar os dados. Tente novamente.";
                 _itens = [];
             }
             else

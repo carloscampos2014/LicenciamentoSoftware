@@ -34,19 +34,15 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
                 lu.tempo_limite_sessao_horas  AS "TempoLimiteSessaoHoras",
                 -- Por Instalação
                 li.quantidade_maxima          AS "QuantidadeMaximaInstalacoes",
-                -- Módulo financeiro: flag do vendedor e
-                -- suspensão aplicada do contrato da licença.
+                -- Suspensão aplicada do contrato da licença.
                 -- Desde a tarefa 5.4 (decisão H2), suspenso é
                 -- o estágio 4 (ou 5) gravado — aplicado pelo
                 -- job das 00:55 depois do aviso de tolerância,
-                -- para todos, sem flag do vendedor; calculado
-                -- sem aplicação gravada não suspende, e baixa
-                -- que quita encerra a gravação e reverte.
-                -- Com a flag desligada, a suspensão é sempre
-                -- false e a validação é idêntica à anterior
-                -- ao módulo (T0.7.2).
-                c.modulo_financeiro_ativo     AS "ModuloFinanceiroAtivo",
-                (c.modulo_financeiro_ativo AND EXISTS (
+                -- para todos, sem interruptor do vendedor;
+                -- calculado sem aplicação gravada não
+                -- suspende, e baixa que quita encerra a
+                -- gravação e reverte.
+                EXISTS (
                     SELECT 1
                     FROM contrato ct
                     JOIN confirmacao_estagio ce
@@ -54,9 +50,8 @@ public sealed class ValidacaoLicencaRepository : IValidacaoLicencaRepository
                      AND ce.encerrado_em IS NULL
                      AND ce.estagio >= 4
                     WHERE ct.licenca_id = l.id
-                ))                            AS "LicencaSuspensaFinanceiro"
+                )                             AS "LicencaSuspensaFinanceiro"
             FROM licenca l
-            JOIN cliente c ON c.id = l.id_cliente
             JOIN aplicacao a ON a.id = l.id_aplicativo
             LEFT JOIN licenca_periodo     lp ON lp.licenca_id = l.id
             LEFT JOIN licenca_usuarios    lu ON lu.licenca_id = l.id

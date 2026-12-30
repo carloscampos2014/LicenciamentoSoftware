@@ -171,7 +171,8 @@ else if (_status is not null)
         {
             _status = await Service.ProvedorPixAsync();
             if (_status is null)
-                _erro = "Módulo financeiro indisponível ou acesso só do Administrador da conta.";
+                _erro = "Não foi possível carregar os dados ou "
+                    + "acesso só do Administrador da conta.";
         }
         catch { _erro = "Erro ao conectar com o servidor."; }
         finally { _carregando = false; }

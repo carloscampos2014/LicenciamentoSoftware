@@ -1,5 +1,13 @@
 # Spec da Fase 2 — Régua de Inadimplência
 
+> **Supersessão registrada em 30/12/2026:** o controle pela flag
+> `cliente.modulo_financeiro_ativo` foi removido por decisão de
+> Carlos — o financeiro é sempre disponível para toda conta, sem
+> liga/desliga. A coluna permanece no banco, sem uso no código.
+> As afirmações desta spec sobre flag desligada, módulo inativo e
+> D7 como controle de acesso valem só como histórico.
+
+
 **LicenseManager · Módulo Financeiro de Licenças · Spec-Driven Development**
 
 O atraso passa a ter consequência calculada, progressiva e reversível: estágios 0 a 5, encargos abertos, efeito na validação e confirmação do vendedor nos estágios duros. Os estágios duros pedem confirmação do vendedor por padrão, sem mudar o comportamento automático que já está no ar desde a Fase 0 para quem já usa — decisão E2, fechada em 12/12/2026.

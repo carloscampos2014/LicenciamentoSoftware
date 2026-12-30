@@ -8,8 +8,7 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// <summary>
 /// Lista de faturas do vendedor (Fase 3, tarefa 3.4,
 /// spec 4.4): fotografia da emissão com status derivado
-/// na leitura. Flag desligada responde módulo inativo,
-/// sem vazar dado (D7); o PDF baixável/re-enviável é a
+/// na leitura. O PDF baixável/re-enviável é a
 /// tarefa 3.5 (handlers no fim deste arquivo).
 /// </summary>
 public sealed class ListarFaturasHandler
@@ -29,9 +28,6 @@ public sealed class ListarFaturasHandler
             return new ListarFaturasResult.Invalido(
                 ["Status inválido: use a_vencer, vencida, paga, renegociada ou cancelada."]);
 
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ListarFaturasResult.ModuloInativo();
-
         var resultado = await _repo.ListarFaturasAsync(
             idCliente, status, clienteFinal, contratoId,
             Math.Max(pagina, 1),
@@ -47,14 +43,12 @@ public abstract record ListarFaturasResult
         : ListarFaturasResult;
     public sealed record Invalido(IReadOnlyList<string> Erros)
         : ListarFaturasResult;
-    public sealed record ModuloInativo : ListarFaturasResult;
 }
 
 /// <summary>
 /// Detalhe da fatura do vendedor, com a cadeia
 /// original → substituta navegável (spec 4.2). Fatura
-/// de outro vendedor ou flag desligada: não encontrada,
-/// sem vazar dado.
+/// de outro vendedor: não encontrada, sem vazar dado.
 /// </summary>
 public sealed class BuscarFaturaHandler
 {
@@ -66,9 +60,6 @@ public sealed class BuscarFaturaHandler
         Guid idCliente, Guid faturaId,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new BuscarFaturaResult.NaoEncontrada();
-
         var fatura = await _repo.BuscarFaturaAsync(
             idCliente, faturaId, ct);
         return fatura is null
@@ -91,7 +82,7 @@ public abstract record BuscarFaturaResult
 /// geração retroativa em massa no deploy. Título que já
 /// tem fatura devolve a existente — emitir de novo é
 /// no-op idempotente, nunca duplicata nem número novo.
-/// Título de outro vendedor ou flag desligada: 404.
+/// Título de outro vendedor: 404.
 /// </summary>
 public sealed class EmitirFaturaTituloHandler
 {
@@ -115,9 +106,6 @@ public sealed class EmitirFaturaTituloHandler
         Guid idCliente, Guid? idUsuario, Guid tituloId,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new EmitirFaturaResult.NaoEncontrada();
-
         var titulo = await _repo.BuscarTituloDoVendedorAsync(
             idCliente, tituloId, ct);
         if (titulo is null)
@@ -177,8 +165,8 @@ public abstract record EmitirFaturaResult
 /// partir da fotografia da emissão, sem arquivo
 /// guardado e sem link público — o vendedor envia
 /// pelos canais dele (ex.: WhatsApp). Leitor baixa
-/// (consulta, D7); fatura de outro vendedor ou flag
-/// desligada: não encontrada, sem vazar dado. Cada
+/// (consulta, D7); fatura de outro vendedor: não
+/// encontrada, sem vazar dado. Cada
 /// download grava trilha 'fatura_pdf_baixado'
 /// (spec 4.5).
 /// </summary>
@@ -206,9 +194,6 @@ public sealed class BaixarFaturaPdfHandler
         Guid idCliente, Guid? idUsuario, Guid faturaId,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new BaixarFaturaPdfResult.NaoEncontrada();
-
         var fatura = await _repo.BuscarFaturaAsync(
             idCliente, faturaId, ct);
         if (fatura is null)
@@ -286,7 +271,7 @@ public abstract record BaixarFaturaPdfResult
 /// quiser, inclusive com opt-out registrado (o
 /// opt-out suprime o automático, nunca a ação manual
 /// do vendedor). OperadorCliente (D7); fatura de
-/// outro vendedor ou flag desligada: 404. Sucesso e
+/// outro vendedor: 404. Sucesso e
 /// falha gravam trilha 'fatura_reenviada' com
 /// destinatário e motivo (spec 4.5); o primeiro
 /// sucesso marca a fatura como enviada na leitura.
@@ -318,9 +303,6 @@ public sealed class ReenviarFaturaEmailHandler
         Guid idCliente, Guid? idUsuario, Guid faturaId,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ReenviarFaturaResult.NaoEncontrada();
-
         var fatura = await _repo.BuscarFaturaAsync(
             idCliente, faturaId, ct);
         if (fatura is null)
@@ -495,8 +477,7 @@ internal sealed class RelogioSistema : IClock
 /// nova. Sem referência, nada é inventado: o campo
 /// fica vazio e a fatura continua válida como
 /// cobrança. OperadorCliente (D7); fatura de outro
-/// vendedor ou flag desligada: não encontrada, sem
-/// vazar dado.
+/// vendedor: não encontrada, sem vazar dado.
 /// </summary>
 public sealed class RegistrarReferenciaFiscalFaturaHandler
 {
@@ -557,11 +538,6 @@ public sealed class RegistrarReferenciaFiscalFaturaHandler
                 ["Referência fiscal sem quebras de linha " +
                  "nem caracteres de controle."]);
         }
-
-        if (!await _repo.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return new RegistrarReferenciaFiscalResult
-                .NaoEncontrada();
 
         var fatura = await _repo.BuscarFaturaAsync(
             idCliente, faturaId, ct);

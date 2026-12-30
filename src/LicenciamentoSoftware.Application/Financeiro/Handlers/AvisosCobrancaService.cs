@@ -30,8 +30,7 @@ public sealed record AvisosCobrancaResultado(
 /// Automação da plataforma para TODOS os contratos do
 /// módulo financeiro, assinatura ou compra única, sem
 /// interruptor do vendedor e sem marco ligável/desligável
-/// (F1 — a flag do módulo continua valendo: vendedor com
-/// o módulo desligado não entra). Marcos por título:
+/// (F1). Marcos por título:
 /// 5 dias antes do vencimento, no vencimento, vencido
 /// (1º dia de atraso), tolerância e antes da suspensão.
 /// Todo aviso traz valor (atualizado com encargos quando

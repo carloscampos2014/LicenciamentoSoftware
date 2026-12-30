@@ -437,9 +437,6 @@ public sealed class GerarProximoTituloHandler
     public async Task<GerarProximoTituloResult> HandleAsync(
         GerarProximoTituloCommand command, CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(command.IdCliente, ct))
-            return new GerarProximoTituloResult.ModuloInativo();
-
         var contrato = await _repo.BuscarPorIdAsync(
             command.IdCliente, command.ContratoId, ct);
         if (contrato is null)
@@ -519,7 +516,6 @@ public abstract record GerarProximoTituloResult
         : GerarProximoTituloResult;
     public sealed record NaoEncontrado : GerarProximoTituloResult;
     public sealed record JaGerado : GerarProximoTituloResult;
-    public sealed record ModuloInativo : GerarProximoTituloResult;
 }
 
 /// <summary>Lista de títulos do vendedor, com situação exibida (1.3).</summary>
@@ -544,9 +540,6 @@ public sealed class ListarTitulosHandler
             return new ListarTitulosResult.Invalido(
                 ["Vencimento inicial maior que o final."]);
 
-        if (!await _repo.ModuloFinanceiroAtivoAsync(query.IdCliente, ct))
-            return new ListarTitulosResult.ModuloInativo();
-
         var pagina = await _repo.ListarTitulosAsync(
             query.IdCliente, query.Situacao, query.ClienteFinal,
             query.ContratoId, query.Pagina, query.TamanhoPagina,
@@ -562,7 +555,6 @@ public abstract record ListarTitulosResult
         : ListarTitulosResult;
     public sealed record Invalido(IReadOnlyList<string> Erros)
         : ListarTitulosResult;
-    public sealed record ModuloInativo : ListarTitulosResult;
 }
 
 /// <summary>Títulos de um contrato, para o detalhe do contrato.</summary>
@@ -575,9 +567,6 @@ public sealed class ListarTitulosContratoHandler
     public async Task<ListarTitulosContratoResult> HandleAsync(
         Guid idCliente, Guid contratoId, CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ListarTitulosContratoResult.ModuloInativo();
-
         var contrato = await _repo.BuscarPorIdAsync(idCliente, contratoId, ct);
         if (contrato is null)
             return new ListarTitulosContratoResult.NaoEncontrado();
@@ -594,5 +583,4 @@ public abstract record ListarTitulosContratoResult
     public sealed record Sucesso(IReadOnlyList<TituloResult> Titulos)
         : ListarTitulosContratoResult;
     public sealed record NaoEncontrado : ListarTitulosContratoResult;
-    public sealed record ModuloInativo : ListarTitulosContratoResult;
 }

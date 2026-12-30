@@ -42,8 +42,7 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// confirmação vão em cada contrato, como na lista de
 /// inadimplência. Contrato sem régua gravada não ganha
 /// estágio inventado: cai no grupo "sem régua", sem
-/// sumir do total. Com a flag desligada, módulo inativo
-/// sem vazar dado (decisão D7). Leitor consulta.
+/// sumir do total. Leitor consulta.
 /// </summary>
 public sealed class ObterCarteiraVencidaHandler
 {
@@ -65,9 +64,6 @@ public sealed class ObterCarteiraVencidaHandler
         DateTime? referencia = null,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ObterCarteiraVencidaResult.ModuloInativo();
-
         // "Hoje" em America/Sao_Paulo (decisão E7), como
         // na régua; a referência explícita existe para
         // teste determinístico e nunca vem da tela.
@@ -311,7 +307,5 @@ public abstract record ObterCarteiraVencidaResult
 {
     private ObterCarteiraVencidaResult() { }
     public sealed record Sucesso(CarteiraVencidaResult Carteira)
-        : ObterCarteiraVencidaResult;
-    public sealed record ModuloInativo
         : ObterCarteiraVencidaResult;
 }

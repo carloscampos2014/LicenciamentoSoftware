@@ -6,8 +6,8 @@ namespace LicenciamentoSoftware.Application.Licenca.Results;
 /// <summary>
 /// Status financeiro da licença devolvido na validação
 /// (spec Fase 2, tarefa 2.3, decisão E6): campos aditivos e
-/// opcionais, presentes só quando há contrato financeiro com
-/// a flag do vendedor ligada. Licença sem contrato valida
+/// opcionais, presentes só quando há contrato financeiro.
+/// Licença sem contrato valida
 /// exatamente como antes do módulo — mesmo corpo, mesmo HTTP.
 ///
 /// O estágio devolvido é o APLICADO (tarefa 2.6, decisão
@@ -97,8 +97,7 @@ public sealed record StatusFinanceiroValidacao(
     /// <summary>
     /// Status financeiro da licença para os handlers de
     /// validação (login e instalação falam a mesma conta):
-    /// nulo com a flag do vendedor desligada — nenhum estágio
-    /// vaza (T2.3.3) — ou sem contrato financeiro legível.
+    /// nulo sem contrato financeiro legível.
     /// A data de referência é o "hoje" em America/Sao_Paulo
     /// (decisão E7), derivada do relógio injetado.
     /// </summary>
@@ -108,9 +107,6 @@ public sealed record StatusFinanceiroValidacao(
         DateTime utcNow,
         CancellationToken ct = default)
     {
-        if (!licenca.ModuloFinanceiroAtivo)
-            return null;
-
         var dados = await repo.BuscarReguaFinanceiraAsync(licenca.Id, ct);
         if (dados is null)
             return null;

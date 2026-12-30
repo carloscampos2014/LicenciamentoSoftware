@@ -21,8 +21,8 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///   T1.6.2 resumo (vencidos, próximos 30 dias, mês seguinte)
 ///          bate com a soma dos SALDOS dos títulos abertos —
 ///          baixa parcial abate, baixado/cancelado não entra;
-///          isolamento entre vendedores; flag desligada esconde
-///          o resumo (módulo inativo, sem vazar dado).
+///          isolamento entre vendedores; conta com a flag
+///          desligada vê o resumo normalmente.
 ///
 /// Pré-requisito: PostgreSQL acessível via variável de ambiente
 ///   ConnectionStrings__DefaultConnection (mesmo padrão dos demais
@@ -153,7 +153,7 @@ public class ResumoFinanceiroTests : IDisposable
     }
 
     [Fact]
-    public async Task T162_FlagDesligada_ResumoIndisponivelSemVazar()
+    public async Task T162_FlagDesligada_ResumoNormal()
     {
         using var conn = Abrir();
         var hoje = DateTime.UtcNow.Date;
@@ -165,7 +165,10 @@ public class ResumoFinanceiroTests : IDisposable
             new ContratoRepository(new DbConnectionFactory(_connectionString)));
         var resultado = await handler.HandleAsync(vendedor);
 
-        resultado.Should().BeOfType<ObterResumoResult.ModuloInativo>();
+        var resumo = resultado.Should()
+            .BeOfType<ObterResumoResult.Sucesso>().Subject.Resumo;
+        resumo.Vencidos.TotalCentavos.Should().Be(10_000);
+        resumo.Vencidos.QuantidadeTitulos.Should().Be(1);
     }
 
     [Fact]

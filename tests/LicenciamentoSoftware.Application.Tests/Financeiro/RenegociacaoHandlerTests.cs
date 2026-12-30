@@ -37,9 +37,6 @@ public class RenegociacaoHandlerTests
     public RenegociacaoHandlerTests()
     {
         _handler = new RenegociarTituloHandler(_repo, _uow);
-        _repo.ModuloFinanceiroAtivoAsync(
-                Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.BuscarTituloDoVendedorAsync(
                 Vendedor, TituloId, Arg.Any<CancellationToken>())
             .Returns(Titulo());

@@ -78,14 +78,11 @@ public interface IContratoRepository
     Task<DadosCancelamentoResult?> ObterDadosCancelamentoAsync(
         Guid idCliente, Guid contratoId, CancellationToken ct = default);
 
-    /// <summary>Flag do módulo financeiro do vendedor (cliente).</summary>
-    Task<bool> ModuloFinanceiroAtivoAsync(Guid idCliente, CancellationToken ct = default);
-
     /// <summary>
     /// Lote de contratos candidatos à geração automática do
     /// próximo título (Fase 3, tarefa 3.1, decisões F1/F2):
-    /// assinatura não cancelada/encerrada de vendedor com o
-    /// módulo ligado, em ordem de id, depois do cursor
+    /// assinatura não cancelada/encerrada, em ordem de
+    /// id, depois do cursor
     /// <paramref name="depoisDeContratoId"/> (null = primeiro
     /// lote). Compra única nunca entra; inadimplência não
     /// bloqueia. Implementação padrão vazia para dublês de
@@ -101,8 +98,8 @@ public interface IContratoRepository
     /// Lote de contratos candidatos à detecção automática dos
     /// estágios 1 e 2 (Fase 3, tarefa 3.2, decisões F1/F7):
     /// todo contrato do módulo (assinatura ou compra única —
-    /// a régua vale para os dois), de vendedor com o módulo
-    /// ligado, não cancelado, que tenha título aberto vencido
+    /// a régua vale para os dois), não cancelado, que
+    /// tenha título aberto vencido
     /// na data de referência ou transição 1/2 registrada sem
     /// retorno a a_vencer (para fechar o episódio quando o
     /// pagamento regulariza). Ordem de id depois do cursor.
@@ -149,10 +146,9 @@ public interface IContratoRepository
     /// Lote de contratos candidatos à aplicação automática
     /// dos estágios 3 e 4 (Fase 5, tarefa 5.4, decisão H2):
     /// todo contrato do módulo — assinatura ou compra única
-    /// — de vendedor com o módulo ligado (flag desligada não
-    /// entra), não cancelado/encerrado, com título aberto
-    /// vencido na data de referência. Sem flag do vendedor:
-    /// a automação é da plataforma, para todos. Ordem de id
+    /// —, não cancelado/encerrado, com título aberto
+    /// vencido na data de referência. A automação é da
+    /// plataforma, para todos. Ordem de id
     /// depois do cursor. Implementação padrão vazia para
     /// dublês de teste antigos; produção sobrescreve.
     /// </summary>
@@ -194,8 +190,8 @@ public interface IContratoRepository
     /// Lote de contratos candidatos aos avisos automáticos
     /// de cobrança (Fase 3, tarefa 3.3, decisões F1/F3):
     /// todo contrato do módulo (assinatura ou compra
-    /// única) de vendedor com o módulo ligado, não
-    /// cancelado/encerrado, com título aberto cujo marco
+    /// única), não cancelado/encerrado, com título
+    /// aberto cujo marco
     /// pode estar vigente na data de referência (do aviso
     /// de 5 dias antes até a véspera da suspensão). Ordem
     /// de id depois do cursor. Implementação padrão vazia

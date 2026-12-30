@@ -125,7 +125,7 @@ else if (_resumo is not null)
         {
             _resumo = await Service.ResumoAsync();
             if (_resumo is null)
-                _erro = "Módulo financeiro indisponível.";
+                _erro = "Não foi possível carregar os dados. Tente novamente.";
         }
         catch { _erro = "Erro ao conectar com o servidor."; }
         finally { _carregando = false; }

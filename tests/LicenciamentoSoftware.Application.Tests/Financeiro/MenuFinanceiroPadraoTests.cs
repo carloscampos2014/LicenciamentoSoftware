@@ -23,6 +23,15 @@ public class MenuFinanceiroPadraoTests
             "Layout", "NavMenu.razor");
 
         navMenu.Contains(
+                "ADMINISTRATIVO", StringComparison.Ordinal)
+            .Should().BeTrue(
+                "a seção administrativa se chama " +
+                "ADMINISTRATIVO");
+        navMenu.Contains(
+                "NAVEGAÇÃO", StringComparison.Ordinal)
+            .Should().BeFalse(
+                "o rótulo antigo NAVEGAÇÃO não existe mais");
+        navMenu.Contains(
                 "FINANCEIRO", StringComparison.Ordinal)
             .Should().BeTrue();
         navMenu.Contains(

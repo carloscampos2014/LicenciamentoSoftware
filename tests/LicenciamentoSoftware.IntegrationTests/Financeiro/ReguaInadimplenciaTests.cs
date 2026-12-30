@@ -209,10 +209,10 @@ public class ReguaInadimplenciaTests : IDisposable
         foraDaRegua.TituloQueMandaId.Should().BeNull();
     }
 
-    // Flag desligada: módulo inativo, sem vazar estágio.
-    // Contrato de outro vendedor: não encontrado.
+    // Contrato de outro vendedor, com ou sem flag:
+    // não encontrado, sem vazar estágio.
     [Fact]
-    public async Task FlagDesligadaEOutroVendedor_NaoVazamRegua()
+    public async Task OutroVendedor_NaoVazaRegua_FlagDesligadaNaoMuda()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -223,9 +223,11 @@ public class ReguaInadimplenciaTests : IDisposable
         var handler = new ObterReguaContratoHandler(
             new ContratoRepository(new DbConnectionFactory(_connectionString)));
 
+        // Sem controle de flag: contrato alheio é não
+        // encontrado, com ou sem flag.
         (await handler.HandleAsync(
                 semFlag.Cliente, contrato.Id, Inicio.AddDays(15)))
-            .Should().BeOfType<ObterReguaResult.ModuloInativo>();
+            .Should().BeOfType<ObterReguaResult.NaoEncontrado>();
         (await handler.HandleAsync(
                 outroVendedor.Cliente, contrato.Id, Inicio.AddDays(15)))
             .Should().BeOfType<ObterReguaResult.NaoEncontrado>();

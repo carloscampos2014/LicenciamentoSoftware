@@ -339,12 +339,11 @@ public class SugestoesCancelamentoTests : IDisposable
         TrilhaCancelamentos(conn, contrato.Id).Should().BeEmpty();
     }
 
-    // Isolamento e flag: outro vendedor não vê a
-    // sugestão nem cancela o contrato alheio; com o
-    // módulo desligado, a lista responde inativo sem
-    // vazar dado (404 no endpoint, decisão D7).
+    // Isolamento: outro vendedor não vê a sugestão nem
+    // cancela o contrato alheio (decisão D7); o dono,
+    // mesmo com a flag desligada, continua vendo.
     [Fact]
-    public async Task IsolamentoEntreVendedores_FlagDesligadaNaoVaza()
+    public async Task IsolamentoEntreVendedores_FlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -378,10 +377,14 @@ public class SugestoesCancelamentoTests : IDisposable
         var handler = new ListarSugestoesCancelamentoHandler(
             new ContratoRepository(
                 new DbConnectionFactory(_connectionString)));
+        // Sem controle de flag: o dono continua vendo a
+        // sugestão com modulo_financeiro_ativo=false.
         (await handler.HandleAsync(
                 vendedor.Cliente, new DateTime(2025, 6, 10)))
             .Should().BeOfType<
-                ListarSugestoesCancelamentoResult.ModuloInativo>();
+                ListarSugestoesCancelamentoResult.Sucesso>()
+            .Which.Itens.Should().ContainSingle()
+            .Which.ContratoId.Should().Be(contrato.Id);
     }
 
     private async Task<AplicacaoEstagiosAutomaticosResultado>

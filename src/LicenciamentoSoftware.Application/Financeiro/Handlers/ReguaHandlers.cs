@@ -14,9 +14,8 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// que já vale — restrito (3) e suspenso (4) automáticos para
 /// todos, aplicados pelo job das 00:55 depois do aviso de
 /// tolerância, sem flag nem confirmação do vendedor; o
-/// cancelamento (5) sempre pede confirmação. Com a flag
-/// desligada, módulo inativo sem vazar dado algum (decisão
-/// D7). Leitor consulta.
+/// cancelamento (5) sempre pede confirmação. Leitor
+/// consulta.
 /// </summary>
 public sealed class ObterReguaContratoHandler
 {
@@ -33,9 +32,6 @@ public sealed class ObterReguaContratoHandler
         DateTime? dataReferencia = null,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ObterReguaResult.ModuloInativo();
-
         var dados = await _repo.ObterDadosReguaAsync(
             idCliente, contratoId, ct);
         if (dados is null)
@@ -54,7 +50,6 @@ public abstract record ObterReguaResult
     public sealed record Sucesso(ReguaContratoResult Regua)
         : ObterReguaResult;
     public sealed record NaoEncontrado : ObterReguaResult;
-    public sealed record ModuloInativo : ObterReguaResult;
 }
 
 /// <summary>
@@ -78,9 +73,6 @@ public sealed class ListarInadimplenciaHandler
         DateTime? dataReferencia = null,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ListarInadimplenciaResult.ModuloInativo();
-
         var referencia = dataReferencia?.Date
             ?? ReguaInadimplencia.DataReferencia(DateTimeOffset.UtcNow);
         var contratos = await _repo.ListarDadosReguaContratosAsync(
@@ -127,7 +119,6 @@ public abstract record ListarInadimplenciaResult
     public sealed record Sucesso(
         IReadOnlyList<InadimplenciaItemResult> Itens)
         : ListarInadimplenciaResult;
-    public sealed record ModuloInativo : ListarInadimplenciaResult;
 }
 
 /// <summary>
@@ -172,9 +163,6 @@ public sealed class ConfirmarEstagioHandler
         if (estagio is < 3 or > 5)
             return new ConfirmarEstagioResult.Invalido(
                 ["Só estágio duro (3 restrito, 4 suspenso, 5 cancelado) pede confirmação."]);
-
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ConfirmarEstagioResult.ModuloInativo();
 
         var dados = await _repo.ObterDadosReguaAsync(
             idCliente, contratoId, ct);
@@ -313,7 +301,6 @@ public abstract record ConfirmarEstagioResult
     public sealed record Invalido(IReadOnlyList<string> Erros)
         : ConfirmarEstagioResult;
     public sealed record NaoEncontrado : ConfirmarEstagioResult;
-    public sealed record ModuloInativo : ConfirmarEstagioResult;
 }
 
 /// <summary>
@@ -348,9 +335,6 @@ public sealed class ReverterConfirmacaoHandler
         if (string.IsNullOrWhiteSpace(motivo))
             return new ConfirmarEstagioResult.Invalido(
                 ["Motivo da reversão é obrigatório."]);
-
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ConfirmarEstagioResult.ModuloInativo();
 
         var dados = await _repo.ObterDadosReguaAsync(
             idCliente, contratoId, ct);

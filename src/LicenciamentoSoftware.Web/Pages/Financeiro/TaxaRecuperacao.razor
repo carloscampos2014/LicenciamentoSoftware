@@ -178,7 +178,7 @@ else if (_painel is not null)
         {
             _painel = await Service.TaxaRecuperacaoAsync();
             if (_painel is null)
-                _erro = "Módulo financeiro indisponível.";
+                _erro = "Não foi possível carregar os dados. Tente novamente.";
         }
         catch { _erro = "Erro ao conectar com o servidor."; }
         finally { _carregando = false; }

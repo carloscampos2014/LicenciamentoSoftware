@@ -358,7 +358,7 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
     // não corrige e-mail; contrato de outro vendedor não
     // aparece nem abre; e-mail inválido é recusado.
     [Fact]
-    public async Task CompraUnicaAvisa_FlagDesligadaNaoEntra_Isolamento()
+    public async Task CompraUnicaAvisa_FlagDesligadaTambemEntra_Isolamento()
     {
         using var conn = Abrir();
         var ligado = SemearVendedor(conn, moduloAtivo: true);
@@ -374,19 +374,21 @@ public class AvisosCobrancaAutomaticosTests : IDisposable
             new { Id = desligado.Cliente });
         var falso = new EmailFalso();
 
+        // Sem controle de flag: o job avisa também o
+        // vendedor com modulo_financeiro_ativo=false.
         var rodada = await RodarJobAsync(
             falso, new DateTime(2025, 3, 11));
-        rodada.Enviados.Should().Be(2);
+        rodada.Enviados.Should().Be(3);
         rodada.Falhas.Should().Be(0);
         Avisos(conn, contratoLigado.Id).Should().ContainSingle();
         Avisos(conn, compraUnica.Id).Should().ContainSingle();
-        Avisos(conn, contratoDesligado.Id).Should().BeEmpty();
+        Avisos(conn, contratoDesligado.Id).Should().ContainSingle();
 
         (await AtualizarAvisosAsync(
                 desligado.Cliente, contratoDesligado.Id,
                 "novo@teste.local", optOut: false))
             .Should().BeOfType<
-                AtualizarAvisosClienteFinalResult.ModuloInativo>();
+                AtualizarAvisosClienteFinalResult.Sucesso>();
         var outro = SemearVendedor(conn, moduloAtivo: true);
         (await AtualizarAvisosAsync(
                 outro.Cliente, contratoLigado.Id,

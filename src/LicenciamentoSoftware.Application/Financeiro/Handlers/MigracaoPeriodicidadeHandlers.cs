@@ -37,8 +37,7 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// quantidade (D6), e entra quando o próximo título é
 /// gerado, pelo botão ou pelo job automático; até lá,
 /// cancelar a pendência desfaz o registro sem tocar
-/// em nada. Com a flag desligada, módulo inativo sem
-/// vazar dado (D7). Leitor consulta a lista; aplicar
+/// em nada. Leitor consulta a lista; aplicar
 /// e cancelar são do OperadorCliente, como alterar
 /// quantidade. Só lado do vendedor: admin da
 /// plataforma intocado.
@@ -67,10 +66,6 @@ public sealed class ListarElegiveisMigracaoHandler
             DateTime? dataReferencia = null,
             CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ListarElegiveisMigracaoResult
-                .ModuloInativo();
-
         var referencia = dataReferencia?.Date
             ?? ReguaInadimplencia.DataReferencia(
                 DateTimeOffset.UtcNow);
@@ -145,8 +140,6 @@ public abstract record ListarElegiveisMigracaoResult
     public sealed record Sucesso(
         IReadOnlyList<ContratoElegivelMigracaoResult> Itens)
         : ListarElegiveisMigracaoResult;
-    public sealed record ModuloInativo
-        : ListarElegiveisMigracaoResult;
 }
 
 /// <summary>
@@ -208,10 +201,6 @@ public sealed class AplicarMigracaoPeriodicidadeHandler
             return new AplicarMigracaoPeriodicidadeResult.Invalido(
                 ["Desconto percentual deve estar entre 0 e 100."]);
         }
-
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new AplicarMigracaoPeriodicidadeResult
-                .ModuloInativo();
 
         var contrato = await _repo.BuscarPorIdAsync(
             idCliente, contratoId, ct);
@@ -352,8 +341,6 @@ public abstract record AplicarMigracaoPeriodicidadeResult
         : AplicarMigracaoPeriodicidadeResult;
     public sealed record NaoEncontrado
         : AplicarMigracaoPeriodicidadeResult;
-    public sealed record ModuloInativo
-        : AplicarMigracaoPeriodicidadeResult;
 }
 
 /// <summary>
@@ -380,10 +367,6 @@ public sealed class CancelarMigracaoPendenteHandler
             Guid idCliente, Guid? idUsuario, Guid contratoId,
             CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new CancelarMigracaoPendenteResult
-                .ModuloInativo();
-
         var contrato = await _repo.BuscarPorIdAsync(
             idCliente, contratoId, ct);
         if (contrato is null)
@@ -446,7 +429,5 @@ public abstract record CancelarMigracaoPendenteResult
     public sealed record Invalido(IReadOnlyList<string> Erros)
         : CancelarMigracaoPendenteResult;
     public sealed record NaoEncontrado
-        : CancelarMigracaoPendenteResult;
-    public sealed record ModuloInativo
         : CancelarMigracaoPendenteResult;
 }

@@ -489,10 +489,10 @@ public class RenegociacaoFinanceiroTests : IDisposable
     }
 
     // Recusas: contrato cancelado, título baixado/renegociado,
-    // junção com período seguinte já gerado, flag desligada,
-    // título de outro vendedor, baixa e estorno no original.
+    // junção com período seguinte já gerado, título de
+    // outro vendedor, baixa e estorno no original.
     [Fact]
-    public async Task Recusas_CanceladoBaixadoJuncaoFlagEOutroVendedor()
+    public async Task Recusas_CanceladoBaixadoJuncaoEOutroVendedor()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -511,11 +511,11 @@ public class RenegociacaoFinanceiroTests : IDisposable
                 new DateTime(2026, 10, 10), Registro))
             .Should().BeOfType<RenegociarTituloResult.Invalido>();
 
-        // Flag desligada e outro vendedor: nada vaza.
+        // Outro vendedor, com ou sem flag: nada vaza.
         (await RenegociarAsync(
                 semFlag.Cliente, titulo.Id, "reagendar",
                 new DateTime(2026, 10, 10), Registro))
-            .Should().BeOfType<RenegociarTituloResult.ModuloInativo>();
+            .Should().BeOfType<RenegociarTituloResult.NaoEncontrado>();
         (await RenegociarAsync(
                 outro.Cliente, titulo.Id, "reagendar",
                 new DateTime(2026, 10, 10), Registro))

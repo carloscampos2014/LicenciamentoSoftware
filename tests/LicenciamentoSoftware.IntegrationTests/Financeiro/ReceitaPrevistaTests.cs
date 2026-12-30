@@ -358,13 +358,12 @@ public class ReceitaPrevistaTests : IDisposable
         janeiro.FaturadoCentavos.Should().Be(0);
     }
 
-    // T5.1.1 (crédito fora, leitura A3; isolamento;
-    // flag) — crédito pendente aparece separado e não
-    // reduz o previsto; painel de um vendedor não vê
-    // contrato nem crédito do outro; flag desligada
-    // responde módulo inativo sem vazar dado.
+    // T5.1.1 (crédito fora, leitura A3; isolamento) —
+    // crédito pendente aparece separado e não reduz o
+    // previsto; painel de um vendedor não vê contrato
+    // nem crédito do outro; flag desligada não bloqueia.
     [Fact]
-    public async Task T511_CreditoForaDoPrevistoIsolamentoEFlagDesligada()
+    public async Task T511_CreditoForaDoPrevistoIsolamentoEFlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn);
@@ -399,6 +398,8 @@ public class ReceitaPrevistaTests : IDisposable
             .Should().Be(99_000);
         painelOutro.CreditoPendenteCentavos.Should().Be(0);
 
+        // Sem controle de flag: painel continua visível
+        // com modulo_financeiro_ativo=false.
         conn.Execute(
             "UPDATE cliente SET modulo_financeiro_ativo = false " +
             "WHERE id = @Id",
@@ -406,7 +407,9 @@ public class ReceitaPrevistaTests : IDisposable
         var resultado = await Handler().HandleAsync(
             vendedor.Cliente, Referencia);
         resultado.Should().BeOfType<
-            ObterReceitaPrevistaResult.ModuloInativo>();
+                ObterReceitaPrevistaResult.Sucesso>()
+            .Which.Receita.CreditoPendenteCentavos
+            .Should().Be(3_000);
     }
 
     private ObterReceitaPrevistaHandler Handler()

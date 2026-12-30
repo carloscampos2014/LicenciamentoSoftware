@@ -23,8 +23,8 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///          cancelado/encerrado, período já gerado à mão nem
 ///          contrato sem primeiro título (escolha D2);
 ///          inadimplente gera mesmo assim; redução pendente é
-///          aplicada igual ao manual; flag do módulo desligada
-///          não entra; falha de um contrato não derruba o lote.
+///          aplicada igual ao manual, inclusive com a flag
+///          desligada; falha de um contrato não derruba o lote.
 ///
 /// Exemplo datado (datas passadas e determinísticas): mensal,
 /// início 01/01/2025, vencimento dia 10, 3 x R$ 90,00 =
@@ -333,12 +333,11 @@ public class GeracaoAutomaticaTituloTests : IDisposable
             new { Id = contrato.Id }).Should().Be(1);
     }
 
-    // F1 × flag do módulo: dentro do módulo não há interruptor
-    // do vendedor, mas vendedor com o módulo desligado não
-    // entra na varredura — e o contrato dele não vaza para a
-    // rodada dos outros.
+    // F1 sem controle de flag: vendedor com
+    // modulo_financeiro_ativo=false entra na varredura
+    // igual aos outros.
     [Fact]
-    public async Task FlagDesligada_NaoGera_OutroVendedorGera()
+    public async Task FlagDesligada_GeraIgual_OutroVendedorTambem()
     {
         using var conn = Abrir();
         var ligado = SemearVendedor(conn, moduloFinanceiroAtivo: true);
@@ -350,15 +349,17 @@ public class GeracaoAutomaticaTituloTests : IDisposable
               WHERE id = @Id",
             new { Id = desligado.Cliente });
 
+        // Sem controle de flag: o job gera também para o
+        // vendedor com modulo_financeiro_ativo=false.
         var rodada = await RodarJobAsync(new DateTime(2025, 1, 31));
-        rodada.TitulosGerados.Should().Be(1);
-        rodada.ContratosVarridos.Should().Be(1);
+        rodada.TitulosGerados.Should().Be(2);
+        rodada.ContratosVarridos.Should().Be(2);
 
         (await TitulosDoContratoAsync(ligado.Cliente, contratoLigado.Id))
             .Should().HaveCount(2);
         conn.QuerySingle<int>(
             "SELECT COUNT(*) FROM titulo WHERE contrato_id = @Id",
-            new { Id = contratoDesligado.Id }).Should().Be(1);
+            new { Id = contratoDesligado.Id }).Should().Be(2);
     }
 
     // Dia de vencimento 31 em mês curto: o vencimento de

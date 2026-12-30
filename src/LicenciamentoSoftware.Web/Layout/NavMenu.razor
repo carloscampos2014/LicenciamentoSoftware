@@ -12,7 +12,7 @@
 
     <!-- Navegação -->
     <ul class="sidebar-nav list-unstyled mb-0">
-        <li class="sidebar-nav-label mt-2">NAVEGAÇÃO</li>
+        <li class="sidebar-nav-label mt-2">ADMINISTRATIVO</li>
 
         <li class="nav-item">
             <NavLink class="nav-link" href="/dashboard" Match="NavLinkMatch.Prefix">
@@ -236,9 +236,9 @@
     private bool _aberta => Aberta;
 
     // A aba FINANCEIRO é padrão, sempre visível (decisão
-    // de 30/12/2026): não depende de chamada de status
-    // nem da flag do módulo, para nunca sumir em silêncio
-    // quando uma chamada falha.
+    // de 30/12/2026): não depende de chamada de status,
+    // para nunca sumir em silêncio quando uma chamada
+    // falha.
 
     private string Iniciais => string.IsNullOrEmpty(NomeUsuario)
         ? "?"

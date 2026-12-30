@@ -1,5 +1,13 @@
 # Spec da Fase 1 — Núcleo Financeiro
 
+> **Supersessão registrada em 30/12/2026:** o controle pela flag
+> `cliente.modulo_financeiro_ativo` foi removido por decisão de
+> Carlos — o financeiro é sempre disponível para toda conta, sem
+> liga/desliga. A coluna permanece no banco, sem uso no código.
+> As afirmações desta spec sobre flag desligada, módulo inativo e
+> D7 como controle de acesso valem só como histórico.
+
+
 **LicenseManager · Módulo Financeiro de Licenças · Spec-Driven Development**
 
 Contrato gera título, baixa manual estende a licença em exatamente um período. É o mínimo usável do módulo — o controle que substitui a planilha, ainda sem automação.

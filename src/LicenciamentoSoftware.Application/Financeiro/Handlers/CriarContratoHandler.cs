@@ -41,10 +41,6 @@ public sealed class CriarContratoHandler
             return new CriarContratoResult.Invalido(
                 validacao.Errors.Select(e => e.ErrorMessage).ToList());
 
-        // Flag desligada: módulo indisponível, sem vazar dado (D7).
-        if (!await _repo.ModuloFinanceiroAtivoAsync(command.IdCliente, ct))
-            return new CriarContratoResult.ModuloInativo();
-
         var licenca = await _repo.BuscarLicencaDoVendedorAsync(
             command.IdCliente, command.LicencaId, ct);
         if (licenca is null)
@@ -224,7 +220,6 @@ public abstract record CriarContratoResult
     private CriarContratoResult() { }
     public sealed record Sucesso(ContratoDetalheResult Contrato) : CriarContratoResult;
     public sealed record Invalido(IReadOnlyList<string> Erros) : CriarContratoResult;
-    public sealed record ModuloInativo : CriarContratoResult;
     public sealed record LicencaNaoEncontrada : CriarContratoResult;
     public sealed record LicencaJaVinculada : CriarContratoResult;
 }

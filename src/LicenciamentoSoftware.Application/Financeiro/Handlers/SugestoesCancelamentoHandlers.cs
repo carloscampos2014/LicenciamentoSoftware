@@ -36,8 +36,7 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// ainda a vencer. Contrato já cancelado ou encerrado
 /// não é sugestão (cancelado já foi decidido; a dívida
 /// dele continua na carteira vencida e na
-/// inadimplência). Com a flag desligada, módulo
-/// inativo sem vazar dado algum (decisão D7). Leitor
+/// inadimplência). Leitor
 /// consulta; cancelar continua sendo do
 /// AdministradorCliente, como na Fase 2. Só lado do
 /// vendedor: admin da plataforma intocado.
@@ -60,10 +59,6 @@ public sealed class ListarSugestoesCancelamentoHandler
             DateTime? dataReferencia = null,
             CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ListarSugestoesCancelamentoResult
-                .ModuloInativo();
-
         var referencia = dataReferencia?.Date
             ?? ReguaInadimplencia.DataReferencia(
                 DateTimeOffset.UtcNow);
@@ -138,7 +133,5 @@ public abstract record ListarSugestoesCancelamentoResult
     private ListarSugestoesCancelamentoResult() { }
     public sealed record Sucesso(
         IReadOnlyList<SugestaoCancelamentoResult> Itens)
-        : ListarSugestoesCancelamentoResult;
-    public sealed record ModuloInativo
         : ListarSugestoesCancelamentoResult;
 }

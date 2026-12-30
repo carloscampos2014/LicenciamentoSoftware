@@ -29,7 +29,7 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///   QR pagável e substituta com Pix novo; falha do
 ///   provedor não bloqueia fatura/PDF e a nova
 ///   tentativa não duplica; sem credencial, fatura
-///   sem Pix; isolamento, flag e ambiente.
+///   sem Pix; isolamento e ambiente.
 ///
 /// Exemplo datado: mensal de 3 x R$ 90,00 =
 /// R$ 270,00, primeiro título vencendo em
@@ -422,10 +422,10 @@ public class CobrancaPixTests : IDisposable
 
     // Job diário cria o que falta e não repete;
     // aviso leva o Pix no corpo e no PDF; isolamento
-    // entre vendedores, flag desligada e ambiente de
+    // entre vendedores e ambiente de
     // produção gravado na cobrança (G7).
     [Fact]
-    public async Task JobEAviso_IsolamentoFlagEAmbiente()
+    public async Task JobEAviso_IsolamentoEFlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -476,22 +476,24 @@ public class CobrancaPixTests : IDisposable
         provedor.CriarChamadas.Should().Be(1);
 
         // Aviso de antes do vencimento anuncia o Pix e
-        // anexa o PDF com QR. O outro vendedor sai da
-        // varredura para o aviso ser só o deste.
+        // anexa o PDF com QR. Sem controle de flag, o
+        // outro vendedor (flag desligada, sem credencial)
+        // também entra na varredura e recebe o aviso dele.
         conn.Execute(
             "UPDATE cliente SET modulo_financeiro_ativo = FALSE WHERE id = @Id",
             new { Id = outro.Cliente });
         var email = new EmailFalso();
         var avisos = await RodarAvisosAsync(
             provedor, email, new DateTime(2025, 1, 5));
-        avisos.Enviados.Should().Be(1);
-        var enviado = email.Enviados.Should().ContainSingle().Subject;
-        enviado.CorpoHtml.Should().Contain(
-            "Pagamento por Pix: o QR Code e o copia e cola " +
-            "estão no PDF anexado");
+        avisos.Enviados.Should().Be(2);
+        email.Enviados.Should().Contain(e =>
+            e.CorpoHtml.Contains(
+                "Pagamento por Pix: o QR Code e o copia e cola " +
+                "estão no PDF anexado",
+                StringComparison.Ordinal));
 
-        // Flag desligada: nada é tentado de novo e a
-        // cobrança existente não vaza para o outro.
+        // Flag desligada depois: job segue idempotente
+        // (cobrança já existe) e o PDF continua acessível.
         conn.Execute(
             "UPDATE cliente SET modulo_financeiro_ativo = FALSE WHERE id = @Id",
             new { Id = vendedor.Cliente });
@@ -501,7 +503,7 @@ public class CobrancaPixTests : IDisposable
         var pdfFlag = await BaixarPdfAsync(
             provedor, vendedor.Cliente, fatura.Id,
             new DateTime(2025, 1, 6, 15, 0, 0, DateTimeKind.Utc));
-        pdfFlag.Should().BeOfType<BaixarFaturaPdfResult.NaoEncontrada>();
+        pdfFlag.Should().BeOfType<BaixarFaturaPdfResult.Sucesso>();
     }
 
     // V027: tabela, unicidades e tipos de trilha da
@@ -560,7 +562,6 @@ public class CobrancaPixTests : IDisposable
         using (var uow = new UnitOfWork(factory))
         {
             var salva = await new SalvarCredencialProvedorHandler(
-                    new ContratoRepository(factory),
                     new CredencialProvedorRepository(factory),
                     _protetor, provedor, uow)
                 .HandleAsync(
@@ -574,7 +575,6 @@ public class CobrancaPixTests : IDisposable
         }
         using var uowTroca = new UnitOfWork(factory);
         var troca = await new TrocarAmbienteProvedorHandler(
-                new ContratoRepository(factory),
                 new CredencialProvedorRepository(factory),
                 uowTroca)
             .HandleAsync(vendedor, null, ambiente);

@@ -10,31 +10,23 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// Estado do provedor Pix do vendedor para a tela
 /// (Fase 4, tarefa 4.2): ambiente ativo e o que está
 /// configurado em cada ambiente, sem nenhum valor de
-/// credencial. Flag desligada responde módulo
-/// inativo, sem vazar dado (D7). A tela e os
+/// credencial. A tela e os
 /// endpoints são só do AdministradorCliente (G3) —
 /// a trava de papel é do controller.
 /// </summary>
 public sealed class ObterProvedorPixHandler
 {
-    private readonly IContratoRepository _contratos;
     private readonly ICredencialProvedorRepository _credenciais;
 
     public ObterProvedorPixHandler(
-        IContratoRepository contratos,
         ICredencialProvedorRepository credenciais)
     {
-        _contratos = contratos;
         _credenciais = credenciais;
     }
 
     public async Task<ObterProvedorPixResult> HandleAsync(
         Guid idCliente, CancellationToken ct = default)
     {
-        if (!await _contratos.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return new ObterProvedorPixResult.ModuloInativo();
-
         var status = await _credenciais.ObterStatusAsync(
             idCliente, ct);
         return new ObterProvedorPixResult.Sucesso(status);
@@ -46,7 +38,6 @@ public abstract record ObterProvedorPixResult
     private ObterProvedorPixResult() { }
     public sealed record Sucesso(ProvedorPixStatusResult Status)
         : ObterProvedorPixResult;
-    public sealed record ModuloInativo : ObterProvedorPixResult;
 }
 
 /// <summary>
@@ -65,20 +56,17 @@ public sealed class SalvarCredencialProvedorHandler
 {
     public const int ValorTamanhoMaximo = 512;
 
-    private readonly IContratoRepository _contratos;
     private readonly ICredencialProvedorRepository _credenciais;
     private readonly IProtetorCredencialProvedor _protetor;
     private readonly IProvedorPix _provedor;
     private readonly IUnitOfWork _uow;
 
     public SalvarCredencialProvedorHandler(
-        IContratoRepository contratos,
         ICredencialProvedorRepository credenciais,
         IProtetorCredencialProvedor protetor,
         IProvedorPix provedor,
         IUnitOfWork uow)
     {
-        _contratos = contratos;
         _credenciais = credenciais;
         _protetor = protetor;
         _provedor = provedor;
@@ -98,11 +86,6 @@ public sealed class SalvarCredencialProvedorHandler
         if (erros.Count > 0)
             return new SalvarCredencialProvedorResult
                 .Invalido(erros);
-
-        if (!await _contratos.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return new SalvarCredencialProvedorResult
-                .ModuloInativo();
 
         // Teste de conexão ao salvar (G3), com o valor
         // em claro só em memória, antes de gravar.
@@ -205,8 +188,6 @@ public abstract record SalvarCredencialProvedorResult
         : SalvarCredencialProvedorResult;
     public sealed record Invalido(IReadOnlyList<string> Erros)
         : SalvarCredencialProvedorResult;
-    public sealed record ModuloInativo
-        : SalvarCredencialProvedorResult;
 }
 
 /// <summary>
@@ -218,16 +199,13 @@ public abstract record SalvarCredencialProvedorResult
 /// </summary>
 public sealed class RemoverCredencialProvedorHandler
 {
-    private readonly IContratoRepository _contratos;
     private readonly ICredencialProvedorRepository _credenciais;
     private readonly IUnitOfWork _uow;
 
     public RemoverCredencialProvedorHandler(
-        IContratoRepository contratos,
         ICredencialProvedorRepository credenciais,
         IUnitOfWork uow)
     {
-        _contratos = contratos;
         _credenciais = credenciais;
         _uow = uow;
     }
@@ -238,11 +216,6 @@ public sealed class RemoverCredencialProvedorHandler
             AmbienteProvedor ambiente,
             CancellationToken ct = default)
     {
-        if (!await _contratos.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return new RemoverCredencialProvedorResult
-                .NaoEncontrada();
-
         await _uow.BeginAsync(cancellationToken: ct);
         try
         {
@@ -307,20 +280,17 @@ public abstract record RemoverCredencialProvedorResult
 /// </summary>
 public sealed class TestarCredencialProvedorHandler
 {
-    private readonly IContratoRepository _contratos;
     private readonly ICredencialProvedorRepository _credenciais;
     private readonly IProtetorCredencialProvedor _protetor;
     private readonly IProvedorPix _provedor;
     private readonly IUnitOfWork _uow;
 
     public TestarCredencialProvedorHandler(
-        IContratoRepository contratos,
         ICredencialProvedorRepository credenciais,
         IProtetorCredencialProvedor protetor,
         IProvedorPix provedor,
         IUnitOfWork uow)
     {
-        _contratos = contratos;
         _credenciais = credenciais;
         _protetor = protetor;
         _provedor = provedor;
@@ -333,11 +303,6 @@ public sealed class TestarCredencialProvedorHandler
             AmbienteProvedor ambiente,
             CancellationToken ct = default)
     {
-        if (!await _contratos.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return new TestarCredencialProvedorResult
-                .NaoEncontrada();
-
         var linha = await _credenciais.BuscarAsync(
             idCliente, ambiente, ct);
         if (linha is null)
@@ -437,16 +402,13 @@ public abstract record TestarCredencialProvedorResult
 /// </summary>
 public sealed class TrocarAmbienteProvedorHandler
 {
-    private readonly IContratoRepository _contratos;
     private readonly ICredencialProvedorRepository _credenciais;
     private readonly IUnitOfWork _uow;
 
     public TrocarAmbienteProvedorHandler(
-        IContratoRepository contratos,
         ICredencialProvedorRepository credenciais,
         IUnitOfWork uow)
     {
-        _contratos = contratos;
         _credenciais = credenciais;
         _uow = uow;
     }
@@ -457,11 +419,6 @@ public sealed class TrocarAmbienteProvedorHandler
             AmbienteProvedor ambiente,
             CancellationToken ct = default)
     {
-        if (!await _contratos.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return new TrocarAmbienteProvedorResult
-                .ModuloInativo();
-
         var status = await _credenciais.ObterStatusAsync(
             idCliente, ct);
         var textoAmbiente =
@@ -541,7 +498,5 @@ public abstract record TrocarAmbienteProvedorResult
     public sealed record Sucesso(ProvedorPixStatusResult Status)
         : TrocarAmbienteProvedorResult;
     public sealed record Invalido(IReadOnlyList<string> Erros)
-        : TrocarAmbienteProvedorResult;
-    public sealed record ModuloInativo
         : TrocarAmbienteProvedorResult;
 }
