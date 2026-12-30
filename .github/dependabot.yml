@@ -15,6 +15,15 @@ updates:
       - "nuget"
     commit-message:
       prefix: "chore(deps)"
+    # Bump major nao entra automatico (decisao de
+    # 28/12/2026): pacote da linha seguinte num app
+    # .NET 10 so cria desencontro de versao. Migracao
+    # de major (ex.: .NET 11) e projeto proprio, com
+    # TFM, SDK e pacotes juntos.
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
     groups:
       # Agrupar patches e minor de pacotes de teste juntos
       test-dependencies:
@@ -50,3 +59,7 @@ updates:
       - "github-actions"
     commit-message:
       prefix: "chore(actions)"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
