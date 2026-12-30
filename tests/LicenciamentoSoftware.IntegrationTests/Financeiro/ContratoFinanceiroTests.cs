@@ -21,7 +21,8 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///   T1.3.2 gerar duas vezes não duplica; cancelado não gera;
 ///   T1.3.3 compra única: um título ou um por parcela, provisória;
 ///   T1.3.4 situação exibida a_vencer/vencido sem gravar status;
-///   flag desligada: módulo inativo, nada gravado (D7).
+///   conta com modulo_financeiro_ativo=false cria e lista
+///          contrato normalmente (flag sem uso, sempre disponível).
 ///
 /// Pré-requisito: PostgreSQL acessível via variável de ambiente
 ///   ConnectionStrings__DefaultConnection (mesmo padrão dos demais
@@ -187,8 +188,11 @@ public class ContratoFinanceiroTests : IDisposable
             .Should().BeOfType<CriarContratoResult.LicencaNaoEncontrada>();
     }
 
+    // Teste-chave: a coluna modulo_financeiro_ativo continua
+    // no banco, mas não manda mais — conta antiga com false
+    // cria e lista contrato como qualquer outra.
     [Fact]
-    public async Task FlagDesligada_ModuloInativoENadaGravado()
+    public async Task ContaComFlagDesligada_CriaEListaContratoComSucesso()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloFinanceiroAtivo: false);
@@ -197,10 +201,21 @@ public class ContratoFinanceiroTests : IDisposable
         var resultado = await CriarContratoAsync(Comando(
             vendedor.Cliente, licenca, "assinatura", "mensal"));
 
-        resultado.Should().BeOfType<CriarContratoResult.ModuloInativo>();
+        var contrato = resultado.Should()
+            .BeOfType<CriarContratoResult.Sucesso>().Subject.Contrato;
         conn.QuerySingle<int>(
             "SELECT COUNT(*) FROM contrato WHERE id_cliente = @Id",
-            new { Id = vendedor.Cliente }).Should().Be(0);
+            new { Id = vendedor.Cliente }).Should().Be(1);
+
+        var lista = await new ListarContratosHandler(
+                new ContratoRepository(new DbConnectionFactory(_connectionString)))
+            .HandleAsync(new Application.Financeiro.Queries.ListarContratosQuery
+            {
+                IdCliente = vendedor.Cliente,
+            });
+        lista.Should().BeOfType<ListarContratosResult.Sucesso>()
+            .Subject.Pagina.Itens.Should().ContainSingle()
+            .Which.Id.Should().Be(contrato.Id);
     }
 
 

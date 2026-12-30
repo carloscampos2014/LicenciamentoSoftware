@@ -90,19 +90,15 @@ public static class AcoesConciliacao
 
 /// <summary>
 /// Lista da fila de conciliação (tarefa 4.7): Leitor
-/// consulta, módulo desligado responde como
-/// indisponível sem vazar dado (D7).
+/// consulta.
 /// </summary>
 public sealed class ListarConciliacaoHandler
 {
-    private readonly IContratoRepository _repo;
     private readonly IFilaConciliacaoRepository _fila;
 
     public ListarConciliacaoHandler(
-        IContratoRepository repo,
         IFilaConciliacaoRepository fila)
     {
-        _repo = repo;
         _fila = fila;
     }
 
@@ -110,10 +106,6 @@ public sealed class ListarConciliacaoHandler
         Guid idCliente, string? estado,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return new ListarConciliacaoResult.ModuloInativo();
-
         var filtro = estado switch
         {
             "resolvida" => "resolvida",
@@ -132,8 +124,6 @@ public abstract record ListarConciliacaoResult
     private ListarConciliacaoResult() { }
     public sealed record Sucesso(
         IReadOnlyList<ItemFilaConciliacaoResult> Itens)
-        : ListarConciliacaoResult;
-    public sealed record ModuloInativo
         : ListarConciliacaoResult;
 }
 
@@ -197,11 +187,6 @@ public sealed class ResolverConciliacaoHandler
             return Invalido(
                 "Escolha o título certo para vincular " +
                 "o pagamento.");
-
-        if (!await _repo.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return new ResolverConciliacaoResult
-                .ModuloInativo();
 
         var item = await _fila.BuscarAsync(
             idCliente, itemId, ct);
@@ -620,8 +605,6 @@ public abstract record ResolverConciliacaoResult
         IReadOnlyList<string> Erros)
         : ResolverConciliacaoResult;
     public sealed record NaoEncontrado
-        : ResolverConciliacaoResult;
-    public sealed record ModuloInativo
         : ResolverConciliacaoResult;
 }
 

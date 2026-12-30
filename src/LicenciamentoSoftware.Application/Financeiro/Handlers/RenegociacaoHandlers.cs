@@ -83,9 +83,6 @@ public sealed class RenegociarTituloHandler
                 "Vencimento do acordo não pode ser anterior a hoje: " +
                 "acordo nascendo vencido não devolve o estágio normal.");
 
-        if (!await _repo.ModuloFinanceiroAtivoAsync(command.IdCliente, ct))
-            return new RenegociarTituloResult.ModuloInativo();
-
         var titulo = await _repo.BuscarTituloDoVendedorAsync(
             command.IdCliente, command.TituloId, ct);
         if (titulo is null)
@@ -577,5 +574,4 @@ public abstract record RenegociarTituloResult
     public sealed record Invalido(IReadOnlyList<string> Erros)
         : RenegociarTituloResult;
     public sealed record NaoEncontrado : RenegociarTituloResult;
-    public sealed record ModuloInativo : RenegociarTituloResult;
 }

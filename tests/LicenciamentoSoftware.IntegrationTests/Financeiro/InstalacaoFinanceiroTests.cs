@@ -200,12 +200,12 @@ public class InstalacaoFinanceiroTests : IDisposable
             .Which.Resultado.QuantidadePendente.Should().Be(2);
     }
 
-    // Flag desligada e licença sem contrato: instalação nova
-    // registra como antes do módulo, sem vazar estágio —
-    // mesmo com outro contrato vencido no mesmo banco
-    // (isolamento).
+    // Licença sem contrato: instalação nova registra como
+    // antes do módulo, sem vazar estágio — mesmo com outro
+    // contrato vencido no mesmo banco (isolamento). Com
+    // contrato e flag desligada, a régua vale igual.
     [Fact]
-    public async Task T24_FlagDesligadaESemContrato_RegistraComoHoje()
+    public async Task T24_SemContratoRegistraComoHoje_FlagDesligadaNaoEscondeRegua()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn);
@@ -224,9 +224,12 @@ public class InstalacaoFinanceiroTests : IDisposable
         conn.Execute(
             "UPDATE cliente SET modulo_financeiro_ativo = FALSE WHERE id = @Id",
             new { Id = vendedor.Cliente });
-        var novaFlagDesligada = await RegistrarAsync(
-            comContrato, "MAQ-Y", Inicio.AddDays(10));
-        novaFlagDesligada.Financeiro.Should().BeNull();
+        var novaFlagDesligada = (await ValidarAsync(
+                comContrato, "MAQ-Y", Inicio.AddDays(10)))
+            .Should().BeOfType<
+                ValidarInstalacaoResult.InstalacaoNovaRecusadaFinanceiro>()
+            .Subject;
+        novaFlagDesligada.Financeiro.Estagio.Should().Be(2);
     }
 
     // Job da tarefa 5.4 (H2): aviso de tolerância já

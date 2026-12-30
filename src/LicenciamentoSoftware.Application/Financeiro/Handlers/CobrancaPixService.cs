@@ -216,8 +216,8 @@ public sealed class CobrancaPixService
     /// referência, repetível sem duplicar: concluída
     /// devolve como está; pendente sem QR tenta de
     /// novo; título vencido/fechado sincroniza para
-    /// expirada/cancelada; sem credencial ativa ou
-    /// módulo desligado, nada é tentado. Nunca lança
+    /// expirada/cancelada; sem credencial ativa, nada
+    /// é tentado. Nunca lança
     /// por falha do provedor (G2) — a falha volta na
     /// linha, registrada.
     /// </summary>
@@ -230,10 +230,6 @@ public sealed class CobrancaPixService
         var referencia = dataReferencia.Date;
         var existente = await _cobrancas
             .BuscarPorFaturaAsync(idCliente, fatura.Id, ct);
-
-        if (!await _contratos.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return existente;
 
         // Título fechado, fatura paga/cancelada/
         // renegociada (contrato cancelado fecha a

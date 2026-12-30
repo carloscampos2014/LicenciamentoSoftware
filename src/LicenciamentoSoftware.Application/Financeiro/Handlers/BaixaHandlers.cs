@@ -221,9 +221,6 @@ public sealed class RegistrarBaixaHandler
             return new RegistrarBaixaResult.Invalido(
                 validacao.Errors.Select(e => e.ErrorMessage).ToList());
 
-        if (!await _repo.ModuloFinanceiroAtivoAsync(command.IdCliente, ct))
-            return new RegistrarBaixaResult.ModuloInativo();
-
         var titulo = await _repo.BuscarTituloDoVendedorAsync(
             command.IdCliente, command.TituloId, ct);
         if (titulo is null)
@@ -384,7 +381,6 @@ public abstract record RegistrarBaixaResult
     public sealed record Invalido(IReadOnlyList<string> Erros)
         : RegistrarBaixaResult;
     public sealed record NaoEncontrado : RegistrarBaixaResult;
-    public sealed record ModuloInativo : RegistrarBaixaResult;
 }
 
 /// <summary>
@@ -417,9 +413,6 @@ public sealed class EstornarBaixaHandler
         if (!validacao.IsValid)
             return new EstornarBaixaResult.Invalido(
                 validacao.Errors.Select(e => e.ErrorMessage).ToList());
-
-        if (!await _repo.ModuloFinanceiroAtivoAsync(command.IdCliente, ct))
-            return new EstornarBaixaResult.ModuloInativo();
 
         var baixa = await _repo.BuscarBaixaDoVendedorAsync(
             command.IdCliente, command.BaixaId, ct);
@@ -534,7 +527,6 @@ public abstract record EstornarBaixaResult
     public sealed record Invalido(IReadOnlyList<string> Erros)
         : EstornarBaixaResult;
     public sealed record NaoEncontrado : EstornarBaixaResult;
-    public sealed record ModuloInativo : EstornarBaixaResult;
 }
 
 /// <summary>Histórico de baixas/estornos de um título (1.4).</summary>
@@ -547,9 +539,6 @@ public sealed class ListarBaixasTituloHandler
     public async Task<ListarBaixasTituloResult> HandleAsync(
         Guid idCliente, Guid tituloId, CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ListarBaixasTituloResult.ModuloInativo();
-
         var titulo = await _repo.BuscarTituloDoVendedorAsync(
             idCliente, tituloId, ct);
         if (titulo is null)
@@ -567,5 +556,4 @@ public abstract record ListarBaixasTituloResult
     public sealed record Sucesso(IReadOnlyList<BaixaResult> Baixas)
         : ListarBaixasTituloResult;
     public sealed record NaoEncontrado : ListarBaixasTituloResult;
-    public sealed record ModuloInativo : ListarBaixasTituloResult;
 }

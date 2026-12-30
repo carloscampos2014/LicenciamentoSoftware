@@ -14,8 +14,9 @@ namespace LicenciamentoSoftware.Application.Tests.Licenca;
 /// e 2.4, decisão E6): mesmos campos aditivos do login —
 /// estágios 0 a 3 autorizam quem já está registrado, com
 /// aviso; 422 em suspenso (4) e cancelado (5); sem contrato
-/// ou com a flag desligada o resultado é idêntico ao
-/// anterior ao módulo (T2.3.1 a T2.3.3). Do estágio 2 em
+/// o resultado é idêntico ao anterior ao módulo
+/// (T2.3.1 a T2.3.3) e com contrato a régua vale sempre,
+/// sem controle de flag. Do estágio 2 em
 /// diante, instalação nova é recusada com motivo financeiro
 /// (T2.4.1), mas a troca de máquina — liberar a antiga e
 /// registrar a nova, decisão 0.3/B1 — continua permitida.
@@ -41,14 +42,13 @@ public class ValidarInstalacaoFinanceiroTests
             Substitute.For<Microsoft.Extensions.Logging.ILogger<
                 ValidarInstalacaoHandler>>());
 
-    private void Semear(bool flagAtiva, int diasAtraso)
+    private void Semear(int diasAtraso)
     {
         _validacaoRepo.BuscarParaValidacaoAsync(
                 IdLicenca, Arg.Any<CancellationToken>())
             .Returns(new LicencaValidacaoInfo(
                 IdLicenca, Guid.NewGuid(), true, TipoInstalacao,
                 null, null, null, null, null, 3,
-                ModuloFinanceiroAtivo: flagAtiva,
                 LicencaSuspensaFinanceiro: diasAtraso >= 15));
         _clock.UtcNow.Returns(
             Vencimento.AddDays(diasAtraso).AddHours(15));
@@ -74,7 +74,7 @@ public class ValidarInstalacaoFinanceiroTests
     [Fact]
     public async Task Handle_Tolerancia_AutorizaComAviso()
     {
-        Semear(flagAtiva: true, diasAtraso: 3);
+        Semear(diasAtraso: 3);
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-01"));
@@ -91,7 +91,7 @@ public class ValidarInstalacaoFinanceiroTests
     [Fact]
     public async Task Handle_Suspenso_RetornaMensagemPadrao()
     {
-        Semear(flagAtiva: true, diasAtraso: 15);
+        Semear(diasAtraso: 15);
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-01"));
@@ -102,27 +102,28 @@ public class ValidarInstalacaoFinanceiroTests
         suspensa.Financeiro.Mensagem.Should().Be("Licença suspensa.");
     }
 
-    // T2.3.3 — flag desligada: autoriza sem campo financeiro
-    // e sem consultar a régua.
+    // Sem controle de flag: com contrato vencido além da
+    // suspensão, a régua é consultada e a registrada recebe
+    // suspensa, como qualquer conta.
     [Fact]
-    public async Task Handle_FlagDesligada_SemFinanceiro()
+    public async Task Handle_VencidoAlemDaSuspensao_RetornaSuspensa()
     {
-        Semear(flagAtiva: false, diasAtraso: 90);
+        Semear(diasAtraso: 90);
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-01"));
 
-        var sucesso = resultado.Should()
-            .BeOfType<ValidarInstalacaoResult.Sucesso>().Subject;
-        sucesso.Financeiro.Should().BeNull();
-        await _validacaoRepo.DidNotReceive().BuscarReguaFinanceiraAsync(
+        var suspensa = resultado.Should()
+            .BeOfType<ValidarInstalacaoResult.LicencaSuspensa>().Subject;
+        suspensa.Financeiro!.Estagio.Should().Be(4);
+        await _validacaoRepo.Received(1).BuscarReguaFinanceiraAsync(
             Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     private void SemearMaquinaNova(
-        bool flagAtiva, int diasAtraso, bool trocaDisponivel = false)
+        int diasAtraso, bool trocaDisponivel = false)
     {
-        Semear(flagAtiva, diasAtraso);
+        Semear(diasAtraso);
         _instalacaoRepo.BuscarRegistradaAtivaAsync(
                 IdLicenca, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((InstalacaoRegistradaResult?)null);
@@ -140,7 +141,7 @@ public class ValidarInstalacaoFinanceiroTests
     [Fact]
     public async Task Handle_NovaEmTolerancia_RecusadaFinanceiro()
     {
-        SemearMaquinaNova(flagAtiva: true, diasAtraso: 3);
+        SemearMaquinaNova(diasAtraso: 3);
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
@@ -161,7 +162,7 @@ public class ValidarInstalacaoFinanceiroTests
     [Fact]
     public async Task Handle_Restrito_NovaRecusadaRegistradaValida()
     {
-        SemearMaquinaNova(flagAtiva: true, diasAtraso: 10);
+        SemearMaquinaNova(diasAtraso: 10);
 
         var nova = await CriarHandler().HandleAsync(
             new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
@@ -169,7 +170,7 @@ public class ValidarInstalacaoFinanceiroTests
                 ValidarInstalacaoResult.InstalacaoNovaRecusadaFinanceiro>()
             .Which.Financeiro.Estagio.Should().Be(3);
 
-        Semear(flagAtiva: true, diasAtraso: 10);
+        Semear(diasAtraso: 10);
         var registrada = await CriarHandler().HandleAsync(
             new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-01"));
         registrada.Should()
@@ -182,7 +183,7 @@ public class ValidarInstalacaoFinanceiroTests
     [Fact]
     public async Task Handle_NovaEmVencido_Registra()
     {
-        SemearMaquinaNova(flagAtiva: true, diasAtraso: 1);
+        SemearMaquinaNova(diasAtraso: 1);
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
@@ -201,7 +202,7 @@ public class ValidarInstalacaoFinanceiroTests
     public async Task Handle_TrocaDeMaquinaEmTolerancia_Permitida()
     {
         SemearMaquinaNova(
-            flagAtiva: true, diasAtraso: 3, trocaDisponivel: true);
+            diasAtraso: 3, trocaDisponivel: true);
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
@@ -215,19 +216,22 @@ public class ValidarInstalacaoFinanceiroTests
             Arg.Any<CancellationToken>());
     }
 
-    // T2.3.3 — flag desligada: instalação nova registra como
-    // antes do módulo, sem campo financeiro, mesmo com o
-    // título vencido além do cancelamento.
+    // Sem controle de flag: instalação nova com o título
+    // vencido além do cancelamento recebe suspensa, sem
+    // registrar — a régua vale para qualquer conta.
     [Fact]
-    public async Task Handle_NovaFlagDesligada_RegistraSemFinanceiro()
+    public async Task Handle_NovaVencidaAlemDoCancelamento_RetornaSuspensa()
     {
-        SemearMaquinaNova(flagAtiva: false, diasAtraso: 90);
+        SemearMaquinaNova(diasAtraso: 90);
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarInstalacaoCommand(IdLicenca, "MAQUINA-NOVA"));
 
-        var sucesso = resultado.Should()
-            .BeOfType<ValidarInstalacaoResult.Sucesso>().Subject;
-        sucesso.Financeiro.Should().BeNull();
+        var suspensa = resultado.Should()
+            .BeOfType<ValidarInstalacaoResult.LicencaSuspensa>().Subject;
+        suspensa.Financeiro!.Estagio.Should().Be(4);
+        await _instalacaoRepo.DidNotReceive().InserirRegistradaAsync(
+            Arg.Any<Domain.Entities.LicencaInstalacaoRegistrada>(),
+            Arg.Any<CancellationToken>());
     }
 }

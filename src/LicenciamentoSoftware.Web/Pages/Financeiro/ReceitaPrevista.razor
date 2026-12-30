@@ -122,7 +122,7 @@ else if (_receita is not null)
         {
             _receita = await Service.ReceitaPrevistaAsync();
             if (_receita is null)
-                _erro = "Módulo financeiro indisponível.";
+                _erro = "Não foi possível carregar os dados. Tente novamente.";
         }
         catch { _erro = "Erro ao conectar com o servidor."; }
         finally { _carregando = false; }

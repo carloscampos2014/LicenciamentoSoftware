@@ -25,9 +25,8 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// atuais e os seguintes já na periodicidade e no
 /// preço novos; aplicada, os meses antes da virada
 /// projetam nos termos do ciclo anterior — a projeção
-/// nunca reescreve o mês do título já gerado. Com a
-/// flag desligada, módulo inativo sem vazar dado
-/// (decisão D7). Leitor consulta.
+/// nunca reescreve o mês do título já gerado. Leitor
+/// consulta.
 /// </summary>
 public sealed class ObterReceitaPrevistaHandler
 {
@@ -49,9 +48,6 @@ public sealed class ObterReceitaPrevistaHandler
         DateTime? referencia = null,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ObterReceitaPrevistaResult.ModuloInativo();
-
         // "Hoje" em America/Sao_Paulo (decisão E7), como
         // na régua; a referência explícita existe para
         // teste determinístico e nunca vem da tela.
@@ -310,5 +306,4 @@ public abstract record ObterReceitaPrevistaResult
     private ObterReceitaPrevistaResult() { }
     public sealed record Sucesso(ReceitaPrevistaResult Receita)
         : ObterReceitaPrevistaResult;
-    public sealed record ModuloInativo : ObterReceitaPrevistaResult;
 }

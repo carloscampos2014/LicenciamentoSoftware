@@ -10,12 +10,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace LicenciamentoSoftware.Api.Controllers;
 
 /// <summary>
-/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1 a 1.6).
-/// Todos os endpoints atrás da flag por vendedor: flag desligada,
-/// o módulo responde como indisponível (404), sem vazar dado
-/// financeiro (decisão D7). Papéis: Leitor consulta, OperadorCliente
-/// cadastra contrato, gera título, dá baixa e altera quantidade;
-/// estorno é só do
+/// Módulo financeiro do vendedor (Fase 1, tarefas 1.1 a 1.6),
+/// disponível para toda conta. Papéis (decisão D7): Leitor
+/// consulta, OperadorCliente cadastra contrato, gera título,
+/// dá baixa e altera quantidade; estorno é só do
 /// AdministradorCliente. Inadimplência (tarefa 2.6): Leitor
 /// lista, OperadorCliente confirma restrito/suspenso,
 /// cancelamento e reversão são só do AdministradorCliente.
@@ -220,12 +218,12 @@ public sealed class FinanceiroController : ControllerBase
         _currentUser    = currentUser;
     }
 
-    /// <summary>Flag do módulo + sugestões de régua para o cadastro.</summary>
+    /// <summary>Sugestões de régua para o cadastro de contrato.</summary>
     [HttpGet("status")]
     [Authorize(Policy = "Leitor")]
     public async Task<IActionResult> Status(CancellationToken ct)
     {
-        var resultado = await _statusHandler.HandleAsync(_currentUser.IdCliente, ct);
+        var resultado = await _statusHandler.HandleAsync(ct);
         return Ok(resultado);
     }
 
@@ -320,7 +318,7 @@ public sealed class FinanceiroController : ControllerBase
             CriarContratoResult.LicencaJaVinculada =>
                 Conflict(new { Erro = "Licença já possui contrato vinculado. Um contrato por licença, para sempre." }),
             CriarContratoResult.LicencaNaoEncontrada => NotFound(),
-            _ => NotFound(), // ModuloInativo: indisponível, sem vazar dado
+            _ => NotFound(),
         };
     }
 
@@ -340,8 +338,8 @@ public sealed class FinanceiroController : ControllerBase
     /// <summary>
     /// Régua de inadimplência do contrato (tarefa 2.1): estágio
     /// 0 a 5 calculado na leitura dos títulos abertos e dos
-    /// prazos vigentes, com próximo marco. Flag desligada ou
-    /// contrato de outro vendedor: 404, sem vazar dado.
+    /// prazos vigentes, com próximo marco. Contrato de
+    /// outro vendedor: 404, sem vazar dado.
     /// </summary>
     [HttpGet("contratos/{id:guid}/regua")]
     [Authorize(Policy = "Leitor")]
@@ -360,8 +358,7 @@ public sealed class FinanceiroController : ControllerBase
     /// Lista de inadimplência do vendedor (tarefa 2.6):
     /// contratos em estágio calculado maior ou igual a 1, do
     /// mais grave ao mais leve, com calculado/aplicado, devido
-    /// com encargos e aguardando confirmação. Flag desligada:
-    /// 404, sem vazar dado.
+    /// com encargos e aguardando confirmação.
     /// </summary>
     [HttpGet("inadimplencia")]
     [Authorize(Policy = "Leitor")]
@@ -385,8 +382,7 @@ public sealed class FinanceiroController : ControllerBase
     /// humana — nenhum job cancela contrato. Cancelar
     /// segue pelo endpoint de confirmação de estágio,
     /// com clique e motivo do AdministradorCliente.
-    /// Leitor consulta (D7); flag desligada: 404, sem
-    /// vazar dado.
+    /// Leitor consulta (D7).
     /// </summary>
     [HttpGet("sugestoes-cancelamento")]
     [Authorize(Policy = "Leitor")]
@@ -399,7 +395,7 @@ public sealed class FinanceiroController : ControllerBase
         {
             ListarSugestoesCancelamentoResult.Sucesso s =>
                 Ok(s.Itens),
-            _ => NotFound(), // ModuloInativo, sem vazar dado
+            _ => NotFound(),
         };
     }
 
@@ -412,8 +408,7 @@ public sealed class FinanceiroController : ControllerBase
     /// incluirInelegiveis mostra também quem não é
     /// elegível, com os motivos, para o vendedor
     /// incluir ou excluir contratos da seleção antes
-    /// de aplicar. Leitor consulta (D7); flag
-    /// desligada: 404, sem vazar dado. A plataforma
+    /// de aplicar. Leitor consulta (D7). A plataforma
     /// não envia campanha — quem comunica a oferta é
     /// o vendedor.
     /// </summary>
@@ -431,7 +426,7 @@ public sealed class FinanceiroController : ControllerBase
         {
             ListarElegiveisMigracaoResult.Sucesso s =>
                 Ok(s.Itens),
-            _ => NotFound(), // ModuloInativo, sem vazar dado
+            _ => NotFound(),
         };
     }
 
@@ -443,8 +438,8 @@ public sealed class FinanceiroController : ControllerBase
     /// próprio contrato, com trilha (A6). Vale só do
     /// período seguinte: título já gerado não muda e a
     /// troca entra quando o próximo título é gerado.
-    /// OperadorCliente, como alterar quantidade; flag
-    /// desligada ou contrato de outro vendedor: 404.
+    /// OperadorCliente, como alterar quantidade;
+    /// contrato de outro vendedor: 404.
     /// </summary>
     [HttpPost("contratos/{id:guid}/migracao-periodicidade")]
     [Authorize(Policy = "OperadorCliente")]
@@ -473,8 +468,8 @@ public sealed class FinanceiroController : ControllerBase
     /// Cancela a troca de periodicidade ainda pendente
     /// (tarefa 5.6): antes do próximo título nascer,
     /// desfaz o registro sem tocar no contrato
-    /// vigente. OperadorCliente; flag desligada ou
-    /// contrato de outro vendedor: 404.
+    /// vigente. OperadorCliente; contrato de outro
+    /// vendedor: 404.
     /// </summary>
     [HttpPost(
         "contratos/{id:guid}/migracao-periodicidade/cancelar-pendente")]
@@ -574,7 +569,7 @@ public sealed class FinanceiroController : ControllerBase
                 UnprocessableEntity(new { Erros = i.Erros }),
             GerarProximoTituloResult.JaGerado =>
                 Conflict(new { Erro = "Título deste período já foi gerado." }),
-            _ => NotFound(), // NaoEncontrado ou ModuloInativo, sem vazar
+            _ => NotFound(), // NaoEncontrado: 404, sem vazar dado
         };
     }
 
@@ -651,7 +646,7 @@ public sealed class FinanceiroController : ControllerBase
             RegistrarBaixaResult.Sucesso s => Ok(s.Resultado),
             RegistrarBaixaResult.Invalido i =>
                 UnprocessableEntity(new { Erros = i.Erros }),
-            _ => NotFound(), // NaoEncontrado ou ModuloInativo, sem vazar
+            _ => NotFound(), // NaoEncontrado: 404, sem vazar dado
         };
     }
 
@@ -662,7 +657,7 @@ public sealed class FinanceiroController : ControllerBase
     /// fica renegociado, o estágio volta ao normal no registro
     /// e a vigência só anda na quitação do acordo. Encargos
     /// incorporados por padrão, perdão com motivo na trilha.
-    /// Flag desligada ou título de outro vendedor: 404.
+    /// Título de outro vendedor: 404.
     /// </summary>
     [HttpPost("titulos/{id:guid}/renegociar")]
     [Authorize(Policy = "OperadorCliente")]
@@ -682,7 +677,7 @@ public sealed class FinanceiroController : ControllerBase
             RenegociarTituloResult.Sucesso s => Ok(s.Resultado),
             RenegociarTituloResult.Invalido i =>
                 UnprocessableEntity(new { Erros = i.Erros }),
-            _ => NotFound(), // NaoEncontrado ou ModuloInativo, sem vazar
+            _ => NotFound(), // NaoEncontrado: 404, sem vazar dado
         };
     }
 
@@ -749,7 +744,7 @@ public sealed class FinanceiroController : ControllerBase
                 UnprocessableEntity(new { Erros = i.Erros }),
             AlterarQuantidadeResult.Conflito =>
                 Conflict(new { Erro = "Título de ampliação já gerado para este período." }),
-            _ => NotFound(), // NaoEncontrado ou ModuloInativo, sem vazar
+            _ => NotFound(), // NaoEncontrado: 404, sem vazar dado
         };
     }
 
@@ -767,7 +762,7 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             ObterResumoResult.Sucesso s => Ok(s.Resumo),
-            _ => NotFound(), // ModuloInativo, sem vazar dado
+            _ => NotFound(),
         };
     }
 
@@ -780,8 +775,7 @@ public sealed class FinanceiroController : ControllerBase
     /// separadas, quebrado por periodicidade e tipo de
     /// contagem (assentos/instalações). Crédito
     /// pendente vai separado, fora do previsto (A3).
-    /// Leitor consulta (D7); flag desligada: 404, sem
-    /// vazar dado.
+    /// Leitor consulta (D7).
     /// </summary>
     [HttpGet("receita-prevista")]
     [Authorize(Policy = "Leitor")]
@@ -793,7 +787,7 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             ObterReceitaPrevistaResult.Sucesso s => Ok(s.Receita),
-            _ => NotFound(), // ModuloInativo, sem vazar dado
+            _ => NotFound(),
         };
     }
 
@@ -807,8 +801,7 @@ public sealed class FinanceiroController : ControllerBase
     /// com saldo, dias e estágio. O total das faixas é o
     /// total vencido do Resumo da Fase 1, da mesma fonte;
     /// multa/juros abertos vão separados. Leitor
-    /// consulta (D7); flag desligada: 404, sem vazar
-    /// dado.
+    /// consulta (D7).
     /// </summary>
     [HttpGet("carteira-vencida")]
     [Authorize(Policy = "Leitor")]
@@ -820,7 +813,7 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             ObterCarteiraVencidaResult.Sucesso s => Ok(s.Carteira),
-            _ => NotFound(), // ModuloInativo, sem vazar dado
+            _ => NotFound(),
         };
     }
 
@@ -834,7 +827,7 @@ public sealed class FinanceiroController : ControllerBase
     /// apuração" (A4) — e os contratos que renovam nos
     /// próximos 60 dias, ordenados por data, anuais em
     /// destaque e suspenso marcado. Leitor consulta
-    /// (D7); flag desligada: 404, sem vazar dado.
+    /// (D7).
     /// </summary>
     [HttpGet("taxa-recuperacao")]
     [Authorize(Policy = "Leitor")]
@@ -846,7 +839,7 @@ public sealed class FinanceiroController : ControllerBase
         return resultado switch
         {
             ObterTaxaRecuperacaoResult.Sucesso s => Ok(s.Painel),
-            _ => NotFound(), // ModuloInativo, sem vazar dado
+            _ => NotFound(),
         };
     }
 
@@ -867,8 +860,8 @@ public sealed class FinanceiroController : ControllerBase
     /// Corrige o e-mail de cobrança e/ou registra o
     /// opt-out de avisos automáticos do cliente final do
     /// contrato (tarefa 3.3, decisão F3/LGPD).
-    /// OperadorCliente; flag desligada ou contrato de
-    /// outro vendedor: 404, sem vazar dado.
+    /// OperadorCliente; contrato de outro vendedor:
+    /// 404, sem vazar dado.
     /// </summary>
     [HttpPut("contratos/{id:guid}/avisos-cliente-final")]
     [Authorize(Policy = "OperadorCliente")]
@@ -892,8 +885,7 @@ public sealed class FinanceiroController : ControllerBase
     /// <summary>
     /// Faturas do vendedor (tarefa 3.4): fotografia da
     /// emissão com status derivado (a_vencer, vencida,
-    /// paga, renegociada, cancelada). Leitor consulta;
-    /// flag desligada: 404, sem vazar dado.
+    /// paga, renegociada, cancelada). Leitor consulta.
     /// </summary>
     [HttpGet("faturas")]
     [Authorize(Policy = "Leitor")]
@@ -920,7 +912,7 @@ public sealed class FinanceiroController : ControllerBase
     /// <summary>
     /// Detalhe da fatura com a cadeia original →
     /// substituta (tarefa 3.4, spec 4.2). Fatura de outro
-    /// vendedor ou flag desligada: 404.
+    /// vendedor: 404.
     /// </summary>
     [HttpGet("faturas/{id:guid}")]
     [Authorize(Policy = "Leitor")]
@@ -940,8 +932,8 @@ public sealed class FinanceiroController : ControllerBase
     /// Emite sob demanda a fatura de título anterior à
     /// Fase 3 (decisão F5), uma a uma. Título que já tem
     /// fatura devolve a existente, sem duplicar.
-    /// OperadorCliente; flag desligada ou título de outro
-    /// vendedor: 404, sem vazar dado.
+    /// OperadorCliente; título de outro vendedor: 404,
+    /// sem vazar dado.
     /// </summary>
     [HttpPost("titulos/{id:guid}/fatura/emitir")]
     [Authorize(Policy = "OperadorCliente")]
@@ -962,8 +954,8 @@ public sealed class FinanceiroController : ControllerBase
     /// fotografia da emissão (tarefa 3.5, decisões
     /// F4/F6), para o vendedor enviar pelos canais
     /// dele (ex.: WhatsApp). Leitor baixa (consulta,
-    /// D7); flag desligada ou fatura de outro
-    /// vendedor: 404, sem vazar dado. Nenhum link
+    /// D7); fatura de outro vendedor: 404, sem vazar
+    /// dado. Nenhum link
     /// público: a entrega é o arquivo.
     /// </summary>
     [HttpGet("faturas/{id:guid}/pdf")]
@@ -988,8 +980,8 @@ public sealed class FinanceiroController : ControllerBase
     /// anexado e registro na trilha — inclusive
     /// depois de falha ou opt-out do aviso automático
     /// (o marco automático não repete em loop, F7).
-    /// OperadorCliente; flag desligada ou fatura de
-    /// outro vendedor: 404; sem e-mail do cliente
+    /// OperadorCliente; fatura de outro vendedor: 404;
+    /// sem e-mail do cliente
     /// final: 422; falha de envio: 502 com o motivo,
     /// já registrado na trilha.
     /// </summary>
@@ -1022,9 +1014,9 @@ public sealed class FinanceiroController : ControllerBase
     /// emitido no sistema do vendedor — a fatura é
     /// documento de cobrança, não nota fiscal. Os dois
     /// vazios limpam a referência; um só, ou texto
-    /// longo demais: 422. OperadorCliente; flag
-    /// desligada ou fatura de outro vendedor: 404, sem
-    /// vazar dado. Registro, correção e limpeza gravam
+    /// longo demais: 422. OperadorCliente; fatura de
+    /// outro vendedor: 404, sem vazar dado. Registro,
+    /// correção e limpeza gravam
     /// trilha com quem/quando.
     /// </summary>
     [HttpPut("faturas/{id:guid}/referencia-fiscal")]
@@ -1052,8 +1044,7 @@ public sealed class FinanceiroController : ControllerBase
     /// G3/G7): ambiente ativo, credencial configurada
     /// em cada ambiente e URL do webhook para cadastrar
     /// no painel do provedor — nenhum valor de
-    /// credencial. Só AdministradorCliente; flag
-    /// desligada: 404, sem vazar dado.
+    /// credencial. Só AdministradorCliente.
     /// </summary>
     [HttpGet("provedor-pix")]
     [Authorize(Policy = "AdministradorCliente")]
@@ -1195,9 +1186,9 @@ public sealed class FinanceiroController : ControllerBase
     /// rotina do webhook e da conferência diária —
     /// pagamento confirmado baixa, divergência vai
     /// para a fila, estorno reverte (G5/G6).
-    /// OperadorCliente (é quem dá baixa, D7); flag
-    /// desligada, fatura de outro vendedor ou sem
-    /// cobrança Pix: 404, sem vazar dado. Falha do
+    /// OperadorCliente (é quem dá baixa, D7); fatura de
+    /// outro vendedor ou sem cobrança Pix: 404, sem
+    /// vazar dado. Falha do
     /// provedor: 502 traduzido, nenhum estado muda.
     /// </summary>
     [HttpPost("faturas/{id:guid}/pix/consultar")]
@@ -1231,7 +1222,7 @@ public sealed class FinanceiroController : ControllerBase
     /// espera ação; resolvida lista o histórico,
     /// incluindo o estorno já revertido
     /// automaticamente; todas lista tudo. Leitor
-    /// consulta; flag desligada: 404, sem vazar dado.
+    /// consulta.
     /// </summary>
     [HttpGet("conciliacao")]
     [Authorize(Policy = "Leitor")]
@@ -1259,7 +1250,7 @@ public sealed class FinanceiroController : ControllerBase
     /// só AdministradorCliente (D7). Motivo
     /// obrigatório, tudo na trilha; item já resolvido
     /// não resolve de novo. OperadorCliente;
-    /// flag desligada ou item de outro vendedor: 404.
+    /// item de outro vendedor: 404.
     /// </summary>
     [HttpPost("conciliacao/{id:guid}/resolver")]
     [Authorize(Policy = "OperadorCliente")]

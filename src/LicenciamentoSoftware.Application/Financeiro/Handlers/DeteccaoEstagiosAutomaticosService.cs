@@ -43,8 +43,7 @@ public sealed record DeteccaoEstagiosAutomaticosResultado(
 ///
 /// A automação é job da plataforma para TODOS os contratos
 /// do módulo financeiro, assinatura ou compra única, sem
-/// interruptor do vendedor (F1 — a flag do módulo continua
-/// valendo: vendedor com o módulo desligado não entra).
+/// interruptor do vendedor (F1).
 ///
 /// Regra por contrato, na data de referência
 /// (America/Sao_Paulo, E7 — quem calcula a data é o job;

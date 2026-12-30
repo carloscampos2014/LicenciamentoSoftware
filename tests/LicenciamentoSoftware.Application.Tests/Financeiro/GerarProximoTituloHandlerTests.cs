@@ -12,7 +12,7 @@ namespace LicenciamentoSoftware.Application.Tests.Financeiro;
 
 /// <summary>
 /// Geração do próximo título (tarefa 1.3, decisões D2/D3/D4/D7):
-/// um período por vez, vencimento do vendedor, flag por vendedor,
+/// um período por vez, vencimento do vendedor,
 /// contrato de outro vendedor invisível, cancelado não gera e
 /// compra única com títulos não tem próximo título.
 /// </summary>
@@ -29,8 +29,6 @@ public class GerarProximoTituloHandlerTests
     public GerarProximoTituloHandlerTests()
     {
         _handler = new GerarProximoTituloHandler(_repo, _uow);
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.BuscarPorIdAsync(Vendedor, ContratoId, Arg.Any<CancellationToken>())
             .Returns(Detalhe());
         _repo.ListarTitulosDoContratoAsync(
@@ -39,15 +37,14 @@ public class GerarProximoTituloHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FlagDesligada_ModuloInativoENadaGrava()
+    // Sem controle de flag: financeiro sempre disponível,
+    // o título gera normalmente para qualquer conta.
+    public async Task Handle_SemControleDeFlag_GeraNormalmente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
-
         var resultado = await _handler.HandleAsync(Comando());
 
-        resultado.Should().BeOfType<GerarProximoTituloResult.ModuloInativo>();
-        await _repo.DidNotReceive().InserirTituloAsync(
+        resultado.Should().BeOfType<GerarProximoTituloResult.Sucesso>();
+        await _repo.Received().InserirTituloAsync(
             Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
             Arg.Any<Titulo>(), Arg.Any<CancellationToken>());
     }

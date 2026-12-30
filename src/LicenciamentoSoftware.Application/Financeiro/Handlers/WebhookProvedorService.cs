@@ -87,11 +87,11 @@ public interface IWebhookProvedorService
 /// (G5), reversão de estorno confirmado (G6), fila de
 /// divergências ou nada — o mesmo evento 2 vezes
 /// baixa 1 vez só, sobre a chave única do evento e o
-/// índice (título, transação) da baixa. Módulo
-/// financeiro desligado não bloqueia o registro:
-/// dinheiro que entrou na conta do vendedor não pode
-/// sumir porque a flag desligou; o efeito espera na
-/// fila de conciliação. Nenhuma credencial entra em
+/// índice (título, transação) da baixa. O registro
+/// nunca é bloqueado: dinheiro que entrou na conta do
+/// vendedor não pode sumir; quando o efeito não baixa,
+/// ele espera na fila de conciliação. Nenhuma
+/// credencial entra em
 /// evento, trilha ou log.
 /// </summary>
 public sealed class WebhookProvedorService

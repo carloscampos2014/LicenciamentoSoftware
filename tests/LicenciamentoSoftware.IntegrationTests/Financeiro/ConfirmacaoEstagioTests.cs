@@ -429,9 +429,9 @@ public class ConfirmacaoEstagioTests : IDisposable
         segunda.EfeitoAdiadoAte.Should().BeNull();
     }
 
-    // Flag desligada e outro vendedor: nada vaza, nada confirma.
+    // Outro vendedor, com ou sem flag: nada vaza, nada confirma.
     [Fact]
-    public async Task FlagDesligadaEOutroVendedor_NaoConfirmamNemListam()
+    public async Task OutroVendedor_NaoConfirmaNemLista_FlagDesligadaNaoMuda()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -441,9 +441,11 @@ public class ConfirmacaoEstagioTests : IDisposable
         var outro = SemearVendedor(conn, moduloAtivo: true);
         var referencia = Inicio.AddDays(15);
 
+        // Sem controle de flag: quem não confirma nem lista
+        // é outro vendedor (contrato alheio), com ou sem flag.
         (await ConfirmarAsync(
                 semFlag.Cliente, contrato.Id, 4, "motivo", referencia))
-            .Should().BeOfType<ConfirmarEstagioResult.ModuloInativo>();
+            .Should().BeOfType<ConfirmarEstagioResult.NaoEncontrado>();
         (await ConfirmarAsync(
                 outro.Cliente, contrato.Id, 4, "motivo", referencia))
             .Should().BeOfType<ConfirmarEstagioResult.NaoEncontrado>();
@@ -451,17 +453,18 @@ public class ConfirmacaoEstagioTests : IDisposable
         var handler = new ListarInadimplenciaHandler(
             new ContratoRepository(new DbConnectionFactory(_connectionString)));
         (await handler.HandleAsync(semFlag.Cliente, referencia))
-            .Should().BeOfType<ListarInadimplenciaResult.ModuloInativo>();
+            .Should().BeOfType<ListarInadimplenciaResult.Sucesso>()
+            .Which.Itens.Should().BeEmpty();
         var listaOutro = (await handler.HandleAsync(outro.Cliente, referencia))
             .Should().BeOfType<ListarInadimplenciaResult.Sucesso>()
             .Subject.Itens;
         listaOutro.Should().BeEmpty();
     }
 
-    // Correção do Carlos (13/12/2026): conta nova nasce com o
-    // módulo ligado e já enxerga status + sugestões da régua.
+    // Conta nova enxerga as sugestões da régua no status —
+    // financeiro sempre disponível, sem campo de módulo.
     [Fact]
-    public async Task ContaNova_StatusFinanceiroAtivoComSugestoes()
+    public async Task ContaNova_StatusFinanceiroComSugestoes()
     {
         using var conn = Abrir();
         var cliente = Guid.NewGuid();
@@ -473,8 +476,7 @@ public class ConfirmacaoEstagioTests : IDisposable
 
         var handler = new ObterStatusFinanceiroHandler(
             new ContratoRepository(new DbConnectionFactory(_connectionString)));
-        var status = await handler.HandleAsync(cliente);
-        status.ModuloAtivo.Should().BeTrue();
+        var status = await handler.HandleAsync();
         status.SugestoesRegua.Should().NotBeEmpty();
         status.SugestoesRegua.Should().OnlyContain(s =>
             s.DiasAteCancelamento == 90

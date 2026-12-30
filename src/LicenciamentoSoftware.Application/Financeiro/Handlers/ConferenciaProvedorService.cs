@@ -28,9 +28,9 @@ public sealed record ConferenciaProvedorRodadaResultado(
 /// Resultado do botão "consultar agora" (tarefa 4.6,
 /// decisão G4): o estado da cobrança depois da
 /// consulta, o resultado gravado no evento e a
-/// descrição para a tela. Módulo desligado ou fatura
-/// de outro vendedor responde não encontrada, sem
-/// vazar dado (D7); falha do provedor volta como
+/// descrição para a tela. Fatura de outro vendedor
+/// responde não encontrada, sem vazar dado; falha do
+/// provedor volta como
 /// erro traduzido, sem efeito.
 /// </summary>
 public abstract record ConsultarCobrancaPixResult
@@ -246,20 +246,14 @@ public sealed class ConferenciaProvedorService
     /// na hora, pela mesma rotina da rodada e do
     /// webhook. Quem pode clicar é o OperadorCliente
     /// (é quem dá baixa, D7) — a trava de papel é do
-    /// controller; aqui, módulo desligado, fatura de
-    /// outro vendedor ou sem cobrança Pix respondem
-    /// não encontrada.
+    /// controller; aqui, fatura de outro vendedor ou
+    /// sem cobrança Pix respondem não encontrada.
     /// </summary>
     public async Task<ConsultarCobrancaPixResult>
         ConsultarAgoraAsync(
             Guid idCliente, Guid? idUsuario,
             Guid faturaId, CancellationToken ct = default)
     {
-        if (!await _contratos.ModuloFinanceiroAtivoAsync(
-                idCliente, ct))
-            return new ConsultarCobrancaPixResult
-                .NaoEncontrada();
-
         var cobranca = await _cobrancas
             .BuscarPorFaturaAsync(idCliente, faturaId, ct);
         if (cobranca?.IdProvedor is null)

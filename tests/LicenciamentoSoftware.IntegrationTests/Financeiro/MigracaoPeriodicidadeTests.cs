@@ -426,10 +426,10 @@ public class MigracaoPeriodicidadeTests : IDisposable
         detalhe.ValorPeriodoCentavos.Should().Be(194_400);
     }
 
-    // Validações, isolamento entre vendedores e flag
-    // desligada sem vazar dado (D7).
+    // Validações e isolamento entre vendedores (D7);
+    // flag desligada não bloqueia lista nem aplicação.
     [Fact]
-    public async Task Validacoes_IsolamentoEFlagDesligada()
+    public async Task Validacoes_IsolamentoEFlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -481,7 +481,7 @@ public class MigracaoPeriodicidadeTests : IDisposable
                 AplicarMigracaoPeriodicidadeResult.NaoEncontrado>();
 
         // Flag desligada depois de criado: lista e
-        // aplicação respondem módulo inativo.
+        // aplicação continuam normais (sem controle).
         conn.Execute(
             @"UPDATE cliente
               SET modulo_financeiro_ativo = FALSE
@@ -492,12 +492,14 @@ public class MigracaoPeriodicidadeTests : IDisposable
         (await lista.HandleAsync(
                 vendedor.Cliente, true, referencia))
             .Should().BeOfType<
-                ListarElegiveisMigracaoResult.ModuloInativo>();
+                ListarElegiveisMigracaoResult.Sucesso>()
+            .Which.Itens.Should().ContainSingle()
+            .Which.ContratoId.Should().Be(contrato.Id);
         (await AplicarAsync(
                 vendedor.Cliente, contrato.Id, "anual",
                 9_000, 0m, referencia))
             .Should().BeOfType<
-                AplicarMigracaoPeriodicidadeResult.ModuloInativo>();
+                AplicarMigracaoPeriodicidadeResult.Sucesso>();
     }
 
     private sealed record EventoMigracao(

@@ -36,8 +36,8 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 ///   vigente também cancela.
 ///
 /// Toda mudança grava evento de trilha com antes/depois na mesma
-/// transação (seção 4.7). Flag desligada ou contrato de outro
-/// vendedor: indisponível, sem vazar dado (D7).
+/// transação (seção 4.7). Contrato de outro vendedor:
+/// não encontrado, sem vazar dado.
 ///
 /// Efeito por instalação (tarefa 2.4): ampliação é recusada do
 /// estágio 2 (tolerância) da régua em diante — não dá para
@@ -68,9 +68,6 @@ public sealed class AlterarQuantidadeHandler
         if (!validacao.IsValid)
             return new AlterarQuantidadeResult.Invalido(
                 validacao.Errors.Select(e => e.ErrorMessage).ToList());
-
-        if (!await _repo.ModuloFinanceiroAtivoAsync(command.IdCliente, ct))
-            return new AlterarQuantidadeResult.ModuloInativo();
 
         var contrato = await _repo.BuscarPorIdAsync(
             command.IdCliente, command.ContratoId, ct);
@@ -366,5 +363,4 @@ public abstract record AlterarQuantidadeResult
         : AlterarQuantidadeResult;
     public sealed record NaoEncontrado : AlterarQuantidadeResult;
     public sealed record Conflito : AlterarQuantidadeResult;
-    public sealed record ModuloInativo : AlterarQuantidadeResult;
 }

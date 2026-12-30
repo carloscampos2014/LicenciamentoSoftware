@@ -242,9 +242,10 @@ internal static class WebApplicationExtensions
 
         // Fase 5, tarefa 5.4: aplicação automática dos
         // estágios 3 (restrito) e 4 (suspenso) para todos,
-        // sem flag do vendedor (H2), diária às 00:55 em
-        // America/Sao_Paulo — depois da conferência no
-        // provedor (00:50), para pagamento que o webhook
+        // sem interruptor do vendedor (H2), diária às
+        // 00:55 em America/Sao_Paulo — depois da
+        // conferência no provedor (00:50), para
+        // pagamento que o webhook
         // perdeu baixar antes de qualquer suspensão, e
         // antes dos avisos (01:00), para o aviso do dia já
         // contar o estágio aplicado. Nunca antes do aviso

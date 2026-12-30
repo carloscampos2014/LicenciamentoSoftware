@@ -92,10 +92,10 @@ public interface IConciliacaoPixService
 /// do vendedor (G7: cobrança de teste antiga, depois
 /// da virada para produção, nunca baixa título — e o
 /// contrário também não; pagamento de teste baixa
-/// enquanto o vendedor está no ambiente de teste) e
-/// módulo financeiro desligado (o registro do webhook
-/// nunca é bloqueado, mas o efeito espera o vendedor
-/// na fila — dinheiro recebido não some).
+/// enquanto o vendedor está no ambiente de teste).
+/// O registro do webhook nunca é bloqueado: quando o
+/// efeito não baixa, ele espera o vendedor na fila —
+/// dinheiro recebido não some.
 ///
 /// Estorno confirmado pelo provedor (G6, correção de
 /// Carlos) reverte a baixa automaticamente:
@@ -103,8 +103,8 @@ public interface IConciliacaoPixService
 /// decomposição e diferença, vigência e estágio
 /// recalculados, item visível na fila como já
 /// revertido. A reversão só desfaz a nossa baixa, por
-/// isso não é barrada por troca de ambiente nem por
-/// módulo desligado. A plataforma nunca movimenta
+/// isso não é barrada por troca de ambiente. A
+/// plataforma nunca movimenta
 /// dinheiro — quem devolve é o vendedor, na conta
 /// dele. Estorno sem baixa automática correspondente
 /// vai para a fila pendente.
@@ -257,20 +257,6 @@ public sealed class ConciliacaoPixService
                 "fica na fila de conciliação.",
                 novoEstadoCobranca: "divergente", "aguardando_conciliacao", ct);
         }
-        if (!await _contratos.ModuloFinanceiroAtivoAsync(
-                cobranca.IdCliente, ct))
-        {
-            return await FilaAsync(
-                uow, pedido, cobranca,
-                "modulo_financeiro_desligado",
-                "Pagamento confirmado com o módulo " +
-                "financeiro desligado: registrado e na " +
-                "fila de conciliação, sem baixa " +
-                "automática enquanto o módulo estiver " +
-                "desligado.",
-                novoEstadoCobranca: "divergente", "aguardando_conciliacao", ct);
-        }
-
         // G7: um ambiente ativo por vendedor. Cobrança
         // de ambiente diferente do ativo (teste antiga
         // depois da virada, ou produção com o vendedor

@@ -279,7 +279,7 @@ public sealed class CobrancaPixRepository(
         // Criar o que falta (título aberto, não
         // vencido, credencial no ambiente ativo) e
         // sincronizar a pendente cujo título venceu ou
-        // fechou (G1/G2). Módulo desligado não entra.
+        // fechou (G1/G2).
         var sql = """
             SELECT f.id_cliente AS "IdCliente",
                    f.id AS "FaturaId"
@@ -289,8 +289,7 @@ public sealed class CobrancaPixRepository(
             JOIN cliente cl ON cl.id = f.id_cliente
             LEFT JOIN cobranca_pix cp
                    ON cp.fatura_id = f.id
-            WHERE cl.modulo_financeiro_ativo
-              AND (
+            WHERE (
                 (t.status = 'aberto'
                  AND c.status <> 'cancelado'
                  AND t.vencimento >= @DataReferencia

@@ -3,12 +3,13 @@ using LicenciamentoSoftware.Domain.ValueObjects;
 namespace LicenciamentoSoftware.Application.Financeiro.Results;
 
 /// <summary>
-/// Estado do módulo financeiro para o vendedor. Com a flag desligada,
-/// ModuloAtivo é false e nenhuma sugestão/dado financeiro é exposto
-/// (decisão D7) — é só o sinal para esconder o menu na tela.
+/// Sugestões de régua para pré-seleção no cadastro de
+/// contrato (decisão 0.1) — é só o que o endpoint
+/// financeiro/status devolve. O financeiro está sempre
+/// disponível para toda conta (controle da flag removido
+/// por decisão de Carlos em 30/12/2026).
 /// </summary>
 public sealed record StatusFinanceiroResult(
-    bool ModuloAtivo,
     IReadOnlyList<ReguaSugestaoResult> SugestoesRegua);
 
 /// <summary>

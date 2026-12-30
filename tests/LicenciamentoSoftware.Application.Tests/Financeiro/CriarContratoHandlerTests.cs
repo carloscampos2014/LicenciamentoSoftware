@@ -12,7 +12,7 @@ namespace LicenciamentoSoftware.Application.Tests.Financeiro;
 
 /// <summary>
 /// Cadastro de contrato (tarefas 1.1/1.2): decisão D1 (um contrato
-/// por licença, para sempre), flag por vendedor (D7) e valor
+/// por licença, para sempre) e valor
 /// calculado no servidor (D4).
 /// </summary>
 public class CriarContratoHandlerTests
@@ -27,8 +27,6 @@ public class CriarContratoHandlerTests
     public CriarContratoHandlerTests()
     {
         _handler = new CriarContratoHandler(_repo, _uow);
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.BuscarLicencaDoVendedorAsync(Vendedor, Licenca, Arg.Any<CancellationToken>())
             .Returns(LicencaDisponivel(ativo: true));
         _repo.LicencaJaTemContratoAsync(Licenca, Arg.Any<CancellationToken>())
@@ -40,15 +38,14 @@ public class CriarContratoHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FlagDesligada_ModuloInativoENadaGrava()
+    // Sem controle de flag: financeiro sempre disponível,
+    // o contrato grava normalmente para qualquer conta.
+    public async Task Handle_SemControleDeFlag_GravaNormalmente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
-
         var resultado = await _handler.HandleAsync(Comando());
 
-        resultado.Should().BeOfType<CriarContratoResult.ModuloInativo>();
-        await _repo.DidNotReceive().InserirContratoAsync(
+        resultado.Should().BeOfType<CriarContratoResult.Sucesso>();
+        await _repo.Received(1).InserirContratoAsync(
             Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
             Arg.Any<Contrato>(),
             Arg.Any<string>(), Arg.Any<bool>(),
@@ -80,14 +77,17 @@ public class CriarContratoHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ComandoInvalido_NaoConsultaFlag()
+    public async Task Handle_ComandoInvalido_NaoGrava()
     {
         var resultado = await _handler.HandleAsync(
             Comando() with { PrecoUnitarioCentavos = 0 });
 
         resultado.Should().BeOfType<CriarContratoResult.Invalido>();
-        await _repo.DidNotReceive().ModuloFinanceiroAtivoAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repo.DidNotReceive().InserirContratoAsync(
+            Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
+            Arg.Any<Contrato>(),
+            Arg.Any<string>(), Arg.Any<bool>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

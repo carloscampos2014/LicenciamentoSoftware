@@ -1,8 +1,7 @@
 namespace LicenciamentoSoftware.Client.Models.Financeiro;
 
-/// <summary>Estado do módulo financeiro do vendedor (flag + sugestões).</summary>
+/// <summary>Sugestões de régua para o cadastro de contrato.</summary>
 public sealed record StatusFinanceiroResult(
-    bool ModuloAtivo,
     IReadOnlyList<ReguaSugestaoResult> SugestoesRegua);
 
 public sealed record ReguaSugestaoResult(

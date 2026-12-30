@@ -420,8 +420,8 @@ public sealed record ValidarInstalacaoRequest(
 
 /// <summary>
 /// Campos do status financeiro na resposta de validação
-/// (decisão E6): presentes só quando há contrato financeiro
-/// com a flag do vendedor ligada. Sem contrato, todos vêm
+/// (decisão E6): presentes só quando há contrato
+/// financeiro. Sem contrato, todos vêm
 /// nulos e são omitidos do JSON — o corpo fica idêntico ao
 /// anterior ao módulo (T2.3.1), e SDKs antigos não quebram.
 /// Nomes em português, serializados em camelCase como o
@@ -534,8 +534,8 @@ public sealed record ValidacaoInstalacaoResponse : ValidacaoFinanceiroResponse
 
 /// <summary>
 /// Corpo de erro da validação: o campo erro de sempre, mais
-/// os campos financeiros aditivos quando há contrato com a
-/// flag ligada. Nos estágios 4 e 5, erro e mensagem trazem a
+/// os campos financeiros aditivos quando há contrato
+/// financeiro. Nos estágios 4 e 5, erro e mensagem trazem a
 /// mensagem-padrão ("Licença suspensa." / "Licença
 /// cancelada.") para o software do vendedor mostrar.
 /// </summary>

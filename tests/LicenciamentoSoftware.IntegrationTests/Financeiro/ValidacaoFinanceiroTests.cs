@@ -19,12 +19,13 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 /// <summary>
 /// Status financeiro na validação (spec Fase 2, tarefas 2.3
 /// e 2.5, decisão E6, testes T2.3.1 a T2.3.3 e T2.5.1/
-/// T2.5.2): com contrato e flag
-/// ligada, a validação devolve estágio, vencimento,
-/// quantidade contratada e prazo X — estágios 0 a 3 autorizam
-/// com aviso, 4 e 5 negam com a mensagem-padrão. Sem contrato
-/// ou com a flag desligada, valida exatamente como antes do
-/// módulo, sem vazar estágio. Contrato mensal de R$ 270,00,
+/// T2.5.2): com contrato, a validação devolve estágio,
+/// vencimento, quantidade contratada e prazo X — estágios
+/// 0 a 3 autorizam com aviso, 4 e 5 negam com a
+/// mensagem-padrão, sem controle de flag (conta com
+/// modulo_financeiro_ativo=false idem). Sem contrato,
+/// valida exatamente como antes do módulo, sem vazar
+/// estágio. Contrato mensal de R$ 270,00,
 /// quantidade 3, início e vencimento em 01/09/2026, prazos da
 /// sugestão 0.1 (carência 5, suspensão/X 15, cancelamento
 /// 90); relógio injetado em datas fixas no passado.
@@ -157,9 +158,9 @@ public class ValidacaoFinanceiroTests : IDisposable
     }
 
     // T2.3.1 — licença sem contrato financeiro valida como
-    // hoje: sucesso sem campo aditivo, mesmo com a flag do
-    // vendedor ligada e outro contrato vencido no mesmo banco
-    // (isolamento entre licenças/vendedores).
+    // hoje: sucesso sem campo aditivo, mesmo com outro
+    // contrato vencido no mesmo banco (isolamento entre
+    // licenças/vendedores).
     [Fact]
     public async Task T231_SemContrato_ValidaComoHoje()
     {
@@ -174,25 +175,28 @@ public class ValidacaoFinanceiroTests : IDisposable
         sucesso.Financeiro.Should().BeNull();
     }
 
-    // T2.3.3 — flag desligada: mesmo com título vencido além
-    // do cancelamento, autoriza sem vazar estágio.
+    // Teste-chave (T2.3.3 invertido): conta com
+    // modulo_financeiro_ativo=false cria contrato, o job
+    // aplica a suspensão e a validação considera a régua —
+    // suspensa no estágio 4, como qualquer conta.
     [Fact]
-    public async Task T233_FlagDesligada_NaoVazaEstagio()
+    public async Task T233_ContaComFlagDesligada_ValidacaoConsideraReguaESuspensao()
     {
         using var conn = Abrir();
-        // Contrato nasce com a flag ligada (com ela desligada o
-        // cadastro é recusado, D7); desligar depois não apaga
-        // os dados, só volta a validar como antes do módulo.
-        var vendedor = SemearVendedor(conn, moduloAtivo: true);
+        var vendedor = SemearVendedor(conn, moduloAtivo: false);
         var licenca = SemearLicenca(conn, vendedor);
-        await CriarContratoMensalAsync(conn, vendedor, licenca);
-        conn.Execute(
-            "UPDATE cliente SET modulo_financeiro_ativo = FALSE WHERE id = @Id",
-            new { Id = vendedor.Cliente });
+        var contrato = await CriarContratoMensalAsync(conn, vendedor, licenca);
 
-        var sucesso = await ValidarAsync(licenca, Inicio.AddDays(90));
-
-        sucesso.Financeiro.Should().BeNull();
+        await AplicarEstagiosAsync(
+            conn, vendedor.Cliente, contrato.Id, Inicio.AddDays(15));
+        _clock.Agora = Inicio.AddDays(15).AddHours(15);
+        var suspensa = (await HandlerLogin().HandleAsync(
+                new ValidarLoginCommand(licenca, "usuario@empresa.com")))
+            .Should().BeOfType<ValidarLoginResult.LicencaSuspensa>()
+            .Subject;
+        suspensa.Financeiro!.Estagio.Should().Be(4);
+        suspensa.Financeiro.StatusFinanceiro.Should().Be("suspensa");
+        suspensa.Financeiro.Mensagem.Should().Be("Licença suspensa.");
     }
 
     // T2.5.1 — efeito por usuário na fronteira certa: nos

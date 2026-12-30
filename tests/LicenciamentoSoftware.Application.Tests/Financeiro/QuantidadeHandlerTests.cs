@@ -32,8 +32,6 @@ public class QuantidadeHandlerTests
     public QuantidadeHandlerTests()
     {
         _handler = new AlterarQuantidadeHandler(_repo, _uow);
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.BuscarPorIdAsync(Vendedor, ContratoId, Arg.Any<CancellationToken>())
             .Returns(Detalhe());
         _repo.ListarTitulosDoContratoAsync(
@@ -42,15 +40,15 @@ public class QuantidadeHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FlagDesligada_ModuloInativoENadaGrava()
+    // Sem controle de flag: financeiro sempre disponível,
+    // a ampliação grava normalmente para qualquer conta.
+    public async Task Handle_SemControleDeFlag_GravaNormalmente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var resultado = await _handler.HandleAsync(
+            Comando(8) with { Data = Inicio.AddDays(1) });
 
-        var resultado = await _handler.HandleAsync(Comando(8));
-
-        resultado.Should().BeOfType<AlterarQuantidadeResult.ModuloInativo>();
-        await _repo.DidNotReceive().AtualizarQuantidadeContratoAsync(
+        resultado.Should().BeOfType<AlterarQuantidadeResult.Sucesso>();
+        await _repo.Received(1).AtualizarQuantidadeContratoAsync(
             Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
             Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<long>(),
             Arg.Any<int?>(), Arg.Any<CancellationToken>());

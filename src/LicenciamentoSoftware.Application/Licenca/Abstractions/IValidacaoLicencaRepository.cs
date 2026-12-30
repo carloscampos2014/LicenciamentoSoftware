@@ -31,11 +31,10 @@ public sealed record LicencaValidacaoInfo(
     int? TempoLimiteSessaoHoras,
     // Por Instalação
     int? QuantidadeMaximaInstalacoes,
-    // Módulo financeiro (Fase 0, tarefa 0.7) — flag por vendedor e
-    // suspensão pela régua do contrato ativo da licença. Com a flag
-    // desligada, LicencaSuspensaFinanceiro é sempre false e a
-    // validação se comporta exatamente como antes do módulo.
-    bool ModuloFinanceiroAtivo = false,
+    // Módulo financeiro (Fase 0, tarefa 0.7) — suspensão
+    // pela régua do contrato ativo da licença. O financeiro
+    // vale para toda conta (controle da flag removido por
+    // decisão de Carlos em 30/12/2026).
     bool LicencaSuspensaFinanceiro = false);
 
 /// <summary>
@@ -83,9 +82,7 @@ public interface IValidacaoLicencaRepository
     /// quando a licença não tem contrato financeiro ou os
     /// prazos não são legíveis — nesse caso a validação
     /// responde exatamente como antes do módulo, sem os
-    /// campos aditivos. Só é chamado com a flag do vendedor
-    /// ligada; com a flag desligada, nenhum estágio vaza
-    /// (T2.3.3).
+    /// campos aditivos.
     /// </summary>
     Task<DadosReguaValidacao?> BuscarReguaFinanceiraAsync(
         Guid idLicenca,

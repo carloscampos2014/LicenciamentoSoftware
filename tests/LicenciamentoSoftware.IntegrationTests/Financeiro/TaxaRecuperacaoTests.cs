@@ -364,12 +364,11 @@ public class TaxaRecuperacaoTests : IDisposable
         dosSessenta.ValorPeriodoCentavos.Should().Be(30_000);
     }
 
-    // T5.3.1 (isolamento e flag) — painel de um
-    // vendedor não vê coorte nem renovação do outro;
-    // flag desligada responde módulo inativo sem vazar
-    // dado.
+    // T5.3.1 (isolamento) — painel de um vendedor não
+    // vê coorte nem renovação do outro; flag desligada
+    // não bloqueia o painel do dono.
     [Fact]
-    public async Task T531_IsolamentoEFlagDesligada()
+    public async Task T531_IsolamentoEFlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn);
@@ -408,14 +407,18 @@ public class TaxaRecuperacaoTests : IDisposable
         outubroOutro.ValorResolvidoCentavos.Should().Be(0);
         outubroOutro.TaxaValorPercentual.Should().Be(0m);
 
+        // Sem controle de flag: painel continua visível
+        // com modulo_financeiro_ativo=false.
         conn.Execute(
             "UPDATE cliente SET modulo_financeiro_ativo = false " +
             "WHERE id = @Id",
             new { Id = vendedor.Cliente });
         var resultado = await Handler().HandleAsync(
             vendedor.Cliente, Referencia);
-        resultado.Should().BeOfType<
-            ObterTaxaRecuperacaoResult.ModuloInativo>();
+        var painelDesligado = resultado.Should().BeOfType<
+            ObterTaxaRecuperacaoResult.Sucesso>().Subject.Painel;
+        Mes(painelDesligado, 2026, 10).TaxaValorPercentual
+            .Should().Be(100m);
     }
 
     private ObterTaxaRecuperacaoHandler Handler()

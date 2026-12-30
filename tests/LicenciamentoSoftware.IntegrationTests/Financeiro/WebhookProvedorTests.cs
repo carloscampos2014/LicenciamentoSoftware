@@ -449,7 +449,6 @@ public class WebhookProvedorTests : IDisposable
         using (var uow = new UnitOfWork(factory))
         {
             var salva = await new SalvarCredencialProvedorHandler(
-                    new ContratoRepository(factory),
                     new CredencialProvedorRepository(factory),
                     _protetor, provedor, uow)
                 .HandleAsync(
@@ -462,7 +461,6 @@ public class WebhookProvedorTests : IDisposable
         using (var uow = new UnitOfWork(factory))
         {
             var troca = await new TrocarAmbienteProvedorHandler(
-                    new ContratoRepository(factory),
                     new CredencialProvedorRepository(factory),
                     uow)
                 .HandleAsync(

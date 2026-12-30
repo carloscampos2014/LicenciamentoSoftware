@@ -39,8 +39,8 @@ public sealed record LinhaCobrancaPix(
 
 /// <summary>
 /// Fatura candidata à criação/sincronização da
-/// cobrança Pix no job diário (G2): vendedor com o
-/// módulo ligado e credencial no ambiente ativo,
+/// cobrança Pix no job diário (G2): vendedor com
+/// credencial no ambiente ativo,
 /// título aberto ainda não vencido sem cobrança
 /// concluída — ou cobrança pendente de título que já
 /// venceu/fechou, para expirar/cancelar (G1). O
@@ -168,8 +168,8 @@ public interface ICobrancaPixRepository
     /// atualizada há até 90 dias (detecção de
     /// estorno, G6). Ordem de id da cobrança, sem
     /// carregar a carteira inteira (VM de 951 MB).
-    /// Módulo desligado entra: o registro nunca é
-    /// bloqueado e o efeito espera na fila (4.5).
+    /// O registro nunca é bloqueado; divergência
+    /// espera na fila (4.5).
     /// </summary>
     Task<IReadOnlyList<LinhaCobrancaPix>>
         ListarParaConferenciaAsync(

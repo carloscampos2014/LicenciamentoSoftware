@@ -9,8 +9,8 @@ namespace LicenciamentoSoftware.Client.Services;
 public sealed class FinanceiroApiService(HttpClient http)
 {
     /// <summary>
-    /// Flag do módulo + sugestões de régua. Null em qualquer falha —
-    /// a tela trata como módulo inativo e esconde o menu (D7).
+    /// Sugestões de régua para o cadastro. Null em qualquer
+    /// falha — a tela segue sem sugestões, sem bloquear.
     /// </summary>
     public async Task<StatusFinanceiroResult?> StatusAsync(CancellationToken ct = default)
     {
@@ -93,7 +93,7 @@ public sealed class FinanceiroApiService(HttpClient http)
             return (false, null, null, body?.Erros);
         }
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            return (false, null, "Módulo financeiro indisponível ou licença não encontrada.", null);
+            return (false, null, "Licença não encontrada.", null);
         return (false, null, "Erro inesperado.", null);
     }
 
@@ -135,8 +135,8 @@ public sealed class FinanceiroApiService(HttpClient http)
     }
 
     /// <summary>
-    /// Resumo do vendedor (tarefa 1.6). Null com a flag desligada
-    /// ou em falha — a tela mostra o módulo inativo (D7).
+    /// Resumo do vendedor (tarefa 1.6). Null em falha —
+    /// a tela mostra erro de carregamento.
     /// </summary>
     public async Task<ResumoFinanceiroResult?> ResumoAsync(
         CancellationToken ct = default)
@@ -151,8 +151,8 @@ public sealed class FinanceiroApiService(HttpClient http)
     /// Receita prevista do vendedor (Fase 5, tarefa
     /// 5.1, H1): 12 meses com previsto (projeção dos
     /// contratos) e já faturado (títulos reais)
-    /// separados. Null com a flag desligada ou em
-    /// falha — a tela mostra o módulo inativo (D7).
+    /// separados. Null em falha — a tela mostra erro de
+    /// carregamento.
     /// </summary>
     public async Task<ReceitaPrevistaResult?> ReceitaPrevistaAsync(
         CancellationToken ct = default)
@@ -168,8 +168,8 @@ public sealed class FinanceiroApiService(HttpClient http)
     /// Carteira vencida do vendedor (Fase 5, tarefa
     /// 5.2, decisão H4): faixas de atraso e estágios da
     /// régua somando o saldo que falta, com os contratos
-    /// de cada agrupamento. Null com a flag desligada ou
-    /// em falha — a tela mostra o módulo inativo (D7).
+    /// de cada agrupamento. Null em falha — a tela mostra
+    /// erro de carregamento.
     /// </summary>
     public async Task<CarteiraVencidaResult?> CarteiraVencidaAsync(
         CancellationToken ct = default)
@@ -186,8 +186,8 @@ public sealed class FinanceiroApiService(HttpClient http)
     /// (Fase 5, tarefa 5.3, decisões H3 e H6): por mês
     /// de vencimento, quanto da coorte se resolveu em
     /// até 30 dias, e os contratos que renovam nos
-    /// próximos 60 dias. Null com a flag desligada ou
-    /// em falha — a tela mostra o módulo inativo (D7).
+    /// próximos 60 dias. Null em falha — a tela mostra
+    /// erro de carregamento.
     /// </summary>
     public async Task<TaxaRecuperacaoResult?> TaxaRecuperacaoAsync(
         CancellationToken ct = default)
@@ -226,7 +226,7 @@ public sealed class FinanceiroApiService(HttpClient http)
         }
         if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
             return (false, null, "Seu papel não permite gerar título.");
-        return (false, null, "Módulo financeiro indisponível ou contrato não encontrado.");
+        return (false, null, "Contrato não encontrado.");
     }
 
     public async Task<IReadOnlyList<BaixaResult>?> BaixasDoTituloAsync(
@@ -291,12 +291,12 @@ public sealed class FinanceiroApiService(HttpClient http)
         if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
             return (false, null, "Seu papel não permite alterar quantidade.");
         return (false, null,
-            "Módulo financeiro indisponível ou contrato não encontrado.");
+            "Contrato não encontrado.");
     }
 
     /// <summary>
-    /// Régua do contrato (tarefas 2.1/2.6). Null com a flag
-    /// desligada ou contrato de outro vendedor.
+    /// Régua do contrato (tarefas 2.1/2.6). Null em falha
+    /// ou contrato de outro vendedor.
     /// </summary>
     public async Task<ReguaContratoResult?> ReguaContratoAsync(
         Guid contratoId, CancellationToken ct = default)
@@ -309,8 +309,8 @@ public sealed class FinanceiroApiService(HttpClient http)
     }
 
     /// <summary>
-    /// Lista de inadimplência (tarefa 2.6). Null com a flag
-    /// desligada — a tela mostra o módulo inativo (D7).
+    /// Lista de inadimplência (tarefa 2.6). Null em falha
+    /// — a tela mostra erro de carregamento.
     /// </summary>
     public async Task<IReadOnlyList<InadimplenciaItemResult>?>
         InadimplenciaAsync(CancellationToken ct = default)
@@ -325,8 +325,8 @@ public sealed class FinanceiroApiService(HttpClient http)
     /// Sugestões de cancelamento (Fase 5, tarefa 5.5,
     /// decisão H5): contratos além do prazo de
     /// cancelamento aguardando a decisão humana —
-    /// nenhum job cancela. Null com a flag desligada —
-    /// a tela mostra o módulo inativo (D7).
+    /// nenhum job cancela. Null em falha — a tela mostra
+    /// erro de carregamento.
     /// </summary>
     public async Task<IReadOnlyList<SugestaoCancelamentoResult>?>
         SugestoesCancelamentoAsync(
@@ -345,9 +345,9 @@ public sealed class FinanceiroApiService(HttpClient http)
     /// tarefa 5.6, decisão H7): mensais ativos, em
     /// dia, com período pago e fora do teste, dos
     /// dados reais; incluirInelegiveis mostra também
-    /// quem não é elegível, com os motivos. Null com
-    /// a flag desligada — a tela mostra o módulo
-    /// inativo (D7). Nenhum envio de campanha.
+    /// quem não é elegível, com os motivos. Null em
+    /// falha — a tela mostra erro de carregamento.
+    /// Nenhum envio de campanha.
     /// </summary>
     public async Task<
         IReadOnlyList<ContratoElegivelMigracaoResult>?>
@@ -408,8 +408,7 @@ public sealed class FinanceiroApiService(HttpClient http)
                 "Seu papel não permite aplicar a troca " +
                 "de periodicidade.");
         return (false, null,
-            "Módulo financeiro indisponível ou contrato " +
-            "não encontrado.");
+            "Contrato não encontrado.");
     }
 
     /// <summary>
@@ -444,8 +443,7 @@ public sealed class FinanceiroApiService(HttpClient http)
                 "Seu papel não permite cancelar a troca " +
                 "pendente.");
         return (false,
-            "Módulo financeiro indisponível ou contrato " +
-            "não encontrado.");
+            "Contrato não encontrado.");
     }
 
     /// <summary>
@@ -480,7 +478,7 @@ public sealed class FinanceiroApiService(HttpClient http)
             return (false, null,
                 "Seu papel não permite corrigir o e-mail de cobrança.");
         return (false, null,
-            "Módulo financeiro indisponível ou contrato não encontrado.");
+            "Contrato não encontrado.");
     }
 
     public async Task<(bool Sucesso, ReguaContratoResult? Regua, string? Erro)>
@@ -537,13 +535,13 @@ public sealed class FinanceiroApiService(HttpClient http)
         if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
             return (false, null, "Seu papel não permite renegociar título.");
         return (false, null,
-            "Módulo financeiro indisponível ou título não encontrado.");
+            "Título não encontrado.");
     }
 
 
     /// <summary>
     /// Faturas do vendedor (tarefa 3.4), com status
-    /// derivado. Null com a flag desligada ou em falha.
+    /// derivado. Null em falha.
     /// </summary>
     public async Task<PagedResult<FaturaResult>?> ListarFaturasAsync(
         string? status = null,
@@ -586,7 +584,7 @@ public sealed class FinanceiroApiService(HttpClient http)
         if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
             return (false, null, "Seu papel não permite emitir fatura.");
         return (false, null,
-            "Módulo financeiro indisponível ou título não encontrado.");
+            "Título não encontrado.");
     }
 
     /// <summary>
@@ -617,7 +615,7 @@ public sealed class FinanceiroApiService(HttpClient http)
             return (false, null, null,
                 "Seu papel não permite baixar a fatura.");
         return (false, null, null,
-            "Módulo financeiro indisponível ou fatura não encontrada.");
+            "Fatura não encontrada.");
     }
 
     /// <summary>
@@ -655,7 +653,7 @@ public sealed class FinanceiroApiService(HttpClient http)
                     : "Não foi possível reenviar a fatura.");
         }
         return (false, null,
-            "Módulo financeiro indisponível ou fatura não encontrada.");
+            "Fatura não encontrada.");
     }
 
     /// <summary>
@@ -698,8 +696,7 @@ public sealed class FinanceiroApiService(HttpClient http)
                     : "Referência fiscal inválida.");
         }
         return (false, null,
-            "Módulo financeiro indisponível ou fatura " +
-            "não encontrada.");
+            "Fatura não encontrada.");
     }
 
     /// <summary>
@@ -738,16 +735,15 @@ public sealed class FinanceiroApiService(HttpClient http)
                     : "Não foi possível consultar o provedor.");
         }
         return (false, null,
-            "Módulo financeiro indisponível, fatura " +
-            "não encontrada ou sem cobrança Pix.");
+            "Fatura não encontrada ou sem cobrança Pix.");
     }
 
     /// <summary>
     /// Fila de conciliação manual (tarefa 4.7): estado
     /// pendente, resolvida (inclui as revertidas
-    /// automaticamente) ou todas. Null com a flag
-    /// desligada ou em falha — a tela mostra o módulo
-    /// inativo (D7). Leitor lê; resolver é ação à parte.
+    /// automaticamente) ou todas. Null em falha — a tela
+    /// mostra erro de carregamento. Leitor lê; resolver é
+    /// ação à parte.
     /// </summary>
     public async Task<IReadOnlyList<ItemFilaConciliacaoResult>?>
         ListarConciliacaoAsync(
@@ -801,8 +797,7 @@ public sealed class FinanceiroApiService(HttpClient http)
                     : "Não foi possível resolver o item.");
         }
         return (false, null,
-            "Módulo financeiro indisponível ou item " +
-            "de conciliação não encontrado.");
+            "Item de conciliação não encontrado.");
     }
 
     // Provedor Pix (tarefa 4.2, G3/G7): só o
@@ -914,8 +909,7 @@ public sealed class FinanceiroApiService(HttpClient http)
                 ? string.Join(" ", corpo.Erros)
                 : "Dados inválidos.";
         }
-        return "Módulo financeiro indisponível ou " +
-               "credencial não encontrada.";
+        return "Credencial não encontrada.";
     }
 
     private sealed record ReenvioFaturaResponse(
@@ -943,7 +937,7 @@ public sealed class FinanceiroApiService(HttpClient http)
         if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
             return (false, null, erroPapel);
         return (false, null,
-            "Módulo financeiro indisponível ou contrato não encontrado.");
+            "Contrato não encontrado.");
     }
 
     private static async Task<(bool, BaixaRegistradaResult?, string?)>
@@ -968,7 +962,7 @@ public sealed class FinanceiroApiService(HttpClient http)
         if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
             return (false, null, erroPapel);
         return (false, null,
-            "Módulo financeiro indisponível ou título não encontrado.");
+            "Título não encontrado.");
     }
 
     private sealed record ErroResponse(string Erro);
