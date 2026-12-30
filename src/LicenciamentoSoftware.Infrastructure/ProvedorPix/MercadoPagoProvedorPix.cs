@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using LicenciamentoSoftware.Application.Abstractions;
 using LicenciamentoSoftware.Application.Financeiro.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace LicenciamentoSoftware.Infrastructure.ProvedorPix;
@@ -57,6 +58,13 @@ public sealed class MercadoPagoProvedorPix : IProvedorPix
     private readonly TimeSpan _tempoLimite;
     private readonly TimeSpan _esperaEntreTentativas;
 
+    // Construtor de produção: é o que o cliente HTTP
+    // tipado (AddHttpClient) deve usar. Sem o atributo,
+    // a fábrica não sabe escolher entre este e o
+    // construtor longo de testes e a resolução falha
+    // em tempo de execução (500 em /financeiro/titulos,
+    // 30/12/2026).
+    [ActivatorUtilitiesConstructor]
     public MercadoPagoProvedorPix(
         HttpClient http,
         IClock relogio,

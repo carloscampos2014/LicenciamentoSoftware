@@ -6,6 +6,8 @@ using FluentAssertions;
 using LicenciamentoSoftware.Application.Abstractions;
 using LicenciamentoSoftware.Application.Financeiro.Abstractions;
 using LicenciamentoSoftware.Infrastructure.ProvedorPix;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LicenciamentoSoftware.Application.Tests.Financeiro;
@@ -336,6 +338,34 @@ public class MercadoPagoProvedorPixTests
         provedor.ValidarAssinaturaWebhook(
                 "segredo", "ORD01TESTE", "req-1", null)
             .Should().BeFalse();
+    }
+
+    // Regressão 30/12/2026: com dois construtores
+    // públicos, a fábrica do cliente HTTP tipado não
+    // sabia qual usar e a resolução lançava
+    // InvalidOperationException (500 em produção em
+    // /financeiro/titulos). O registro abaixo replica
+    // o de ServiceCollectionExtensions na API.
+    [Fact]
+    public void ResolucaoPeloContainer_ClienteTipadoNaoLanca()
+    {
+        var servicos = new ServiceCollection();
+        servicos.AddLogging();
+        servicos.AddSingleton<IClock>(
+            new RelogioFixo(Agora));
+        servicos.AddHttpClient<IProvedorPix,
+            MercadoPagoProvedorPix>(cliente =>
+            {
+                cliente.BaseAddress = new Uri(
+                    "https://api.mercadopago.com/");
+            });
+        using var provedor = servicos
+            .BuildServiceProvider();
+
+        var pix = provedor
+            .GetRequiredService<IProvedorPix>();
+
+        pix.Should().BeOfType<MercadoPagoProvedorPix>();
     }
 
     private static MercadoPagoProvedorPix CriarProvedor(
