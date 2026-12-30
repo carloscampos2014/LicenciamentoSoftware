@@ -22,7 +22,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.3.15" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
-    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.25.0" />
+    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.26.0" />
     <PackageReference Include="Npgsql" Version="9.0.3" />
     <PackageReference Include="Otp.NET" Version="1.4.1" />
     <!-- PDF da fatura (Fase 3, tarefa 3.5, F6): PDFsharp
@@ -39,7 +39,7 @@
          C# puro, sem System.Drawing nem dependência
          nativa (VM de 951 MB). -->
     <PackageReference Include="QRCoder" Version="1.9.0" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.26.0" />
   </ItemGroup>
 
   <!-- Embarca os scripts SQL de migration no assembly para uso pelo DbUp -->
