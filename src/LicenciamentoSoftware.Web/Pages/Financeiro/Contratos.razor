@@ -128,7 +128,12 @@ else
                 string.IsNullOrWhiteSpace(_filtro) ? null : _filtro,
                 string.IsNullOrEmpty(_periodicidade) ? null : _periodicidade,
                 _pagina);
-            if (r is null) { _erro = "Módulo financeiro indisponível."; return; }
+            if (r is null)
+            {
+                _erro = "Não foi possível carregar os dados. "
+                    + "Tente novamente.";
+                return;
+            }
             _itens = r.Itens.ToList(); _total = r.Total; _totalPaginas = r.TotalPaginas;
         }
         catch { _erro = "Erro ao conectar com o servidor."; }

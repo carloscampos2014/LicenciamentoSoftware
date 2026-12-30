@@ -327,11 +327,11 @@ public class FaturaPdfTests : IDisposable
             new { Id = contrato.Id }).Should().Be(2);
     }
 
-    // Isolamento e flag: outro vendedor não baixa nem
-    // reenvia; flag desligada responde não encontrada,
-    // sem e-mail, sem trilha e sem vazar dado (D7/F4).
+    // Isolamento: outro vendedor não baixa nem reenvia
+    // (D7/F4); o dono, mesmo com a flag desligada, baixa
+    // e reenvia normalmente.
     [Fact]
-    public async Task IsolamentoEFlag_DownloadEReenvio()
+    public async Task Isolamento_FlagDesligadaNaoBloqueiaDownloadEReenvio()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -346,20 +346,22 @@ public class FaturaPdfTests : IDisposable
         (await ReenviarAsync(outro.Cliente, fatura.Id, falso))
             .Should().BeOfType<ReenviarFaturaResult.NaoEncontrada>();
 
+        // Sem controle de flag: o dono baixa e reenvia
+        // com modulo_financeiro_ativo=false.
         conn.Execute(
             @"UPDATE cliente SET modulo_financeiro_ativo = FALSE
               WHERE id = @Id",
             new { Id = vendedor.Cliente });
         (await BaixarPdfAsync(vendedor.Cliente, fatura.Id))
-            .Should().BeOfType<BaixarFaturaPdfResult.NaoEncontrada>();
+            .Should().BeOfType<BaixarFaturaPdfResult.Sucesso>();
         (await ReenviarAsync(vendedor.Cliente, fatura.Id, falso))
-            .Should().BeOfType<ReenviarFaturaResult.NaoEncontrada>();
+            .Should().BeOfType<ReenviarFaturaResult.Sucesso>();
 
-        falso.Enviados.Should().BeEmpty();
+        falso.Enviados.Should().ContainSingle();
         EventosTrilha(conn, contrato.Id, "fatura_pdf_baixado")
-            .Should().Be(0);
+            .Should().Be(1);
         EventosTrilha(conn, contrato.Id, "fatura_reenviada")
-            .Should().Be(0);
+            .Should().Be(1);
     }
 
     // Status no PDF acompanha o título: original

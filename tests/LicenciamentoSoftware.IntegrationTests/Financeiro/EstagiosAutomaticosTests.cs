@@ -368,12 +368,12 @@ public class EstagiosAutomaticosTests : IDisposable
             .Subject.Estagio.Should().Be(4);
     }
 
-    // Isolamento e módulo desligado: vendedor com a flag
-    // desligada não entra na varredura (F1) e o job de um
+    // Isolamento: vendedor com a flag desligada entra na
+    // varredura igual (sem controle de flag) e o job de um
     // vendedor não aplica estágio no contrato do outro —
     // cada contrato é lido tenant-scoped.
     [Fact]
-    public async Task ModuloDesligadoNaoEntra_IsolamentoEntreVendedores()
+    public async Task FlagDesligadaTambemEntra_IsolamentoEntreVendedores()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -401,15 +401,21 @@ public class EstagiosAutomaticosTests : IDisposable
             "WHERE id = @Id",
             new { Id = semModulo.Cliente });
 
+        // Sem controle de flag: o job aplica também no
+        // vendedor com modulo_financeiro_ativo=false.
         var rodada = await RodarJobAsync(new DateTime(2025, 3, 17));
-        rodada.Aplicados.Should().Be(1);
+        rodada.Aplicados.Should().Be(2);
         rodada.Falhas.Should().Be(0);
         (await ReguaAsync(
                 vendedor.Cliente, contrato.Id,
                 new DateTime(2025, 3, 17)))
             .EstagioAplicado.Should().Be(4);
-        Aplicacoes(conn, contratoSem.Id).Should().BeEmpty();
-        TrilhaAplicacoes(conn, contratoSem.Id).Should().BeEmpty();
+        (await ReguaAsync(
+                semModulo.Cliente, contratoSem.Id,
+                new DateTime(2025, 3, 17)))
+            .EstagioAplicado.Should().Be(4);
+        Aplicacoes(conn, contratoSem.Id).Should().ContainSingle();
+        TrilhaAplicacoes(conn, contratoSem.Id).Should().ContainSingle();
 
         // Outro vendedor não enxerga nem confirma o
         // contrato alheio.

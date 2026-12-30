@@ -73,9 +73,7 @@ public sealed record AplicacaoEstagiosAutomaticosResultado(
 /// Pagamento que quita o atraso reverte o estágio pela
 /// leitura já existente (estágio calculado na leitura,
 /// E1; a baixa encerra a gravação) — a automação não cria
-/// um segundo caminho de reversão. Vendedor com o módulo
-/// financeiro desligado não entra na varredura, como nos
-/// demais jobs da plataforma (F1).
+/// um segundo caminho de reversão.
 ///
 /// A varredura é em lotes por cursor de id, sem carregar
 /// a carteira inteira (VM com 951 MB). Cada contrato é

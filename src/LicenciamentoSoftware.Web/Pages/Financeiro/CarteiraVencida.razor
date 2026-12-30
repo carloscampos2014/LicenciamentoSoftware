@@ -224,7 +224,7 @@ else if (_carteira is not null)
         {
             _carteira = await Service.CarteiraVencidaAsync();
             if (_carteira is null)
-                _erro = "Módulo financeiro indisponível.";
+                _erro = "Não foi possível carregar os dados. Tente novamente.";
         }
         catch { _erro = "Erro ao conectar com o servidor."; }
         finally { _carregando = false; }

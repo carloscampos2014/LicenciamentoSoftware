@@ -11,8 +11,8 @@ using NSubstitute;
 namespace LicenciamentoSoftware.Application.Tests.Financeiro;
 
 /// <summary>
-/// Baixa manual e estorno (tarefa 1.4, decisões D5/D7): flag por
-/// vendedor, título de outro vendedor invisível, forma da lista
+/// Baixa manual e estorno (tarefa 1.4, decisões D5/D7):
+/// título de outro vendedor invisível, forma da lista
 /// fechada, data futura rejeitada, excesso rejeitado limpo,
 /// parcial não estende, quitação estende um período e estorno
 /// com motivo recalcula a vigência.
@@ -34,8 +34,6 @@ public class BaixaHandlerTests
     {
         _baixar = new RegistrarBaixaHandler(_repo, _uow);
         _estornar = new EstornarBaixaHandler(_repo, _uow);
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.BuscarTituloDoVendedorAsync(
                 Vendedor, TituloId, Arg.Any<CancellationToken>())
             .Returns(Titulo());
@@ -80,15 +78,14 @@ public class BaixaHandlerTests
     }
 
     [Fact]
-    public async Task Baixa_FlagDesligada_ModuloInativoENadaGrava()
+    // Sem controle de flag: financeiro sempre disponível,
+    // a baixa grava normalmente para qualquer conta.
+    public async Task Baixa_SemControleDeFlag_GravaNormalmente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
-
         var resultado = await _baixar.HandleAsync(ComandoBaixa(20_000));
 
-        resultado.Should().BeOfType<RegistrarBaixaResult.ModuloInativo>();
-        await _repo.DidNotReceive().InserirBaixaAsync(
+        resultado.Should().BeOfType<RegistrarBaixaResult.Sucesso>();
+        await _repo.Received(1).InserirBaixaAsync(
             Arg.Any<IDbConnection>(), Arg.Any<IDbTransaction>(),
             Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<long>(),
             Arg.Any<DateTime>(), Arg.Any<string?>(), Arg.Any<string>(),

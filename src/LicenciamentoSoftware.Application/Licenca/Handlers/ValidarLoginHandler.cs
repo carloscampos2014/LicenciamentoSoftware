@@ -67,14 +67,14 @@ public sealed class ValidarLoginHandler
             return new ValidarLoginResult.LicencaInativa();
         }
 
-        // Módulo financeiro (tarefa 2.3, decisão E6): com a flag
-        // do vendedor ligada e contrato financeiro, a resposta
+        // Módulo financeiro (tarefa 2.3, decisão E6): com
+        // contrato financeiro, a resposta
         // ganha estágio, vencimento, quantidade contratada,
         // prazo X, dias de atraso e próximo marco. Estágios 0 a
         // 3 validam com aviso; 422 só em suspenso (4) e
-        // cancelado (5), com a mensagem-padrão. Sem contrato ou
-        // com a flag desligada, o resultado é idêntico ao de
-        // antes do módulo (T2.3.1/T2.3.3). O efeito acompanha o
+        // cancelado (5), com a mensagem-padrão. Sem contrato,
+        // o resultado é idêntico ao de antes do módulo
+        // (T2.3.1). O efeito acompanha o
         // estágio calculado, como a suspensão automática desde
         // a tarefa 0.7; a confirmação do vendedor é a 2.6.
         var financeiro = await StatusFinanceiroValidacao.ObterAsync(
@@ -92,7 +92,6 @@ public sealed class ValidarLoginHandler
                 : new ValidarLoginResult.LicencaSuspensa(financeiro);
         }
         if (financeiro is null
-            && licenca.ModuloFinanceiroAtivo
             && licenca.LicencaSuspensaFinanceiro)
         {
             // Contrato sem régua legível: mantém a suspensão

@@ -480,11 +480,11 @@ public class ConciliacaoManualTests : IDisposable
             .Should().BeEmpty();
     }
 
-    // Isolamento e módulo desligado: item de outro
-    // vendedor não aparece nem resolve; módulo
-    // desligado lista como indisponível.
+    // Isolamento: item de outro vendedor não aparece
+    // nem resolve; o dono lista mesmo com a flag
+    // desligada.
     [Fact]
-    public async Task Isolamento_ModuloDesligadoEOutroVendedor()
+    public async Task Isolamento_OutroVendedorEFlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var cenario = await PrepararCobrancaAsync(conn);
@@ -501,11 +501,11 @@ public class ConciliacaoManualTests : IDisposable
         var factory = Factory();
         var outroVendedor = Guid.NewGuid();
         var listarOutro = await new ListarConciliacaoHandler(
-                new ContratoRepository(factory),
                 new FilaConciliacaoRepository(factory))
             .HandleAsync(outroVendedor, "pendente");
         listarOutro.Should().BeOfType<
-            ListarConciliacaoResult.ModuloInativo>();
+                ListarConciliacaoResult.Sucesso>()
+            .Which.Itens.Should().BeEmpty();
 
         using (var uow = new UnitOfWork(factory))
         {
@@ -519,20 +519,23 @@ public class ConciliacaoManualTests : IDisposable
                         AcoesConciliacao.Devolver, null,
                         "não é meu");
             resolverOutro.Should().BeOfType<
-                ResolverConciliacaoResult.ModuloInativo>();
+                ResolverConciliacaoResult.NaoEncontrado>();
         }
 
+        // Sem controle de flag: o dono continua listando
+        // a fila com modulo_financeiro_ativo=false.
         conn.Execute(
             "UPDATE cliente SET modulo_financeiro_ativo = false " +
             "WHERE id = @Id",
             new { Id = cenario.Vendedor });
         var listarDesligado =
             await new ListarConciliacaoHandler(
-                    new ContratoRepository(factory),
                     new FilaConciliacaoRepository(factory))
                 .HandleAsync(cenario.Vendedor, "pendente");
         listarDesligado.Should().BeOfType<
-            ListarConciliacaoResult.ModuloInativo>();
+                ListarConciliacaoResult.Sucesso>()
+            .Which.Itens.Should().ContainSingle()
+            .Which.Id.Should().Be(item.Id);
     }
 
     private async Task<IReadOnlyList<ItemFilaConciliacaoResult>>
@@ -540,7 +543,6 @@ public class ConciliacaoManualTests : IDisposable
     {
         var factory = Factory();
         var resultado = await new ListarConciliacaoHandler(
-                new ContratoRepository(factory),
                 new FilaConciliacaoRepository(factory))
             .HandleAsync(cenario.Vendedor, estado);
         return resultado.Should().BeOfType<
@@ -707,7 +709,6 @@ public class ConciliacaoManualTests : IDisposable
         using (var uow = new UnitOfWork(factory))
         {
             var salva = await new SalvarCredencialProvedorHandler(
-                    new ContratoRepository(factory),
                     new CredencialProvedorRepository(factory),
                     _protetor, cenario.Provedor, uow)
                 .HandleAsync(
@@ -719,7 +720,6 @@ public class ConciliacaoManualTests : IDisposable
         using (var uow = new UnitOfWork(factory))
         {
             var troca = await new TrocarAmbienteProvedorHandler(
-                    new ContratoRepository(factory),
                     new CredencialProvedorRepository(factory),
                     uow)
                 .HandleAsync(cenario.Vendedor, null, ambiente);

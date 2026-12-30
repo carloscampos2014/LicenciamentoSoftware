@@ -24,7 +24,7 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///   emissão — a fotografia continua imutável também
 ///   no banco (trigger da V025); validação de tamanho
 ///   e de tipo+número juntos; isolamento entre
-///   vendedores e flag desligada sem vazar dado.
+///   vendedores; flag desligada não bloqueia.
 ///
 /// Exemplo datado: mensal de 3 x R$ 90,00 = R$ 270,00,
 /// início e vencimento do primeiro título em
@@ -222,10 +222,11 @@ public class ReferenciaFiscalFaturaTests : IDisposable
     // T3.6.1 (validação e isolamento) — tipo sem
     // número (e o contrário), texto longo demais e
     // quebra de linha são recusados sem gravar nada;
-    // fatura de outro vendedor e flag desligada
-    // respondem não encontrada, sem vazar dado.
+    // fatura de outro vendedor responde não
+    // encontrada, sem vazar dado; flag desligada
+    // registra normalmente.
     [Fact]
-    public async Task T361_ValidacaoIsolamentoEFlagDesligada()
+    public async Task T361_ValidacaoIsolamentoEFlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -273,9 +274,8 @@ public class ReferenciaFiscalFaturaTests : IDisposable
             .Should().ContainSingle().Subject
             .ReferenciaFiscalNumero.Should().BeNull();
 
-        // Flag desligada depois de criar: some sem
-        // vazar (cria com a flag ligada, desliga depois,
-        // padrão das fases anteriores).
+        // Flag desligada depois de criar: registra
+        // normalmente (sem controle de flag).
         conn.Execute(
             @"UPDATE cliente SET modulo_financeiro_ativo = FALSE
               WHERE id = @Id",
@@ -284,9 +284,9 @@ public class ReferenciaFiscalFaturaTests : IDisposable
                 vendedor.Cliente, null, fatura.Id,
                 "NFS-e", "000123"))
             .Should().BeOfType<
-                RegistrarReferenciaFiscalResult.NaoEncontrada>();
+                RegistrarReferenciaFiscalResult.Sucesso>();
         EventosTrilha(conn, contrato.Id,
-            "fatura_referencia_fiscal").Should().Be(0);
+            "fatura_referencia_fiscal").Should().Be(1);
     }
 
     // T3.6.1 (imutabilidade) — no banco, só a

@@ -13,9 +13,8 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// cadastrado, quando a correção é limpa) e o opt-out
 /// suprime o envio automático com registro da supressão
 /// — nunca impede o vendedor de cobrar pelos canais
-/// dele. Papel OperadorCliente ou acima (D7); flag do
-/// módulo desligada ou contrato de outro vendedor é
-/// módulo inativo/não encontrado, sem vazar dado. A
+/// dele. Papel OperadorCliente ou acima (D7); contrato
+/// de outro vendedor é não encontrado, sem vazar dado. A
 /// alteração grava trilha no contrato com o autor.
 /// </summary>
 public sealed class AtualizarAvisosClienteFinalHandler
@@ -43,9 +42,6 @@ public sealed class AtualizarAvisosClienteFinalHandler
             return new AtualizarAvisosClienteFinalResult.Invalido(
                 ["E-mail de cobrança inválido."]);
         }
-
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new AtualizarAvisosClienteFinalResult.ModuloInativo();
 
         var envio = await _repo.ObterDadosAvisoAsync(
             idCliente, contratoId, ct);
@@ -112,7 +108,5 @@ public abstract record AtualizarAvisosClienteFinalResult
     public sealed record Invalido(IReadOnlyList<string> Erros)
         : AtualizarAvisosClienteFinalResult;
     public sealed record NaoEncontrado
-        : AtualizarAvisosClienteFinalResult;
-    public sealed record ModuloInativo
         : AtualizarAvisosClienteFinalResult;
 }

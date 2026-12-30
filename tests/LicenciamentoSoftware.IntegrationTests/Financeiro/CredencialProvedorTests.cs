@@ -22,8 +22,8 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///   produção travada até a credencial de produção
 ///   testar com sucesso; substituir zera o teste;
 ///   remover volta ao "sem Pix, baixa manual";
-///   isolamento entre vendedores e flag desligada
-///   sem vazar; trilha de tudo, sem valor.
+///   isolamento entre vendedores; flag desligada não
+///   bloqueia; trilha de tudo, sem valor.
 ///
 /// Credenciais aqui são falsas e óbvias
 /// ("token-falso-..."), provedor é dublê — CI nunca
@@ -241,11 +241,11 @@ public class CredencialProvedorTests : IDisposable
     }
 
     // T4.2.1 — remover volta ao sem-Pix; isolamento
-    // entre vendedores; flag desligada some sem
-    // vazar; validação recusa vazio/longo/controle
+    // entre vendedores; flag desligada não bloqueia;
+    // validação recusa vazio/longo/controle
     // sem gravar nada.
     [Fact]
-    public async Task T421_RemoverIsolamentoFlagEValidacao()
+    public async Task T421_RemoverIsolamentoValidacaoEFlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -309,9 +309,8 @@ public class CredencialProvedorTests : IDisposable
                 RemoverCredencialProvedorResult
                     .NaoEncontrada>();
 
-        // Flag desligada depois de configurar: some
-        // sem vazar (cria com a flag ligada, desliga
-        // depois, padrão das fases anteriores).
+        // Flag desligada depois de configurar: continua
+        // acessível normalmente (sem controle de flag).
         await SalvarAsync(
             provedor, vendedor, null, AmbienteProvedor.Teste,
             "token-falso-teste", "segredo-falso-teste");
@@ -321,16 +320,16 @@ public class CredencialProvedorTests : IDisposable
             new { Id = vendedor });
         (await ObterAsync(vendedor))
             .Should().BeOfType<
-                ObterProvedorPixResult.ModuloInativo>();
+                ObterProvedorPixResult.Sucesso>();
         (await SalvarAsync(
                 provedor, vendedor, null,
                 AmbienteProvedor.Teste,
                 "token-falso", "segredo-falso"))
             .Should().BeOfType<
-                SalvarCredencialProvedorResult.ModuloInativo>();
+                SalvarCredencialProvedorResult.Sucesso>();
         (await TrocarAsync(vendedor, AmbienteProvedor.Teste))
             .Should().BeOfType<
-                TrocarAmbienteProvedorResult.ModuloInativo>();
+                TrocarAmbienteProvedorResult.Sucesso>();
     }
 
     private DbConnectionFactory Factory() =>
@@ -341,7 +340,6 @@ public class CredencialProvedorTests : IDisposable
     {
         var factory = Factory();
         return await new ObterProvedorPixHandler(
-                new ContratoRepository(factory),
                 new CredencialProvedorRepository(factory))
             .HandleAsync(vendedor);
     }
@@ -355,7 +353,6 @@ public class CredencialProvedorTests : IDisposable
         var factory = Factory();
         using var uow = new UnitOfWork(factory);
         return await new SalvarCredencialProvedorHandler(
-                new ContratoRepository(factory),
                 new CredencialProvedorRepository(factory),
                 _protetor, provedor, uow)
             .HandleAsync(
@@ -370,7 +367,6 @@ public class CredencialProvedorTests : IDisposable
         var factory = Factory();
         using var uow = new UnitOfWork(factory);
         return await new RemoverCredencialProvedorHandler(
-                new ContratoRepository(factory),
                 new CredencialProvedorRepository(factory), uow)
             .HandleAsync(vendedor, usuario, ambiente);
     }
@@ -383,7 +379,6 @@ public class CredencialProvedorTests : IDisposable
         var factory = Factory();
         using var uow = new UnitOfWork(factory);
         return await new TestarCredencialProvedorHandler(
-                new ContratoRepository(factory),
                 new CredencialProvedorRepository(factory),
                 _protetor, provedor, uow)
             .HandleAsync(vendedor, usuario, ambiente);
@@ -395,7 +390,6 @@ public class CredencialProvedorTests : IDisposable
         var factory = Factory();
         using var uow = new UnitOfWork(factory);
         return await new TrocarAmbienteProvedorHandler(
-                new ContratoRepository(factory),
                 new CredencialProvedorRepository(factory), uow)
             .HandleAsync(vendedor, null, ambiente);
     }

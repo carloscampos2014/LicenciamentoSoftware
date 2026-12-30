@@ -432,7 +432,10 @@ public class BaixaAutomaticaPixTests : IDisposable
     // webhook válido registra, mas não baixa — o
     // pagamento espera na fila, sem sumir.
     [Fact]
-    public async Task ModuloDesligado_RegistraSemBaixar_VaiParaFila()
+    // Sem controle de flag: webhook de conta com
+    // modulo_financeiro_ativo=false baixa normalmente,
+    // sem ir para a fila de conciliação.
+    public async Task FlagDesligada_BaixaNormalmenteSemFila()
     {
         using var conn = Abrir();
         var cenario = await PrepararCobrancaAsync(conn);
@@ -449,15 +452,14 @@ public class BaixaAutomaticaPixTests : IDisposable
         resultado.Resultado.Should()
             .Be(ResultadoWebhookProvedor.Aceito);
 
-        Baixas(conn, cenario.Fatura.TituloId).Should().BeEmpty();
+        Baixas(conn, cenario.Fatura.TituloId)
+            .Should().ContainSingle();
         Eventos(conn).Should().ContainSingle()
             .Which.Resultado.Should()
-            .Be("aguardando_conciliacao");
-        Fila(conn, cenario.Cobranca.Id).Should().ContainSingle()
-            .Which.Motivo.Should()
-            .Be("modulo_financeiro_desligado");
+            .Be("baixa_automatica");
+        Fila(conn, cenario.Cobranca.Id).Should().BeEmpty();
         VigenciaFim(conn, cenario.LicencaId)
-            .Should().Be(new DateTime(2025, 1, 17));
+            .Should().Be(new DateTime(2025, 2, 17));
     }
 
     // Título já baixado à mão antes do webhook (corrida
@@ -622,7 +624,6 @@ public class BaixaAutomaticaPixTests : IDisposable
         using (var uow = new UnitOfWork(factory))
         {
             var salva = await new SalvarCredencialProvedorHandler(
-                    new ContratoRepository(factory),
                     new CredencialProvedorRepository(factory),
                     _protetor, cenario.Provedor, uow)
                 .HandleAsync(
@@ -634,7 +635,6 @@ public class BaixaAutomaticaPixTests : IDisposable
         using (var uow = new UnitOfWork(factory))
         {
             var troca = await new TrocarAmbienteProvedorHandler(
-                    new ContratoRepository(factory),
                     new CredencialProvedorRepository(factory),
                     uow)
                 .HandleAsync(cenario.Vendedor, null, ambiente);

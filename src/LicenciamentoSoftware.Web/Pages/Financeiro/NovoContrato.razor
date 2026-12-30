@@ -397,17 +397,19 @@ else
     {
         try
         {
+            // Só as sugestões de régua: sem resposta, a tela
+            // segue sem sugestão pré-selecionada.
             var status = await Service.StatusAsync();
-            if (status?.ModuloAtivo != true)
-            {
-                _erro = "Módulo financeiro indisponível.";
-                return;
-            }
-            _sugestoesRegua = status.SugestoesRegua;
+            _sugestoesRegua = status?.SugestoesRegua ?? [];
             AplicarSugestaoRegua();
 
             var licencas = await Service.LicencasDisponiveisAsync();
-            if (licencas is null) { _erro = "Módulo financeiro indisponível."; return; }
+            if (licencas is null)
+            {
+                _erro = "Não foi possível carregar os dados. "
+                    + "Tente novamente.";
+                return;
+            }
             _licencas = licencas.ToList();
         }
         catch { _erro = "Erro ao conectar com o servidor."; }

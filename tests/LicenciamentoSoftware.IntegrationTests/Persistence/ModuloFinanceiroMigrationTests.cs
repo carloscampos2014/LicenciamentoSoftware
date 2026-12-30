@@ -15,10 +15,12 @@ namespace LicenciamentoSoftware.IntegrationTests.Persistence;
 
 /// <summary>
 /// Fase 0 do módulo financeiro (tarefas 0.6/0.7) — migration V012 e
-/// flag por vendedor. Testes da spec:
+/// a coluna modulo_financeiro_ativo (hoje sem uso: financeiro
+/// sempre disponível, a coluna e o default continuam).
+/// Testes da spec:
 ///   T0.7.1 snapshot das licenças antes/depois da V012 idêntico;
-///   T0.7.2 flag desligada: validação idêntica mesmo com título vencido;
-///   T0.7.3 flag ligada para o vendedor A não altera o vendedor B;
+///   T0.7.2 conta com a flag desligada: validação considera a régua;
+///   T0.7.3 suspensão aplicada vale igual com a flag ligada ou não;
 ///   T0.6.3 baixa parcial + complementar fecha o título e baixa além
 ///          do valor é rejeitada.
 ///
@@ -113,8 +115,9 @@ public class ModuloFinanceiroMigrationTests : IDisposable
 
     // ------------------------------------------------------------------
     // Correção do Carlos (13/12/2026, tarefa 2.6): conta nova nasce
-    // com o módulo financeiro ligado; conta existente mantém o
-    // estado atual da flag, sem ligar retroativamente.
+    // com modulo_financeiro_ativo ligado pelo DEFAULT e conta
+    // existente mantém o valor gravado. A coluna e o default
+    // continuam no banco, mas a flag não controla mais nada.
     // ------------------------------------------------------------------
     [Fact]
     public void ContaNova_NasceComModuloFinanceiroLigado_ExistenteMantemEstado()
@@ -143,32 +146,50 @@ public class ModuloFinanceiroMigrationTests : IDisposable
     }
 
     // ------------------------------------------------------------------
-    // T0.7.2 — Flag desligada: validar licença com título vencido além
-    // da suspensão retorna exatamente o mesmo resultado de antes do
-    // módulo (Sucesso para licença Permanente ativa).
+    // T0.7.2 (invertido) — Conta com modulo_financeiro_ativo=false:
+    // a validação considera a régua como qualquer conta. Título
+    // vencido em 12/10/2026 (60 dias antes do relógio fixo de
+    // 11/12/2026) com a suspensão aplicada pelo job (estágio 4
+    // gravado, H2) devolve LicencaSuspensa.
     // ------------------------------------------------------------------
     [Fact]
-    public async Task T072_FlagDesligada_ValidacaoIdenticaComTituloVencido()
+    public async Task T072_ContaComFlagDesligada_ValidacaoConsideraReguaESuspensao()
     {
         new DatabaseMigrator(_connectionString).MigrateUp();
         using var conn = Abrir();
         var vendedor = SemearVendedorComLicenca(conn, TipoPermanente, moduloFinanceiroAtivo: false);
         SemearContratoComTituloVencido(conn, vendedor);
+        conn.Execute(
+            @"UPDATE titulo SET vencimento = DATE '2026-10-12'
+              WHERE contrato_id IN
+                  (SELECT id FROM contrato WHERE id_cliente = @Id)",
+            new { Id = vendedor.Cliente });
+        conn.Execute(
+            @"INSERT INTO confirmacao_estagio
+                  (contrato_id, estagio, motivo, origem)
+              SELECT id, 4, 'Aplicação automática (teste)',
+                     'automatica'
+              FROM contrato WHERE id_cliente = @Id",
+            new { Id = vendedor.Cliente });
 
         var resultado = await CriarHandlerLogin().HandleAsync(
             new ValidarLoginCommand(vendedor.Licenca, "usuario@empresa.com"));
 
-        resultado.Should().BeOfType<ValidarLoginResult.Sucesso>();
+        var suspensa = resultado.Should()
+            .BeOfType<ValidarLoginResult.LicencaSuspensa>().Subject;
+        suspensa.Financeiro!.Estagio.Should().Be(4);
     }
 
     // ------------------------------------------------------------------
-    // T0.7.3 — Flag ligada para o vendedor A suspende a licença dele
-    // pela régua; o vendedor B, com a flag desligada e o mesmo título
-    // vencido, continua validando normalmente. Desligar a flag de A
-    // volta a validar e não apaga os dados financeiros.
+    // T0.7.3 (invertido) — A flag não manda: com a suspensão
+    // aplicada (estágio 4 gravado), A suspende com a flag
+    // ligada e continua suspenso depois de desligá-la, sem
+    // apagar os dados. B, com a flag desligada e o mesmo
+    // título vencido mas sem aplicação gravada, valida com
+    // o estágio da régua na resposta (teto tolerância, H2).
     // ------------------------------------------------------------------
     [Fact]
-    public async Task T073_FlagLigadaParaUmVendedor_NaoAlteraOutro()
+    public async Task T073_SuspensaoAplicada_NaoDependeDaFlag()
     {
         new DatabaseMigrator(_connectionString).MigrateUp();
         using var conn = Abrir();
@@ -176,6 +197,14 @@ public class ModuloFinanceiroMigrationTests : IDisposable
         var vendedorB = SemearVendedorComLicenca(conn, TipoPermanente, moduloFinanceiroAtivo: false);
         SemearContratoComTituloVencido(conn, vendedorA);
         SemearContratoComTituloVencido(conn, vendedorB);
+        // Vencimento determinístico: 60 dias antes do
+        // relógio fixo (11/12/2026), calculado estágio 4.
+        conn.Execute(
+            @"UPDATE titulo SET vencimento = DATE '2026-10-12'
+              WHERE contrato_id IN
+                  (SELECT id FROM contrato
+                   WHERE id_cliente IN (@A, @B))",
+            new { A = vendedorA.Cliente, B = vendedorB.Cliente });
         // Suspensão aplicada pelo job da tarefa 5.4 (H2):
         // desde a H2, calculado sem aplicação gravada não
         // suspende a validação.
@@ -191,16 +220,20 @@ public class ModuloFinanceiroMigrationTests : IDisposable
 
         (await handler.HandleAsync(new ValidarLoginCommand(vendedorA.Licenca, "a@empresa.com")))
             .Should().BeOfType<ValidarLoginResult.LicencaSuspensa>();
-        (await handler.HandleAsync(new ValidarLoginCommand(vendedorB.Licenca, "b@empresa.com")))
-            .Should().BeOfType<ValidarLoginResult.Sucesso>();
+        var sucessoB = (await handler.HandleAsync(
+                new ValidarLoginCommand(vendedorB.Licenca, "b@empresa.com")))
+            .Should().BeOfType<ValidarLoginResult.Sucesso>().Subject;
+        sucessoB.Financeiro.Should().NotBeNull();
+        sucessoB.Financeiro!.Estagio.Should().Be(2);
+        sucessoB.Financeiro.EstagioCalculado.Should().Be(4);
 
-        // Desligar a flag restaura a validação e preserva os dados.
+        // Desligar a flag não muda nada e preserva os dados.
         conn.Execute(
             "UPDATE cliente SET modulo_financeiro_ativo = FALSE WHERE id = @Id",
             new { Id = vendedorA.Cliente });
 
         (await handler.HandleAsync(new ValidarLoginCommand(vendedorA.Licenca, "a@empresa.com")))
-            .Should().BeOfType<ValidarLoginResult.Sucesso>();
+            .Should().BeOfType<ValidarLoginResult.LicencaSuspensa>();
         conn.QuerySingle<int>(
             "SELECT COUNT(*) FROM titulo t JOIN contrato c ON c.id = t.contrato_id WHERE c.id_cliente = @Id",
             new { Id = vendedorA.Cliente }).Should().Be(1);

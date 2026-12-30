@@ -56,8 +56,7 @@ namespace LicenciamentoSoftware.Application.Financeiro.Handlers;
 /// contrato vivo. Contrato sem régua gravada aparece
 /// sem marca de suspenso: sem prazo gravado não se
 /// prova estágio, nunca se inventa. Compra única não
-/// renova. Com a flag desligada, módulo inativo sem
-/// vazar dado (decisão D7). Leitor consulta; admin da
+/// renova. Leitor consulta; admin da
 /// plataforma intocado.
 /// </summary>
 public sealed class ObterTaxaRecuperacaoHandler
@@ -76,9 +75,6 @@ public sealed class ObterTaxaRecuperacaoHandler
         DateTime? referencia = null,
         CancellationToken ct = default)
     {
-        if (!await _repo.ModuloFinanceiroAtivoAsync(idCliente, ct))
-            return new ObterTaxaRecuperacaoResult.ModuloInativo();
-
         // "Hoje" em America/Sao_Paulo (decisão E7), como
         // na régua; a referência explícita existe para
         // teste determinístico e nunca vem da tela.
@@ -324,7 +320,5 @@ public abstract record ObterTaxaRecuperacaoResult
 {
     private ObterTaxaRecuperacaoResult() { }
     public sealed record Sucesso(TaxaRecuperacaoResult Painel)
-        : ObterTaxaRecuperacaoResult;
-    public sealed record ModuloInativo
         : ObterTaxaRecuperacaoResult;
 }

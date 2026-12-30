@@ -429,16 +429,16 @@ public class CarteiraVencidaTests : IDisposable
         semReguaNaLista.DiasAtraso.Should().Be(5);
     }
 
-    // T5.2.1 (encargos separados; isolamento; flag) —
+    // T5.2.1 (encargos separados; isolamento) —
     // com multa de 2% e juros de 1% ao mês, o título de
     // R$ 270 vencido há 20 dias mostra saldo de
     // principal de R$ 270, multa de R$ 5,40 e juros de
     // R$ 1,80 separados, total devido de R$ 277,20 — a
     // mesma conta do Resumo (exemplo da decisão E3).
-    // Carteira de um vendedor não vê a do outro; flag
-    // desligada responde módulo inativo sem vazar dado.
+    // Carteira de um vendedor não vê a do outro; conta
+    // com a flag desligada vê a própria normalmente.
     [Fact]
-    public async Task T521_EncargosSeparadosIsolamentoEFlagDesligada()
+    public async Task T521_EncargosSeparadosIsolamentoEFlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn);
@@ -482,6 +482,8 @@ public class CarteiraVencidaTests : IDisposable
         carteiraOutro.TotalSaldoCentavos.Should().Be(99_000);
         carteiraOutro.QuantidadeContratos.Should().Be(1);
 
+        // Sem controle de flag: carteira continua visível
+        // com modulo_financeiro_ativo=false.
         conn.Execute(
             "UPDATE cliente SET modulo_financeiro_ativo = false " +
             "WHERE id = @Id",
@@ -489,7 +491,8 @@ public class CarteiraVencidaTests : IDisposable
         var resultado = await Handler().HandleAsync(
             vendedor.Cliente, Referencia);
         resultado.Should().BeOfType<
-            ObterCarteiraVencidaResult.ModuloInativo>();
+                ObterCarteiraVencidaResult.Sucesso>()
+            .Which.Carteira.TotalSaldoCentavos.Should().Be(27_000);
     }
 
     private ObterCarteiraVencidaHandler Handler()

@@ -207,24 +207,12 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 l.PrincipalCentavos))
             .ToList();
 
-    public async Task<bool> ModuloFinanceiroAtivoAsync(
-        Guid idCliente, CancellationToken ct = default)
-    {
-        const string sql = """
-            SELECT modulo_financeiro_ativo FROM cliente WHERE id = @IdCliente
-            """;
-        using var conn = _factory.CreateConnection();
-        var ativo = await conn.QueryFirstOrDefaultAsync<bool?>(
-            new CommandDefinition(sql, new { IdCliente = idCliente }, cancellationToken: ct));
-        return ativo ?? false;
-    }
-
     /// <summary>
     /// Lote da varredura diária da geração automática (Fase 3,
-    /// tarefa 3.1): assinatura não cancelada/encerrada de
-    /// vendedor com o módulo ligado (F1 — sem interruptor do
-    /// vendedor; flag do módulo desligada não entra), em ordem
-    /// de id depois do cursor, para não carregar a carteira
+    /// tarefa 3.1): assinatura não cancelada/encerrada
+    /// (F1 — automação da plataforma, sem interruptor do
+    /// vendedor), em ordem de id depois do cursor, para
+    /// não carregar a carteira
     /// inteira. Compra única nunca entra (F2) e inadimplência
     /// não é filtro: título vencido não bloqueia a geração.
     /// </summary>
@@ -239,9 +227,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                    c.antecedencia_geracao_dias
                                 AS "AntecedenciaGeracaoDias"
             FROM contrato c
-            JOIN cliente v ON v.id = c.id_cliente
-            WHERE v.modulo_financeiro_ativo = TRUE
-              AND c.tipo = 'assinatura'
+            WHERE c.tipo = 'assinatura'
               AND c.status NOT IN ('cancelado', 'encerrado')
             """;
         if (depoisDeContratoId is not null)
@@ -263,9 +249,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     /// <summary>
     /// Lote da varredura diária da detecção automática dos
     /// estágios 1 e 2 (Fase 3, tarefa 3.2, decisões F1/F7):
-    /// todo contrato do módulo — assinatura ou compra única,
-    /// a régua vale para os dois — de vendedor com o módulo
-    /// ligado (flag desligada não entra), não cancelado, com
+    /// todo contrato financeiro — assinatura ou compra
+    /// única, a régua vale para os dois — não cancelado, com
     /// título aberto vencido na data de referência ou com
     /// transição 1/2 registrada e ainda sem retorno a
     /// a_vencer (o episódio precisa fechar quando o pagamento
@@ -283,9 +268,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             SELECT c.id_cliente AS "IdCliente",
                    c.id         AS "ContratoId"
             FROM contrato c
-            JOIN cliente v ON v.id = c.id_cliente
-            WHERE v.modulo_financeiro_ativo = TRUE
-              AND c.status <> 'cancelado'
+            WHERE c.status <> 'cancelado'
               AND (
                 EXISTS (
                     SELECT 1 FROM titulo t
@@ -450,12 +433,12 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     /// <summary>
     /// Lote da varredura diária da aplicação automática dos
     /// estágios 3 (restrito) e 4 (suspenso) (Fase 5, tarefa
-    /// 5.4, decisão H2): todo contrato do módulo — assinatura
-    /// ou compra única — de vendedor com o módulo ligado
-    /// (flag desligada não entra), não cancelado/encerrado,
-    /// com título aberto vencido na data de referência. Sem
-    /// flag do vendedor: a automação é da plataforma, para
-    /// todos, nos dois modos históricos gravados no contrato.
+    /// 5.4, decisão H2): todo contrato financeiro —
+    /// assinatura ou compra única — não
+    /// cancelado/encerrado, com título aberto vencido na
+    /// data de referência. Sem interruptor do vendedor: a
+    /// automação é da plataforma, para todos, nos dois
+    /// modos históricos gravados no contrato.
     /// Ordem de id depois do cursor, sem carregar a carteira
     /// inteira. O estágio exato, o aviso de tolerância e a
     /// idempotência são conferidos no serviço e de novo na
@@ -470,9 +453,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             SELECT c.id_cliente AS "IdCliente",
                    c.id         AS "ContratoId"
             FROM contrato c
-            JOIN cliente v ON v.id = c.id_cliente
-            WHERE v.modulo_financeiro_ativo = TRUE
-              AND c.status NOT IN ('cancelado', 'encerrado')
+            WHERE c.status NOT IN ('cancelado', 'encerrado')
               AND EXISTS (
                 SELECT 1 FROM titulo t
                 WHERE t.contrato_id = c.id
@@ -581,9 +562,8 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
     /// <summary>
     /// Lote da varredura diária dos avisos automáticos de
     /// cobrança (Fase 3, tarefa 3.3, decisões F1/F3):
-    /// todo contrato do módulo — assinatura ou compra
-    /// única — de vendedor com o módulo ligado (flag
-    /// desligada não entra), não cancelado/encerrado, com
+    /// todo contrato financeiro — assinatura ou compra
+    /// única — não cancelado/encerrado, com
     /// título aberto cujo marco pode estar vigente na
     /// data de referência: do aviso de 5 dias antes do
     /// vencimento até a véspera da suspensão (vencimento
@@ -601,7 +581,6 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
             SELECT c.id_cliente AS "IdCliente",
                    c.id         AS "ContratoId"
             FROM contrato c
-            JOIN cliente v ON v.id = c.id_cliente
             JOIN LATERAL (
                 SELECT dias_ate_suspensao
                 FROM configuracao_regua
@@ -611,8 +590,7 @@ public sealed class ContratoRepository(DbConnectionFactory factory) : IContratoR
                 ORDER BY vigencia_inicio DESC, criado_em DESC
                 LIMIT 1
             ) cr ON TRUE
-            WHERE v.modulo_financeiro_ativo = TRUE
-              AND c.status NOT IN ('cancelado', 'encerrado')
+            WHERE c.status NOT IN ('cancelado', 'encerrado')
               AND EXISTS (
                 SELECT 1 FROM titulo t
                 WHERE t.contrato_id = c.id

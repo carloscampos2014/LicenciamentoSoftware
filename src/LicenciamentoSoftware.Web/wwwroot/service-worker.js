@@ -1,8 +1,32 @@
 // Service Worker do LicenseManager PWA
-// Estratégia: cache-first para assets estáticos do Blazor WASM
-// A API (/api/*) sempre vai para a rede — sem modo offline para dados
+// Estratégia: cache-first só para assets estáticos do Blazor WASM.
+// Chamada de API nunca entra no cache: as rotas da API do portal
+// (financeiro/*, licencas/* etc.) dividem caminho com as páginas
+// Blazor e se distinguem pelo header Authorization. Cachear uma
+// resposta dessas já serviu o HTML da página no lugar do JSON
+// (menu Financeiro sumindo, 29/12/2026).
+// v2: purga o cache v1, que pode conter respostas de API.
 
-const CACHE_NAME = 'licensemanager-v1';
+const CACHE_NAME = 'licensemanager-v2';
+
+// Prefixos que são sempre API/BFF, mesmo sem Authorization
+// (login, refresh, validação pública, health).
+const PREFIXOS_API = ['/api/', '/auth/', '/bff/', '/validacao/'];
+
+// Só estes caminhos/extensões são asset estático cacheável.
+const PREFIXOS_ESTATICOS = ['/_framework/', '/css/', '/js/'];
+const EXTENSOES_ESTATICAS = [
+  '.css', '.js', '.json', '.webmanifest', '.html',
+  '.png', '.jpg', '.jpeg', '.svg', '.ico', '.woff', '.woff2',
+  '.dll', '.wasm', '.dat', '.blat',
+];
+
+function ehAssetEstatico(pathname) {
+  if (PREFIXOS_ESTATICOS.some(prefixo => pathname.startsWith(prefixo))) {
+    return true;
+  }
+  return EXTENSOES_ESTATICAS.some(extensao => pathname.endsWith(extensao));
+}
 
 // Assets que sempre ficam em cache (shell do app)
 const SHELL_ASSETS = [
@@ -43,44 +67,43 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
 
-  // Requisições à API e ao BFF — sempre rede, sem cache
-  if (url.pathname.startsWith('/api/') ||
-      url.pathname.startsWith('/auth/') ||
-      url.pathname.startsWith('/bff/')) {
-    return; // deixa passar normalmente
-  }
-
-  // Framework Blazor WASM (_framework/) — cache-first
-  if (url.pathname.startsWith('/_framework/')) {
-    event.respondWith(
-      caches.match(event.request).then(cached => {
-        if (cached) return cached;
-        return fetch(event.request).then(response => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-          }
-          return response;
-        });
-      })
-    );
+  // Só GET da mesma origem pode ser cacheado; o resto passa direto.
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
     return;
   }
 
-  // Assets estáticos — cache-first com fallback para rede
+  // Chamada de API — sempre rede, sem ler nem gravar cache.
+  // Authorization distingue a chamada da navegação de mesmo caminho;
+  // os prefixos cobrem as rotas públicas de API/BFF.
+  if (event.request.headers.has('Authorization') ||
+      url.pathname === '/health' ||
+      PREFIXOS_API.some(prefixo => url.pathname.startsWith(prefixo))) {
+    return; // deixa passar normalmente
+  }
+
+  // Navegação e demais rotas do portal: rede, sem cache, com o
+  // index.html em cache como reserva offline para o roteamento SPA.
+  if (!ehAssetEstatico(url.pathname) && url.pathname !== '/') {
+    if (event.request.mode === 'navigate') {
+      event.respondWith(
+        fetch(event.request).catch(() => caches.match('/index.html'))
+      );
+    }
+    return;
+  }
+
+  // Asset estático — cache-first com fallback para rede.
   event.respondWith(
     caches.match(event.request).then(cached => {
       if (cached) return cached;
 
       return fetch(event.request).then(response => {
-        // Cachear apenas respostas bem-sucedidas de assets estáticos
-        if (response.ok && event.request.method === 'GET') {
+        if (response.ok) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
         }
         return response;
       }).catch(() => {
-        // Offline e não está em cache — retornar o index.html para SPA routing
         if (event.request.mode === 'navigate') {
           return caches.match('/index.html');
         }

@@ -348,11 +348,11 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
             .DataReferencia.Should().Be("2025-04-03");
     }
 
-    // F1: vale para todo contrato do módulo — compra única
-    // também detecta. Flag do módulo desligada não entra, e
-    // contrato de outro vendedor não vaza na régua.
+    // F1: vale para todo contrato — compra única também
+    // detecta, inclusive com a flag desligada, e contrato
+    // de outro vendedor não vaza na régua.
     [Fact]
-    public async Task CompraUnicaDetecta_FlagDesligadaNaoEntra_Isolamento()
+    public async Task CompraUnicaDetecta_FlagDesligadaTambemEntra_Isolamento()
     {
         using var conn = Abrir();
         var ligado = SemearVendedor(conn, moduloAtivo: true);
@@ -367,24 +367,26 @@ public class DeteccaoEstagiosAutomaticosTests : IDisposable
               WHERE id = @Id",
             new { Id = desligado.Cliente });
 
+        // Sem controle de flag: o job detecta também o
+        // vendedor com modulo_financeiro_ativo=false.
         var rodada = await RodarJobAsync(new DateTime(2025, 3, 3));
-        rodada.TransicoesRegistradas.Should().Be(2);
+        rodada.TransicoesRegistradas.Should().Be(3);
         rodada.Falhas.Should().Be(0);
         Transicoes(conn, contratoLigado.Id).Should().ContainSingle()
             .Subject.Estagio.Should().Be(1);
         Transicoes(conn, compraUnica.Id).Should().ContainSingle()
             .Subject.Estagio.Should().Be(1);
-        Transicoes(conn, contratoDesligado.Id).Should().BeEmpty();
+        Transicoes(conn, contratoDesligado.Id).Should().ContainSingle()
+            .Subject.Estagio.Should().Be(1);
 
-        // Isolamento: com a flag desligada, módulo inativo sem
-        // vazar dado (D7); outro vendedor com o módulo ligado
-        // não enxerga o contrato alheio.
+        // Isolamento: outro vendedor, com ou sem flag, não
+        // enxerga o contrato alheio (D7).
         var handler = new ObterReguaContratoHandler(
             new ContratoRepository(new DbConnectionFactory(_connectionString)));
         (await handler.HandleAsync(
                 desligado.Cliente, contratoLigado.Id,
                 new DateTime(2025, 3, 3)))
-            .Should().BeOfType<ObterReguaResult.ModuloInativo>();
+            .Should().BeOfType<ObterReguaResult.NaoEncontrado>();
         var outro = SemearVendedor(conn, moduloAtivo: true);
         (await handler.HandleAsync(
                 outro.Cliente, contratoLigado.Id,

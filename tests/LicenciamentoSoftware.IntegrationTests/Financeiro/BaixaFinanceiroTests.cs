@@ -22,9 +22,9 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///          inicial é só o teste declarado (zerado = sem extras);
 ///   T1.4.5 estorno reabre o título e recalcula a vigência; baixa
 ///          original permanece imutável;
-///   T1.4.6 título vencido além da suspensão com flag ligada
-///          suspende a validação; baixa que quita reverte. Flag
-///          desligada não muda a validação.
+///   T1.4.6 título vencido além da suspensão suspende a
+///          validação; baixa que quita reverte — inclusive
+///          em conta com modulo_financeiro_ativo=false.
 ///   Compra única: última parcela quitada torna a licença
 ///   definitiva e encerra o contrato; estorno reabre.
 ///
@@ -323,9 +323,9 @@ public class BaixaFinanceiroTests : IDisposable
         act.Should().Throw<PostgresException>();
     }
 
-    // T1.4.6 — Título vencido além da suspensão com flag ligada
-    // suspende a validação; baixa que quita reverte na consulta
-    // seguinte. Flag desligada, mesmo título não muda a validação.
+    // T1.4.6 — Título vencido além da suspensão suspende a
+    // validação; baixa que quita reverte na consulta seguinte.
+    // Conta com a flag desligada idem: suspensão gravada vale.
     [Fact]
     public async Task T146_BaixaReverteSuspensaoDaValidacao()
     {
@@ -356,7 +356,6 @@ public class BaixaFinanceiroTests : IDisposable
             new DbConnectionFactory(_connectionString));
         var antes = await validacao.BuscarParaValidacaoAsync(licenca);
         antes.Should().NotBeNull();
-        antes!.ModuloFinanceiroAtivo.Should().BeTrue();
         antes.LicencaSuspensaFinanceiro.Should().BeTrue();
 
         // Quitação com encargos (tarefa 2.2, decisão E3): pagar
@@ -369,8 +368,8 @@ public class BaixaFinanceiroTests : IDisposable
         var depois = await validacao.BuscarParaValidacaoAsync(licenca);
         depois!.LicencaSuspensaFinanceiro.Should().BeFalse();
 
-        // Flag desligada: título vencido além da suspensão não
-        // interfere na validação (comportamento da 0.7/T0.7.2).
+        // Conta com modulo_financeiro_ativo=false: a
+        // suspensão gravada vale igual na validação.
         var vendedorOff = SemearVendedor(conn, moduloFinanceiroAtivo: false);
         var licencaOff = SemearLicenca(conn, vendedorOff);
         conn.Execute(
@@ -401,9 +400,16 @@ public class BaixaFinanceiroTests : IDisposable
               VALUES (@Contrato, 'mensal', 5, 14, 15, 15)",
             new { Contrato = contratoOff });
 
+        conn.Execute(
+            @"INSERT INTO confirmacao_estagio
+                  (contrato_id, estagio, motivo, origem, titulo_id)
+              SELECT @Contrato, 4, 'Aplicação automática (teste)',
+                     'automatica', id
+              FROM titulo WHERE contrato_id = @Contrato",
+            new { Contrato = contratoOff });
+
         var infoOff = await validacao.BuscarParaValidacaoAsync(licencaOff);
-        infoOff!.ModuloFinanceiroAtivo.Should().BeFalse();
-        infoOff.LicencaSuspensaFinanceiro.Should().BeFalse();
+        infoOff!.LicencaSuspensaFinanceiro.Should().BeTrue();
     }
 
     // Compra única: parcela quitada não estende; última quitação

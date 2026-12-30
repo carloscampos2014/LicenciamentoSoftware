@@ -21,9 +21,8 @@ public sealed record GeracaoAutomaticaTitulosResultado(
 /// 14/12/2026).
 ///
 /// A automação é job da plataforma para TODOS os contratos do
-/// módulo financeiro, sem interruptor do vendedor (F1 — a flag
-/// do módulo continua valendo: vendedor com o módulo desligado
-/// não entra). O vendedor só escolhe a antecedência gravada no
+/// módulo financeiro, sem interruptor do vendedor (F1).
+/// O vendedor só escolhe a antecedência gravada no
 /// contrato, entre 10 e 5 dias (F2, 10 pré-selecionado).
 ///
 /// Regra por contrato, na data de referência (America/Sao_Paulo,

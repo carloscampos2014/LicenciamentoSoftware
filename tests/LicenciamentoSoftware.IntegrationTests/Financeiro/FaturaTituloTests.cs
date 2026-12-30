@@ -23,8 +23,8 @@ namespace LicenciamentoSoftware.IntegrationTests.Financeiro;
 ///   na renegociação com a original intacta, título
 ///   antigo sob demanda sem retroativo em massa,
 ///   idempotência, sequência sem duplicata sob
-///   concorrência/rollback, status derivado, flag
-///   desligada e isolamento entre vendedores.
+///   concorrência/rollback, status derivado e
+///   isolamento entre vendedores.
 ///
 /// Sem PDF nem link público aqui: PDF anexado/baixável é
 /// a tarefa 3.5 (F4/F6). Datas passadas e
@@ -327,10 +327,10 @@ public class FaturaTituloTests : IDisposable
 
     // Título anterior à Fase 3: nenhuma fatura nasce em
     // massa; o vendedor emite sob demanda, uma a uma.
-    // Outro vendedor não vê nem emite; flag desligada
-    // responde como módulo inativo, sem vazar dado.
+    // Outro vendedor não vê nem emite; o dono, mesmo
+    // com a flag desligada, lista e emite normalmente.
     [Fact]
-    public async Task TituloAntigo_SobDemanda_IsolamentoEFlag()
+    public async Task TituloAntigo_SobDemanda_IsolamentoEFlagDesligadaNaoBloqueia()
     {
         using var conn = Abrir();
         var vendedor = SemearVendedor(conn, moduloAtivo: true);
@@ -360,17 +360,19 @@ public class FaturaTituloTests : IDisposable
         (await BuscarFaturaAsync(outro.Cliente, emitida.Id))
             .Should().BeOfType<BuscarFaturaResult.NaoEncontrada>();
 
-        // Flag desligada depois: lista e emissão somem
-        // como módulo inativo, sem apagar a fatura.
+        // Flag desligada depois: lista e emissão continuam
+        // normais (sem controle de flag), sem duplicar.
         conn.Execute(
             @"UPDATE cliente SET modulo_financeiro_ativo = FALSE
               WHERE id = @Id",
             new { Id = vendedor.Cliente });
         var lista = await new ListarFaturasHandler(Repo())
             .HandleAsync(vendedor.Cliente, null, null, null, 1, 50);
-        lista.Should().BeOfType<ListarFaturasResult.ModuloInativo>();
+        lista.Should().BeOfType<ListarFaturasResult.Sucesso>()
+            .Which.Pagina.Itens.Should().HaveCount(2);
         (await EmitirAsync(vendedor.Cliente, antigo))
-            .Should().BeOfType<EmitirFaturaResult.NaoEncontrada>();
+            .Should().BeOfType<EmitirFaturaResult.Sucesso>()
+            .Which.Fatura.Id.Should().Be(emitida.Id);
         conn.QuerySingle<int>(
             "SELECT COUNT(*) FROM fatura WHERE id_cliente = @Id",
             new { Id = vendedor.Cliente }).Should().Be(2);

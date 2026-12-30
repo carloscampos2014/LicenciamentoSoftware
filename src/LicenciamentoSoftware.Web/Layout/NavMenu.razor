@@ -1,5 +1,4 @@
 @inject NavigationManager Nav
-@inject FinanceiroApiService FinanceiroService
 
 <nav class="sidebar @(_aberta ? "sidebar-open" : "")">
     <!-- Brand -->
@@ -13,7 +12,7 @@
 
     <!-- Navegação -->
     <ul class="sidebar-nav list-unstyled mb-0">
-        <li class="sidebar-nav-label mt-2">NAVEGAÇÃO</li>
+        <li class="sidebar-nav-label mt-2">ADMINISTRATIVO</li>
 
         <li class="nav-item">
             <NavLink class="nav-link" href="/dashboard" Match="NavLinkMatch.Prefix">
@@ -67,133 +66,129 @@
             </NavLink>
         </li>
 
+        <li class="sidebar-nav-label mt-2">FINANCEIRO</li>
 
-        @if (_moduloFinanceiroAtivo)
-        {
-            <li class="sidebar-nav-label mt-2">FINANCEIRO</li>
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/contratos" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                Contratos
+            </NavLink>
+        </li>
 
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/titulos" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                Títulos
+            </NavLink>
+        </li>
+
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/faturas" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                Faturas
+            </NavLink>
+        </li>
+
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/resumo" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                </svg>
+                Resumo
+            </NavLink>
+        </li>
+
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/receita-prevista" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                </svg>
+                Receita prevista
+            </NavLink>
+        </li>
+
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/carteira-vencida" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                Carteira vencida
+            </NavLink>
+        </li>
+
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/taxa-recuperacao" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M4 4v5h5M20 20v-5h-5M5 9a8 8 0 0114-3l1 2M19 15a8 8 0 01-14 3l-1-2"/>
+                </svg>
+                Taxa de recuperação
+            </NavLink>
+        </li>
+
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/inadimplencia" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                Inadimplência
+            </NavLink>
+        </li>
+
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/sugestoes-cancelamento" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                </svg>
+                Sugestões de cancelamento
+            </NavLink>
+        </li>
+
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/migracao-periodicidade" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+                Migração de periodicidade
+            </NavLink>
+        </li>
+
+        <li class="nav-item">
+            <NavLink class="nav-link" href="/financeiro/conciliacao" Match="NavLinkMatch.Prefix">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                Conciliação
+            </NavLink>
+        </li>
+
+        <AuthorizeView Roles="AdministradorCliente">
             <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/contratos" Match="NavLinkMatch.Prefix">
+                <NavLink class="nav-link" href="/financeiro/provedor-pix" Match="NavLinkMatch.Prefix">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                              d="M13 10V3L4 14h7v7l9-11h-7z"/>
                     </svg>
-                    Contratos
+                    Provedor Pix
                 </NavLink>
             </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/titulos" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                    Títulos
-                </NavLink>
-            </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/faturas" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                    Faturas
-                </NavLink>
-            </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/resumo" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                    </svg>
-                    Resumo
-                </NavLink>
-            </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/receita-prevista" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
-                    </svg>
-                    Receita prevista
-                </NavLink>
-            </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/carteira-vencida" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    Carteira vencida
-                </NavLink>
-            </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/taxa-recuperacao" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M4 4v5h5M20 20v-5h-5M5 9a8 8 0 0114-3l1 2M19 15a8 8 0 01-14 3l-1-2"/>
-                    </svg>
-                    Taxa de recuperação
-                </NavLink>
-            </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/inadimplencia" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                    </svg>
-                    Inadimplência
-                </NavLink>
-            </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/sugestoes-cancelamento" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                    </svg>
-                    Sugestões de cancelamento
-                </NavLink>
-            </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/migracao-periodicidade" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                    </svg>
-                    Migração de periodicidade
-                </NavLink>
-            </li>
-
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/financeiro/conciliacao" Match="NavLinkMatch.Prefix">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    Conciliação
-                </NavLink>
-            </li>
-
-            <AuthorizeView Roles="AdministradorCliente">
-                <li class="nav-item">
-                    <NavLink class="nav-link" href="/financeiro/provedor-pix" Match="NavLinkMatch.Prefix">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                  d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                        </svg>
-                        Provedor Pix
-                    </NavLink>
-                </li>
-            </AuthorizeView>
-        }
+        </AuthorizeView>
 
         <li class="nav-item">
             <NavLink class="nav-link" href="/sdks" Match="NavLinkMatch.Prefix">
@@ -240,14 +235,10 @@
 
     private bool _aberta => Aberta;
 
-    // Menu Financeiro só existe com a flag do módulo ligada (D7).
-    private bool _moduloFinanceiroAtivo;
-
-    protected override async Task OnInitializedAsync()
-    {
-        var status = await FinanceiroService.StatusAsync();
-        _moduloFinanceiroAtivo = status?.ModuloAtivo == true;
-    }
+    // A aba FINANCEIRO é padrão, sempre visível (decisão
+    // de 30/12/2026): não depende de chamada de status,
+    // para nunca sumir em silêncio quando uma chamada
+    // falha.
 
     private string Iniciais => string.IsNullOrEmpty(NomeUsuario)
         ? "?"

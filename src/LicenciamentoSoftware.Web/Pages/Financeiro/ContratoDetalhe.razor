@@ -519,7 +519,7 @@ else if (_contrato is not null)
             _contrato = await Service.BuscarContratoAsync(Id);
             if (_contrato is null)
             {
-                _erro = "Contrato não encontrado ou módulo financeiro indisponível.";
+                _erro = "Contrato não encontrado.";
                 return;
             }
             var trilha = await Service.TrilhaContratoAsync(Id);

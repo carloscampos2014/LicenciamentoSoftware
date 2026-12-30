@@ -9,8 +9,8 @@ namespace LicenciamentoSoftware.Application.Jobs;
 /// <summary>
 /// Job diário das cobranças Pix (Fase 4, tarefa 4.3,
 /// issue #298; decisões G1/G2). Automação da
-/// plataforma para todos os vendedores com o módulo
-/// ligado e credencial ativa, sem interruptor do
+/// plataforma para todos os vendedores com credencial
+/// ativa, sem interruptor do
 /// vendedor (F1): cria a cobrança da fatura que
 /// nasceu sem Pix ou cuja criação falhou, tentando
 /// de novo enquanto o título não venceu, e expira/

@@ -1,6 +1,7 @@
 using FluentAssertions;
 using LicenciamentoSoftware.Api.Controllers;
 using LicenciamentoSoftware.Application.Abstractions;
+using LicenciamentoSoftware.Application.Common;
 using LicenciamentoSoftware.Application.Financeiro.Abstractions;
 using LicenciamentoSoftware.Application.Financeiro.Handlers;
 using LicenciamentoSoftware.Application.Financeiro.Results;
@@ -12,9 +13,10 @@ using NSubstitute;
 namespace LicenciamentoSoftware.Application.Tests.Financeiro;
 
 /// <summary>
-/// Endpoints do módulo financeiro: flag desligada responde como
-/// indisponível (404) sem vazar dado, e os papéis seguem a decisão
-/// D7 (Leitor consulta, OperadorCliente cadastra).
+/// Endpoints do módulo financeiro: sempre disponível, sem
+/// controle de flag — 404 só para registro inexistente ou de
+/// outro vendedor, sem vazar dado — e os papéis seguem a
+/// decisão D7 (Leitor consulta, OperadorCliente cadastra).
 /// </summary>
 public class FinanceiroControllerTests
 {
@@ -78,17 +80,17 @@ public class FinanceiroControllerTests
                 _repo, _uow, _geradorPdf, _email, _clock),
             new RegistrarReferenciaFiscalFaturaHandler(
                 _repo, _uow),
-            new ObterProvedorPixHandler(_repo, _credenciais),
+            new ObterProvedorPixHandler(_credenciais),
             new SalvarCredencialProvedorHandler(
-                _repo, _credenciais, _protetor, _provedor,
+                _credenciais, _protetor, _provedor,
                 _uow),
             new RemoverCredencialProvedorHandler(
-                _repo, _credenciais, _uow),
+                _credenciais, _uow),
             new TestarCredencialProvedorHandler(
-                _repo, _credenciais, _protetor, _provedor,
+                _credenciais, _protetor, _provedor,
                 _uow),
             new TrocarAmbienteProvedorHandler(
-                _repo, _credenciais, _uow),
+                _credenciais, _uow),
             new ConferenciaProvedorService(
                 _repo, _credenciais,
                 Substitute.For<ICobrancaPixRepository>(),
@@ -99,7 +101,6 @@ public class FinanceiroControllerTests
                 NullLogger<ConferenciaProvedorService>
                     .Instance),
             new ListarConciliacaoHandler(
-                _repo,
                 Substitute.For<IFilaConciliacaoRepository>()),
             new ResolverConciliacaoHandler(
                 _repo,
@@ -110,111 +111,133 @@ public class FinanceiroControllerTests
     }
 
     [Fact]
-    public async Task CriarContrato_FlagDesligada_404SemVazarDado()
+    // Sem controle de flag: o cadastro chega ao handler e
+    // 404 aqui é só licença inexistente/de outro vendedor.
+    public async Task CriarContrato_SemControleDeFlag_LicencaInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
-
         var resultado = await _controller.CriarContrato(Requisicao(), default);
 
         resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.Received(1).BuscarLicencaDoVendedorAsync(
+            Vendedor, Licenca, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ListarContratos_FlagDesligada_404()
+    public async Task ListarContratos_SemControleDeFlag_ListaNormalmente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ListarAsync(
+                Vendedor, null, null, null, 1, 20,
+                Arg.Any<CancellationToken>())
+            .Returns(new PagedResult<ContratoResult>([], 0, 1, 20));
 
         var resultado = await _controller.ListarContratos(
             null, null, null, 1, 20, default);
 
-        resultado.Should().BeOfType<NotFoundResult>();
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should().BeOfType<PagedResult<ContratoResult>>()
+            .Which.Total.Should().Be(0);
     }
 
     [Fact]
-    public async Task Status_FlagDesligada_SemSugestoes()
+    // Status só devolve as sugestões da régua: sem campo de
+    // módulo ativo, para qualquer conta.
+    public async Task Status_SemControleDeFlag_DevolveSugestoes()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ListarReguaGlobalAsync(Arg.Any<CancellationToken>())
+            .Returns([new ReguaSugestaoResult(
+                "mensal", 5, 6, 15, 15)]);
 
         var resultado = await _controller.Status(default);
 
         var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
         var status = ok.Value.Should().BeOfType<StatusFinanceiroResult>().Subject;
-        status.ModuloAtivo.Should().BeFalse();
-        status.SugestoesRegua.Should().BeEmpty();
+        status.SugestoesRegua.Should().ContainSingle()
+            .Which.Periodicidade.Should().Be("mensal");
     }
 
     [Fact]
-    public async Task GerarProximoTitulo_FlagDesligada_404SemVazarDado()
+    public async Task GerarProximoTitulo_SemControleDeFlag_ContratoInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var contratoId = Guid.NewGuid();
 
         var resultado = await _controller.GerarProximoTitulo(
-            Guid.NewGuid(), new GerarProximoTituloRequest(), default);
+            contratoId, new GerarProximoTituloRequest(), default);
 
         resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.Received(1).BuscarPorIdAsync(
+            Vendedor, contratoId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ListarTitulos_FlagDesligada_404()
+    public async Task ListarTitulos_SemControleDeFlag_ListaNormalmente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ListarTitulosAsync(
+                Vendedor, null, null, null, 1, 20,
+                Arg.Any<DateTime?>(), Arg.Any<DateTime?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new PagedResult<TituloResult>([], 0, 1, 20));
 
         var resultado = await _controller.ListarTitulos(
             null, null, null, null, null, 1, 20, default);
 
-        resultado.Should().BeOfType<NotFoundResult>();
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should().BeOfType<PagedResult<TituloResult>>()
+            .Which.Total.Should().Be(0);
     }
 
     [Fact]
-    public async Task RegistrarBaixa_FlagDesligada_404SemVazarDado()
+    public async Task RegistrarBaixa_SemControleDeFlag_TituloInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var tituloId = Guid.NewGuid();
 
         var resultado = await _controller.RegistrarBaixa(
-            Guid.NewGuid(),
+            tituloId,
             new RegistrarBaixaRequest(
                 DateTime.UtcNow.Date, 20_000, "pix_manual"),
             default);
 
         resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.Received(1).BuscarTituloDoVendedorAsync(
+            Vendedor, tituloId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task EstornarBaixa_FlagDesligada_404SemVazarDado()
+    public async Task EstornarBaixa_SemControleDeFlag_BaixaInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var baixaId = Guid.NewGuid();
 
         var resultado = await _controller.EstornarBaixa(
-            Guid.NewGuid(), new EstornarBaixaRequest("motivo"), default);
+            baixaId, new EstornarBaixaRequest("motivo"), default);
 
         resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.Received(1).BuscarBaixaDoVendedorAsync(
+            Vendedor, baixaId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Resumo_FlagDesligada_404SemVazarDado()
+    public async Task Resumo_SemControleDeFlag_DevolvePrevisaoDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var esperado = new ResumoFinanceiroResult(
+            new DateTime(2026, 12, 12),
+            new FaixaResumoResult(10_000, 1, null, null),
+            new FaixaResumoResult(20_000, 2,
+                new DateTime(2026, 12, 12), new DateTime(2027, 1, 11)),
+            new FaixaResumoResult(30_000, 3,
+                new DateTime(2027, 1, 1), new DateTime(2027, 1, 31)));
+        _repo.ObterResumoAsync(Vendedor, Arg.Any<CancellationToken>())
+            .Returns(esperado);
 
         var resultado = await _controller.Resumo(default);
 
-        resultado.Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive().ObterResumoAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should().BeSameAs(esperado);
+        await _repo.Received(1).ObterResumoAsync(
+            Vendedor, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Resumo_FlagLigada_DevolvePrevisaoDoVendedor()
+    public async Task Resumo_DevolvePrevisaoDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         var esperado = new ResumoFinanceiroResult(
             new DateTime(2026, 12, 12),
             new FaixaResumoResult(10_000, 1, null, null),
@@ -232,28 +255,32 @@ public class FinanceiroControllerTests
     }
 
     // Fase 5, tarefa 5.1 (H1): receita prevista é
-    // consulta do Leitor atrás da flag — desligada,
-    // 404 sem nem ler os dados do painel.
+    // consulta do Leitor, sempre disponível — sem
+    // controle de flag, lê os dados do painel.
     [Fact]
-    public async Task ReceitaPrevista_FlagDesligada_404SemVazarDado()
+    public async Task ReceitaPrevista_SemControleDeFlag_DevolvePainelDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ObterDadosReceitaPrevistaAsync(
+                Vendedor, Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new DadosReceitaPrevistaResult(
+                [], [], 0));
 
         var resultado = await _controller.ReceitaPrevista(default);
 
-        resultado.Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive().ObterDadosReceitaPrevistaAsync(
-            Arg.Any<Guid>(), Arg.Any<DateTime>(),
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should().BeOfType<ReceitaPrevistaResult>()
+            .Which.Meses.Should().HaveCount(12);
+        await _repo.Received(1).ObterDadosReceitaPrevistaAsync(
+            Vendedor, Arg.Any<DateTime>(),
             Arg.Any<DateTime>(), Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ReceitaPrevista_FlagLigada_DevolvePainelDoVendedor()
+    public async Task ReceitaPrevista_DevolvePainelDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.ObterDadosReceitaPrevistaAsync(
                 Vendedor, Arg.Any<DateTime>(),
                 Arg.Any<DateTime>(), Arg.Any<DateTime>(),
@@ -285,27 +312,29 @@ public class FinanceiroControllerTests
     }
 
     // Fase 5, tarefa 5.2 (H4): carteira vencida é
-    // consulta do Leitor atrás da flag — desligada,
-    // 404 sem nem ler os títulos vencidos.
+    // consulta do Leitor, sempre disponível — sem
+    // controle de flag, lê os títulos vencidos.
     [Fact]
-    public async Task CarteiraVencida_FlagDesligada_404SemVazarDado()
+    public async Task CarteiraVencida_SemControleDeFlag_DevolveCarteiraDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ObterDadosCarteiraVencidaAsync(
+                Vendedor, Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new DadosCarteiraVencidaResult([]));
 
         var resultado = await _controller.CarteiraVencida(default);
 
-        resultado.Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive().ObterDadosCarteiraVencidaAsync(
-            Arg.Any<Guid>(), Arg.Any<DateTime>(),
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should().BeOfType<CarteiraVencidaResult>()
+            .Which.TotalSaldoCentavos.Should().Be(0);
+        await _repo.Received(1).ObterDadosCarteiraVencidaAsync(
+            Vendedor, Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task CarteiraVencida_FlagLigada_DevolveCarteiraDoVendedor()
+    public async Task CarteiraVencida_DevolveCarteiraDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.ObterDadosCarteiraVencidaAsync(
                 Vendedor, Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>())
@@ -338,28 +367,31 @@ public class FinanceiroControllerTests
     }
 
     // Fase 5, tarefa 5.3 (H3/H6): taxa de recuperação
-    // e renovações é consulta do Leitor atrás da flag —
-    // desligada, 404 sem nem ler a coorte.
+    // e renovações é consulta do Leitor, sempre
+    // disponível — sem controle de flag, lê a coorte.
     [Fact]
-    public async Task TaxaRecuperacao_FlagDesligada_404SemVazarDado()
+    public async Task TaxaRecuperacao_SemControleDeFlag_DevolvePainelDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ObterDadosTaxaRecuperacaoAsync(
+                Vendedor, Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new DadosTaxaRecuperacaoResult([], []));
 
         var resultado = await _controller.TaxaRecuperacao(default);
 
-        resultado.Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive().ObterDadosTaxaRecuperacaoAsync(
-            Arg.Any<Guid>(), Arg.Any<DateTime>(),
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should().BeOfType<TaxaRecuperacaoResult>()
+            .Which.Meses.Should().HaveCount(6);
+        await _repo.Received(1).ObterDadosTaxaRecuperacaoAsync(
+            Vendedor, Arg.Any<DateTime>(),
             Arg.Any<DateTime>(), Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task TaxaRecuperacao_FlagLigada_DevolvePainelDoVendedor()
+    public async Task TaxaRecuperacao_DevolvePainelDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.ObterDadosTaxaRecuperacaoAsync(
                 Vendedor, Arg.Any<DateTime>(),
                 Arg.Any<DateTime>(), Arg.Any<DateTime>(),
@@ -394,29 +426,31 @@ public class FinanceiroControllerTests
     }
 
     // Fase 5, tarefa 5.5 (H5): sugestões de
-    // cancelamento é consulta do Leitor atrás da flag —
-    // desligada, 404 sem nem ler os contratos; ligada,
-    // devolve a lista do vendedor (vazia sem contrato
-    // além do prazo). Cancelar continua no endpoint de
-    // confirmação, só do AdministradorCliente.
+    // cancelamento é consulta do Leitor, sempre
+    // disponível — sem controle de flag, devolve a lista
+    // do vendedor (vazia sem contrato além do prazo).
+    // Cancelar continua no endpoint de confirmação, só
+    // do AdministradorCliente.
     [Fact]
-    public async Task SugestoesCancelamento_FlagDesligada_404SemVazarDado()
+    public async Task SugestoesCancelamento_SemControleDeFlag_DevolveListaDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ListarDadosReguaContratosAsync(
+                Vendedor, Arg.Any<CancellationToken>())
+            .Returns([]);
 
         var resultado = await _controller.SugestoesCancelamento(default);
 
-        resultado.Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive().ListarDadosReguaContratosAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should()
+            .BeAssignableTo<IReadOnlyList<SugestaoCancelamentoResult>>()
+            .Which.Should().BeEmpty();
+        await _repo.Received(1).ListarDadosReguaContratosAsync(
+            Vendedor, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task SugestoesCancelamento_FlagLigada_DevolveListaDoVendedor()
+    public async Task SugestoesCancelamento_DevolveListaDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.ListarDadosReguaContratosAsync(
                 Vendedor, Arg.Any<CancellationToken>())
             .Returns([]);
@@ -443,31 +477,35 @@ public class FinanceiroControllerTests
     }
 
     // Fase 5, tarefa 5.6 (H7): elegíveis à migração é
-    // consulta do Leitor atrás da flag — desligada,
-    // 404 sem nem ler os contratos; ligada, devolve a
-    // lista do vendedor. Registrar a troca é do
-    // OperadorCliente, como alterar quantidade.
+    // consulta do Leitor, sempre disponível — sem
+    // controle de flag, devolve a lista do vendedor.
+    // Registrar a troca é do OperadorCliente, como
+    // alterar quantidade.
     [Fact]
-    public async Task ElegiveisMigracao_FlagDesligada_404SemVazarDado()
+    public async Task ElegiveisMigracao_SemControleDeFlag_DevolveListaDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ListarDadosMigracaoPeriodicidadeAsync(
+                Vendedor, Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns([]);
 
         var resultado = await _controller.ElegiveisMigracao(
             incluirInelegiveis: true, default);
 
-        resultado.Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive()
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should()
+            .BeAssignableTo<
+                IReadOnlyList<ContratoElegivelMigracaoResult>>()
+            .Which.Should().BeEmpty();
+        await _repo.Received(1)
             .ListarDadosMigracaoPeriodicidadeAsync(
-                Arg.Any<Guid>(), Arg.Any<DateTime>(),
+                Vendedor, Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ElegiveisMigracao_FlagLigada_DevolveListaDoVendedor()
+    public async Task ElegiveisMigracao_DevolveListaDoVendedor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _repo.ListarDadosMigracaoPeriodicidadeAsync(
                 Vendedor, Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>())
@@ -497,18 +535,19 @@ public class FinanceiroControllerTests
     }
 
     [Fact]
-    public async Task AplicarMigracao_FlagDesligada_404SemVazarDado()
+    public async Task AplicarMigracao_SemControleDeFlag_ContratoInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var contratoId = Guid.NewGuid();
 
         var resultado = await _controller.AplicarMigracao(
-            Guid.NewGuid(),
+            contratoId,
             new AplicarMigracaoPeriodicidadeRequest(
                 "anual", 9_000, 0m),
             default);
 
         resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.Received(1).BuscarPorIdAsync(
+            Vendedor, contratoId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -525,56 +564,65 @@ public class FinanceiroControllerTests
     }
 
     [Fact]
-    public async Task CancelarMigracaoPendente_FlagDesligada_404()
+    public async Task CancelarMigracaoPendente_SemControleDeFlag_ContratoInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var contratoId = Guid.NewGuid();
 
         var resultado = await _controller
-            .CancelarMigracaoPendente(Guid.NewGuid(), default);
+            .CancelarMigracaoPendente(contratoId, default);
 
         resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.Received(1).BuscarPorIdAsync(
+            Vendedor, contratoId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ReguaContrato_FlagDesligada_404SemVazarDado()
+    public async Task ReguaContrato_SemControleDeFlag_ContratoInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var contratoId = Guid.NewGuid();
 
         var resultado = await _controller.ReguaContrato(
-            Guid.NewGuid(), default);
+            contratoId, default);
 
         resultado.Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive().ObterDadosReguaAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(),
+        await _repo.Received(1).ObterDadosReguaAsync(
+            Vendedor, contratoId,
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Inadimplencia_FlagDesligada_404SemVazarDado()
+    public async Task Inadimplencia_SemControleDeFlag_ListaNormalmente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ListarDadosReguaContratosAsync(
+                Vendedor, Arg.Any<CancellationToken>())
+            .Returns([]);
+        _repo.ListarUltimosAvisosAsync(
+                Vendedor, Arg.Any<IReadOnlyList<Guid>>(),
+                Arg.Any<CancellationToken>())
+            .Returns([]);
 
         var resultado = await _controller.Inadimplencia(default);
 
-        resultado.Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive().ListarDadosReguaContratosAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        var ok = resultado.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should()
+            .BeAssignableTo<IReadOnlyList<InadimplenciaItemResult>>()
+            .Which.Should().BeEmpty();
+        await _repo.Received(1).ListarDadosReguaContratosAsync(
+            Vendedor, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ConfirmarEstagio_FlagDesligada_404SemVazarDado()
+    public async Task ConfirmarEstagio_SemControleDeFlag_ContratoInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var contratoId = Guid.NewGuid();
 
         var resultado = await _controller.ConfirmarEstagio(
-            Guid.NewGuid(), new ConfirmarEstagioRequest(4, "motivo"),
+            contratoId, new ConfirmarEstagioRequest(4, "motivo"),
             default);
 
         resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.Received(1).ObterDadosReguaAsync(
+            Vendedor, contratoId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -590,71 +638,75 @@ public class FinanceiroControllerTests
     }
 
     [Fact]
-    public async Task ReverterConfirmacao_FlagDesligada_404SemVazarDado()
+    public async Task ReverterConfirmacao_SemControleDeFlag_ContratoInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var contratoId = Guid.NewGuid();
 
         var resultado = await _controller.ReverterConfirmacao(
-            Guid.NewGuid(), new ReverterConfirmacaoRequest("motivo"),
+            contratoId, new ReverterConfirmacaoRequest("motivo"),
             default);
 
         resultado.Should().BeOfType<NotFoundResult>();
+        await _repo.Received(1).ObterDadosReguaAsync(
+            Vendedor, contratoId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task RenegociarTitulo_FlagDesligada_404SemVazarDado()
+    public async Task RenegociarTitulo_SemControleDeFlag_TituloInexistente404()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        var tituloId = Guid.NewGuid();
 
         var resultado = await _controller.RenegociarTitulo(
-            Guid.NewGuid(),
+            tituloId,
             new RenegociarTituloRequest(
                 "reagendar", DateTime.UtcNow.Date.AddDays(15)),
             default);
 
         resultado.Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive().BuscarTituloDoVendedorAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(),
+        await _repo.Received(1).BuscarTituloDoVendedorAsync(
+            Vendedor, tituloId,
             Arg.Any<CancellationToken>());
     }
 
 
     [Fact]
-    public async Task Faturas_FlagDesligada_404SemVazarDado()
+    // Sem controle de flag: listar faturas responde
+    // normalmente e 404 nos demais é só fatura/título
+    // inexistente ou de outro vendedor.
+    public async Task Faturas_SemControleDeFlag_ListaNormalmenteE404SoSeInexistente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+        _repo.ListarFaturasAsync(
+                Vendedor, null, null, null, 1, 20,
+                Arg.Any<CancellationToken>())
+            .Returns(new PagedResult<FaturaResult>([], 0, 1, 20));
 
-        (await _controller.ListarFaturas(
-            null, null, null, 1, 20, default))
-            .Should().BeOfType<NotFoundResult>();
+        var lista = await _controller.ListarFaturas(
+            null, null, null, 1, 20, default);
+        var ok = lista.Should().BeOfType<OkObjectResult>().Subject;
+        ok.Value.Should().BeOfType<PagedResult<FaturaResult>>()
+            .Which.Total.Should().Be(0);
         (await _controller.BuscarFatura(Guid.NewGuid(), default))
             .Should().BeOfType<NotFoundResult>();
         (await _controller.EmitirFaturaTitulo(
             Guid.NewGuid(), default))
             .Should().BeOfType<NotFoundResult>();
-        // 3.5/F4: baixar o PDF e reenviar também somem
-        // com a flag desligada — nenhum endpoint público.
+        // 3.5/F4: baixar o PDF e reenviar também chegam
+        // ao handler — nenhum endpoint público.
         (await _controller.BaixarFaturaPdf(
             Guid.NewGuid(), default))
             .Should().BeOfType<NotFoundResult>();
         (await _controller.ReenviarFatura(
             Guid.NewGuid(), default))
             .Should().BeOfType<NotFoundResult>();
-        // 3.6: registrar a referência fiscal também
-        // some com a flag desligada.
+        // 3.6: registrar a referência fiscal idem.
         (await _controller.RegistrarReferenciaFiscal(
             Guid.NewGuid(),
             new RegistrarReferenciaFiscalRequest(
                 "NFS-e", "000123"),
             default))
             .Should().BeOfType<NotFoundResult>();
-        await _repo.DidNotReceive().ListarFaturasAsync(
-            Arg.Any<Guid>(), Arg.Any<string?>(),
-            Arg.Any<string?>(), Arg.Any<Guid?>(),
-            Arg.Any<int>(), Arg.Any<int>(),
+        await _repo.Received(1).ListarFaturasAsync(
+            Vendedor, null, null, null, 1, 20,
             Arg.Any<CancellationToken>());
     }
 
@@ -835,40 +887,62 @@ public class FinanceiroControllerTests
             .Should().BeEmpty();
     }
 
-    // 4.2/G3: flag desligada, o provedor Pix responde
-    // 404 sem vazar estado; ambiente fora de
+    // 4.2/G3: sem controle de flag, o provedor Pix
+    // responde normalmente; ambiente fora de
     // teste/producao é 422.
     [Fact]
-    public async Task ProvedorPix_FlagDesligada_404()
+    public async Task ProvedorPix_SemControleDeFlag_RespondeNormalmente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(
+        _provedor.TestarConexaoAsync(
+                Arg.Any<CredencialProvedor>(),
+                Arg.Any<CancellationToken>())
+            .Returns(ResultadoProvedor.Ok(true));
+        _protetor.Proteger(Arg.Any<string>())
+            .Returns("protegido");
+        _credenciais.Provedor.Returns("mercado_pago");
+        _credenciais.ObterStatusAsync(
                 Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
+            .Returns(new ProvedorPixStatusResult(
+                "mercado_pago", "teste",
+                [
+                    new CredencialAmbienteResult(
+                        "teste", true,
+                        new DateTime(2025, 1, 1), null,
+                        new DateTime(2025, 1, 1)),
+                    new CredencialAmbienteResult(
+                        "producao", true,
+                        new DateTime(2025, 1, 1), null,
+                        new DateTime(2025, 1, 1)),
+                ],
+                null));
+        _controller.ControllerContext =
+            new ControllerContext
+            {
+                HttpContext =
+                    new Microsoft.AspNetCore.Http
+                        .DefaultHttpContext(),
+            };
 
         (await _controller.ProvedorPix(default))
-            .Should().BeOfType<NotFoundResult>();
+            .Should().BeOfType<OkObjectResult>();
         (await _controller.SalvarCredencialProvedor(
                 "teste",
                 new SalvarCredencialProvedorRequest(
                     "token-falso", "segredo-falso"),
                 default))
-            .Should().BeOfType<NotFoundResult>();
+            .Should().BeOfType<OkObjectResult>();
         (await _controller.TrocarAmbienteProvedor(
                 new TrocarAmbienteProvedorRequest("producao"),
                 default))
-            .Should().BeOfType<NotFoundResult>();
+            .Should().BeOfType<OkObjectResult>();
     }
 
     // 4.6/G4: "consultar agora" é do OperadorCliente
-    // (quem dá baixa, D7) e flag desligada responde
-    // 404 sem consultar provedor nenhum.
+    // (quem dá baixa, D7) e, sem controle de flag, 404
+    // é só fatura inexistente/de outro vendedor.
     [Fact]
-    public async Task ConsultarPixFatura_FlagDesligada_404()
+    public async Task ConsultarPixFatura_SemControleDeFlag_404SoSeInexistente()
     {
-        _repo.ModuloFinanceiroAtivoAsync(
-                Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
-
         (await _controller.ConsultarPixFatura(
                 Guid.NewGuid(), default))
             .Should().BeOfType<NotFoundResult>();
@@ -905,9 +979,6 @@ public class FinanceiroControllerTests
     [Fact]
     public async Task SalvarCredencial_RespostaSemValor()
     {
-        _repo.ModuloFinanceiroAtivoAsync(
-                Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
         _provedor.TestarConexaoAsync(
                 Arg.Any<CredencialProvedor>(),
                 Arg.Any<CancellationToken>())
@@ -954,18 +1025,14 @@ public class FinanceiroControllerTests
     }
 
     // 4.7/G5/G6: Leitor lista a fila, OperadorCliente
-    // resolve, flag desligada responde 404 sem vazar
-    // divergência nenhuma.
+    // resolve; sem controle de flag, listar responde
+    // normalmente e resolver item inexistente é 404.
     [Fact]
-    public async Task Conciliacao_FlagDesligada_404EPapeis()
+    public async Task Conciliacao_SemControleDeFlag_ListaNormalmenteEPapeis()
     {
-        _repo.ModuloFinanceiroAtivoAsync(
-                Vendedor, Arg.Any<CancellationToken>())
-            .Returns(false);
-
         (await _controller.ListarConciliacao(
                 "pendente", default))
-            .Should().BeOfType<NotFoundResult>();
+            .Should().BeOfType<OkObjectResult>();
         (await _controller.ResolverConciliacao(
                 Guid.NewGuid(),
                 new ResolverConciliacaoRequest(
@@ -996,9 +1063,6 @@ public class FinanceiroControllerTests
     [Fact]
     public async Task ResolverConciliacao_CancelarBaixaSemAdmin_Forbid()
     {
-        _repo.ModuloFinanceiroAtivoAsync(
-                Vendedor, Arg.Any<CancellationToken>())
-            .Returns(true);
 
         (await _controller.ResolverConciliacao(
                 Guid.NewGuid(),

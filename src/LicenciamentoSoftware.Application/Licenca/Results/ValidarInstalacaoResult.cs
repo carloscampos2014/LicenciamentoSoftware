@@ -12,8 +12,7 @@ public abstract record ValidarInstalacaoResult
     /// <para>
     /// <see cref="JaRegistrada"/> indica se a máquina já estava registrada (idempotência).
     /// <see cref="Financeiro"/> traz o estágio da régua nos estágios
-    /// 0 a 3 (aviso, decisão E6); nulo sem contrato financeiro ou
-    /// com a flag do vendedor desligada.
+    /// 0 a 3 (aviso, decisão E6); nulo sem contrato financeiro.
     /// </para>
     /// </summary>
     public sealed record Sucesso(
@@ -32,7 +31,7 @@ public abstract record ValidarInstalacaoResult
 
     /// <summary>
     /// Licença suspensa pela régua de inadimplência do módulo financeiro
-    /// (flag do vendedor ligada e estágio calculado 4). HTTP 422 com a
+    /// (estágio calculado 4). HTTP 422 com a
     /// mensagem-padrão e os campos da decisão E6 (tarefa 2.3).
     /// </summary>
     public sealed record LicencaSuspensa(

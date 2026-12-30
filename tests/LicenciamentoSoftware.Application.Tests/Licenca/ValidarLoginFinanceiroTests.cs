@@ -12,8 +12,8 @@ using System.Text.Json;
 namespace LicenciamentoSoftware.Application.Tests.Licenca;
 
 /// <summary>
-/// Validação e módulo financeiro: a régua do contrato só entra
-/// com a flag do vendedor ligada (tarefa 0.7, T0.7.2) e, desde
+/// Validação e módulo financeiro: a régua vale sempre que
+/// existe contrato (sem controle de flag) e, desde
 /// a tarefa 2.3 (decisão E6), a resposta traz estágio,
 /// vencimento, quantidade contratada e prazo X — estágios 0 a
 /// 3 com aviso, 422 só em suspenso (4) e cancelado (5), sem
@@ -44,17 +44,30 @@ public class ValidarLoginFinanceiroTests
         new(_validacaoRepo, _sessaoRepo, _logRepo, _uow, _clock,
             Substitute.For<Microsoft.Extensions.Logging.ILogger<ValidarLoginHandler>>());
 
-    private static LicencaValidacaoInfo LicencaInfo(bool flagAtiva, bool suspensaFinanceiro) =>
+    private static LicencaValidacaoInfo LicencaInfo(bool suspensaFinanceiro) =>
         new(IdLicenca, Guid.NewGuid(), true, TipoPermanente,
             null, null, null, null, null, null,
-            ModuloFinanceiroAtivo: flagAtiva,
             LicencaSuspensaFinanceiro: suspensaFinanceiro);
 
     [Fact]
-    public async Task Handle_FlagDesligada_IgnoraSuspensaoFinanceira()
+    // Sem controle de flag: suspensão financeira gravada
+    // vale para qualquer conta, sem exceção.
+    public async Task Handle_SuspensaoFinanceira_SemControleDeFlag_RetornaLicencaSuspensa()
     {
         _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
-            .Returns(LicencaInfo(flagAtiva: false, suspensaFinanceiro: true));
+            .Returns(LicencaInfo(suspensaFinanceiro: true));
+
+        var resultado = await CriarHandler().HandleAsync(
+            new ValidarLoginCommand(IdLicenca, "usuario@empresa.com"));
+
+        resultado.Should().BeOfType<ValidarLoginResult.LicencaSuspensa>();
+    }
+
+    [Fact]
+    public async Task Handle_SemSuspensao_Autoriza()
+    {
+        _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
+            .Returns(LicencaInfo(suspensaFinanceiro: false));
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarLoginCommand(IdLicenca, "usuario@empresa.com"));
@@ -63,22 +76,10 @@ public class ValidarLoginFinanceiroTests
     }
 
     [Fact]
-    public async Task Handle_FlagLigadaSemSuspensao_Autoriza()
+    public async Task Handle_ComSuspensao_RetornaLicencaSuspensa()
     {
         _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
-            .Returns(LicencaInfo(flagAtiva: true, suspensaFinanceiro: false));
-
-        var resultado = await CriarHandler().HandleAsync(
-            new ValidarLoginCommand(IdLicenca, "usuario@empresa.com"));
-
-        resultado.Should().BeOfType<ValidarLoginResult.Sucesso>();
-    }
-
-    [Fact]
-    public async Task Handle_FlagLigadaComSuspensao_RetornaLicencaSuspensa()
-    {
-        _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
-            .Returns(LicencaInfo(flagAtiva: true, suspensaFinanceiro: true));
+            .Returns(LicencaInfo(suspensaFinanceiro: true));
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarLoginCommand(IdLicenca, "usuario@empresa.com"));
@@ -118,7 +119,7 @@ public class ValidarLoginFinanceiroTests
     public async Task Handle_Restrito_AutorizaComAvisoFinanceiro()
     {
         _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
-            .Returns(LicencaInfo(flagAtiva: true, suspensaFinanceiro: false));
+            .Returns(LicencaInfo(suspensaFinanceiro: false));
         SemearRegua(diasAtraso: 10);
 
         var resultado = await CriarHandler().HandleAsync(
@@ -143,7 +144,7 @@ public class ValidarLoginFinanceiroTests
     public async Task Handle_Suspenso_RetornaMensagemPadrao()
     {
         _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
-            .Returns(LicencaInfo(flagAtiva: true, suspensaFinanceiro: true));
+            .Returns(LicencaInfo(suspensaFinanceiro: true));
         SemearRegua(diasAtraso: 15);
 
         var resultado = await CriarHandler().HandleAsync(
@@ -165,7 +166,7 @@ public class ValidarLoginFinanceiroTests
     public async Task Handle_CancelamentoSemConfirmacao_SuspensaAguardando()
     {
         _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
-            .Returns(LicencaInfo(flagAtiva: true, suspensaFinanceiro: true));
+            .Returns(LicencaInfo(suspensaFinanceiro: true));
         SemearRegua(diasAtraso: 90);
 
         var resultado = await CriarHandler().HandleAsync(
@@ -183,7 +184,7 @@ public class ValidarLoginFinanceiroTests
     public async Task Handle_Cancelado_RetornaLicencaCancelada()
     {
         _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
-            .Returns(LicencaInfo(flagAtiva: true, suspensaFinanceiro: true));
+            .Returns(LicencaInfo(suspensaFinanceiro: true));
         SemearRegua(diasAtraso: 90, estagioConfirmado: 5);
 
         var resultado = await CriarHandler().HandleAsync(
@@ -207,7 +208,7 @@ public class ValidarLoginFinanceiroTests
     public async Task Handle_SemContrato_SucessoSemFinanceiro()
     {
         _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
-            .Returns(LicencaInfo(flagAtiva: true, suspensaFinanceiro: false));
+            .Returns(LicencaInfo(suspensaFinanceiro: false));
         _validacaoRepo.BuscarReguaFinanceiraAsync(
                 IdLicenca, Arg.Any<CancellationToken>())
             .Returns((DadosReguaValidacao?)null);
@@ -220,22 +221,25 @@ public class ValidarLoginFinanceiroTests
         sucesso.Financeiro.Should().BeNull();
     }
 
-    // T2.3.3 — flag desligada: a régua nem é consultada,
-    // nenhum estágio vaza na resposta.
+    // Sem controle de flag: com contrato, a régua é sempre
+    // consultada e o estágio entra na resposta — vencido
+    // além do cancelamento sem confirmação devolve suspensa
+    // (aplicada) aguardando confirmação.
     [Fact]
-    public async Task Handle_FlagDesligada_NaoConsultaRegua()
+    public async Task Handle_ComContratoVencido_ConsultaReguaERetornaSuspensa()
     {
         _validacaoRepo.BuscarParaValidacaoAsync(IdLicenca, Arg.Any<CancellationToken>())
-            .Returns(LicencaInfo(flagAtiva: false, suspensaFinanceiro: true));
+            .Returns(LicencaInfo(suspensaFinanceiro: true));
         SemearRegua(diasAtraso: 90);
 
         var resultado = await CriarHandler().HandleAsync(
             new ValidarLoginCommand(IdLicenca, "usuario@empresa.com"));
 
-        var sucesso = resultado.Should()
-            .BeOfType<ValidarLoginResult.Sucesso>().Subject;
-        sucesso.Financeiro.Should().BeNull();
-        await _validacaoRepo.DidNotReceive().BuscarReguaFinanceiraAsync(
+        var suspensa = resultado.Should()
+            .BeOfType<ValidarLoginResult.LicencaSuspensa>().Subject;
+        suspensa.Financeiro!.Estagio.Should().Be(4);
+        suspensa.Financeiro.EstagioCalculado.Should().Be(5);
+        await _validacaoRepo.Received(1).BuscarReguaFinanceiraAsync(
             Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
